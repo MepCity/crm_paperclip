@@ -313,6 +313,13 @@
   background: transparent;
   font-weight: var(--font-weight-semibold);
 }
+.lookup-field-panel .record-choice-row[data-focused] {
+  background: var(--color-surface-selected);
+}
+.lookup-field-panel .lookup-create-row {
+  color: var(--color-primary);
+  cursor: pointer;
+}
 .record-choice-check {
   position: absolute;
   top: 50%;

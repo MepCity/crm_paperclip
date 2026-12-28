@@ -1,23 +1,28 @@
 "use client";
 
-import type {
-  FieldValue,
-  ModuleApiName,
-  ModuleRecordReference,
-  RecordData,
-  RecordService,
+import {
+  type FieldValue,
+  type ModuleApiName,
+  type ModuleMetadata,
+  type ModuleRecordReference,
+  type RecordData,
+  type RecordService,
+  SEARCH_RELEVANCE_SORT_FIELD,
 } from "@crm/core/records";
 import { sameText } from "@crm/core/text";
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { Popover } from "react-aria-components";
 import { TextField, type TextFieldProps } from "@/components/ui/text-field";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
+import { useModulePermission } from "@/lib/access";
 import { readDefaultViewId } from "@/lib/api/client/default-view";
 import {
   type ClientRecordService,
   useOptionalClientRecordService,
 } from "@/lib/api/client/provider";
 import { moduleEntry } from "@/modules/directory";
+import { canQuickCreate, QuickCreateDialog } from "./quick-create-dialog";
 
 const SUGGESTION_LIMIT = 10;
 const SEARCH_DELAY_MS = 200;
@@ -27,10 +32,14 @@ interface Suggestion {
   name: string;
   detail: string;
 }
-interface Results {
+interface LookupSource {
+  module: ModuleApiName;
+  service: RecordService | ClientRecordService;
+}
+interface Results extends LookupSource {
   text: string;
   items: readonly Suggestion[];
-  more: boolean;
+  failed?: boolean;
 }
 
 export interface LookupFieldProps
@@ -65,85 +74,147 @@ export function LookupField({
   ...textField
 }: LookupFieldProps) {
   const t = useUiTranslations();
+  const adapter = useMetadataDisplayAdapter();
   const clientService = useOptionalClientRecordService();
   const service = recordService ?? clientService;
+  const entry = moduleEntry(module);
+  const mayCreate = useModulePermission(module, "create");
   const listId = useId();
   const frame = useRef<HTMLDivElement>(null);
-  const viewIds = useRef(new Map<string, string>());
+  const defaultView = useRef<(LookupSource & { id: string }) | null>(null);
   const [focused, setFocused] = useState(false);
   const [open, setOpen] = useState(false);
   const [left, setLeft] = useState(false);
   const [results, setResults] = useState<Results | null>(null);
-  const [active, setActive] = useState(0);
+  const [active, setActive] = useState<number | "create">(0);
+  const [moduleInfo, setModuleInfo] = useState<(LookupSource & { data: ModuleMetadata }) | null>(
+    null,
+  );
+  const [creating, setCreating] = useState(false);
 
   const typed = typeof value === "string" ? value : "";
   const query = typed.trim();
-  const current = results?.text === query ? results : null;
+  const current =
+    results?.text === query && results.module === module && results.service === service
+      ? results
+      : null;
+  const metadata =
+    moduleInfo?.module === module && moduleInfo.service === service ? moduleInfo.data : null;
+  const canOfferCreate = Boolean(entry && mayCreate && clientService);
+  const showList = open && focused && Boolean(service) && !creating;
+  const searching = Boolean(query) || showList;
   const latestChange = useRef(onValueChange);
   latestChange.current = onValueChange;
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: another module invalidates the hits
-  useEffect(() => setResults(null), [module]);
+  useEffect(() => {
+    if (!service || !showList || !canOfferCreate || metadata) return;
+    let live = true;
+    void service.getModule(module).then(
+      (data) => {
+        if (live) setModuleInfo({ module, service, data });
+      },
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [module, service, showList, canOfferCreate, metadata]);
 
   useEffect(() => {
-    if (!service || !query) return;
+    if (!service || !searching) return;
     let live = true;
-    const timer = setTimeout(async () => {
-      let next: Results = { text: query, items: [], more: false };
+    async function search(source: LookupSource["service"]) {
+      let next: Results;
       try {
+        const known = defaultView.current;
         const viewId =
-          viewIds.current.get(module) || ((await readDefaultViewId(service, module)) ?? "");
-        viewIds.current.set(module, viewId);
-        const page = await service.list(module, {
+          known?.module === module && known.service === source
+            ? known.id
+            : ((await readDefaultViewId(source, module)) ?? "");
+        if (!live) return;
+        defaultView.current = { module, service: source, id: viewId };
+        const page = await source.list(module, {
           viewId,
           page: 1,
           perPage: SUGGESTION_LIMIT,
-          search: query,
+          ...(query
+            ? { search: query, sort: { field: SEARCH_RELEVANCE_SORT_FIELD, order: "desc" } }
+            : {}),
         });
         next = {
+          module,
+          service: source,
           text: query,
           items: page.records.map((record) => suggestion(module, record)),
-          more: page.moreRecords,
         };
       } catch {
-        // No access or no connection: the entry stays unmatched and the form reports it.
+        next = { module, service: source, text: query, items: [], failed: true };
       }
       if (!live) return;
       setResults(next);
-      setActive(0);
-    }, SEARCH_DELAY_MS);
+      setActive((option) => (option === "create" ? option : 0));
+    }
+    const timer = query ? setTimeout(() => void search(service), SEARCH_DELAY_MS) : undefined;
+    if (!query) void search(service);
     return () => {
       live = false;
       clearTimeout(timer);
     };
-  }, [module, query, service]);
+  }, [module, query, service, searching]);
 
-  // Leaving with the full name of exactly one record means that record.
+  // Exact names come before every other hit, so the first two establish uniqueness.
+  const first = current?.items[0];
+  const second = current?.items[1];
+  const exact =
+    query && first && sameName(first.name, query) && !(second && sameName(second.name, query))
+      ? first.reference
+      : undefined;
+
+  // A search can finish after the input loses focus.
   useEffect(() => {
-    if (focused || !left || !current || current.more) return;
-    const exact = current.items.filter((item) => sameName(item.name, query));
-    if (exact.length === 1 && exact[0]) latestChange.current(exact[0].reference);
-  }, [focused, left, current, query]);
+    if (!focused && !creating && left && exact) latestChange.current(exact);
+  }, [focused, creating, left, exact]);
 
   const pick = (item: Suggestion) => {
     setOpen(false);
+    setLeft(false);
     onValueChange(item.reference);
   };
 
-  const showList = open && focused && query !== "" && current !== null;
-  const activeItem = showList ? current.items[active] : undefined;
+  const newRecordLabel =
+    entry && metadata && canOfferCreate && canQuickCreate(metadata)
+      ? t("recordUi.picker.newRecord", {
+          module: adapter.getModuleSingular(module, entry.singularLabel),
+        })
+      : null;
+  const items = current?.items ?? [];
+  const count = items.length + Number(newRecordLabel !== null);
+  const activeIndex = active === "create" ? items.length : current ? active : -1;
   const optionId = (index: number) => `${listId}-${index}`;
+  const startCreate = () => {
+    setOpen(false);
+    setLeft(false);
+    setCreating(true);
+  };
 
   const onKeyDown = (event: KeyboardEvent) => {
-    if (!showList) return;
-    const count = current.items.length;
+    if (!showList || !(event.target instanceof HTMLInputElement) || event.nativeEvent.isComposing)
+      return;
     if ((event.key === "ArrowDown" || event.key === "ArrowUp") && count) {
       event.preventDefault();
-      setActive((index) => (index + (event.key === "ArrowDown" ? 1 : count - 1)) % count);
-    } else if (event.key === "Enter" && activeItem) {
+      const down = event.key === "ArrowDown";
+      const next =
+        activeIndex < 0 ? (down ? 0 : count - 1) : (activeIndex + (down ? 1 : count - 1)) % count;
+      setActive(next === items.length ? "create" : next);
+      document
+        .getElementById(optionId(next))
+        ?.scrollIntoView?.({ block: "nearest", behavior: "instant" });
+    } else if (event.key === "Enter" && activeIndex >= 0 && activeIndex < count) {
       event.preventDefault();
       event.stopPropagation();
-      pick(activeItem);
+      const item = items[activeIndex];
+      if (item) pick(item);
+      else startCreate();
     } else if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
@@ -152,84 +223,143 @@ export function LookupField({
   };
 
   const unmatched =
-    query && (errorMessage || (left && !focused && current))
+    query && (errorMessage || (left && !focused && current && !exact))
       ? t("records.lookup.unmatched", { text: query, field: textField.label })
       : undefined;
 
   return (
-    <div ref={frame} onKeyDownCapture={onKeyDown} data-lookup-field>
-      <TextField
-        {...textField}
-        value={typed || text(value)}
-        autoComplete="off"
-        aria-controls={showList ? listId : undefined}
-        aria-activedescendant={activeItem ? optionId(active) : undefined}
-        isInvalid={isInvalid || Boolean(unmatched)}
-        errorMessage={unmatched ?? errorMessage}
-        onChange={(next) => {
-          setLeft(false);
-          setOpen(true);
-          onValueChange(next.trim() === "" ? null : next);
-        }}
-        onFocus={() => setFocused(true)}
-        onBlur={() => {
-          setFocused(false);
-          setOpen(false);
-          setLeft(true);
-        }}
-      />
-      <Popover
-        triggerRef={frame}
-        isNonModal
-        isOpen={showList}
-        onOpenChange={setOpen}
-        placement="bottom start"
-        className="record-choice-panel lookup-field-panel"
-        style={{ width: frame.current?.offsetWidth }}
-      >
-        {current?.items.length ? (
-          <div
-            id={listId}
-            role="listbox"
-            aria-label={textField.label}
-            className="record-choice-list"
-          >
-            {current.items.map((item, index) => (
-              // biome-ignore lint/a11y/useKeyWithClickEvents: the entry keeps focus and owns the keys
-              <div
-                key={item.reference.id}
-                id={optionId(index)}
-                role="option"
-                tabIndex={-1}
-                aria-label={item.name}
-                aria-selected={index === active}
-                data-focused={index === active || undefined}
-                className="record-choice-row"
-                onMouseDown={(event) => event.preventDefault()}
-                onMouseEnter={() => setActive(index)}
-                onClick={() => pick(item)}
-              >
-                <span>{item.name}</span>
-                {item.detail ? <span className="text-text-muted">{item.detail}</span> : null}
-              </div>
-            ))}
-          </div>
-        ) : (
-          <p id={listId} role="status" className="px-4 py-2 text-md text-text-muted">
-            {t("records.lookup.noResults")}
-          </p>
-        )}
-      </Popover>
-    </div>
+    <>
+      <div ref={frame} onKeyDownCapture={onKeyDown} data-lookup-field>
+        <TextField
+          {...textField}
+          value={typed || text(value)}
+          autoComplete="off"
+          aria-autocomplete="list"
+          aria-haspopup="listbox"
+          aria-controls={showList && count > 0 ? listId : undefined}
+          aria-activedescendant={
+            showList && activeIndex >= 0 && activeIndex < count ? optionId(activeIndex) : undefined
+          }
+          isInvalid={isInvalid || Boolean(unmatched)}
+          errorMessage={unmatched ?? errorMessage}
+          onChange={(next) => {
+            if (next.trim() !== query) {
+              setResults(null);
+              setActive(0);
+            }
+            setLeft(false);
+            setOpen(true);
+            onValueChange(next.trim() === "" ? null : next);
+          }}
+          onFocus={() => {
+            setFocused(true);
+            setLeft(false);
+            setActive(0);
+            if (!textField.isReadOnly && !textField.laterModule && (query || !text(value)))
+              setOpen(true);
+          }}
+          onBlur={() => {
+            setFocused(false);
+            setOpen(false);
+            if (!creating && exact) onValueChange(exact);
+            setLeft(!creating && !exact);
+          }}
+        />
+        <Popover
+          triggerRef={frame}
+          isNonModal
+          isOpen={showList}
+          onOpenChange={setOpen}
+          placement="bottom start"
+          className="record-choice-panel lookup-field-panel flex flex-col overflow-hidden"
+          style={{ width: frame.current?.offsetWidth }}
+        >
+          {items.length === 0 ? (
+            <p role="status" className="px-4 py-2 text-md text-text-muted">
+              {current
+                ? current.failed
+                  ? t("records.picker.loadFailed")
+                  : t("records.lookup.noResults")
+                : t("records.chrome.loadingMore")}
+            </p>
+          ) : null}
+          {count > 0 ? (
+            <div
+              id={listId}
+              role="listbox"
+              aria-label={textField.label}
+              className="flex min-h-0 flex-col"
+            >
+              {items.length > 0 ? (
+                <div role="presentation" className="record-choice-list">
+                  {items.map((item, index) => (
+                    // biome-ignore lint/a11y/useKeyWithClickEvents: the entry keeps focus and owns the keys
+                    <div
+                      key={item.reference.id}
+                      id={optionId(index)}
+                      role="option"
+                      tabIndex={-1}
+                      aria-label={item.reference.name}
+                      aria-selected={index === activeIndex}
+                      data-focused={index === activeIndex || undefined}
+                      className="record-choice-row"
+                      onMouseDown={(event) => event.preventDefault()}
+                      onMouseEnter={() => setActive(index)}
+                      onClick={() => pick(item)}
+                    >
+                      <span>{item.reference.name}</span>
+                      {item.detail ? <span className="text-text-muted">{item.detail}</span> : null}
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+              {newRecordLabel ? (
+                // biome-ignore lint/a11y/useKeyWithClickEvents: the entry keeps focus and owns the keys
+                <div
+                  id={optionId(items.length)}
+                  role="option"
+                  tabIndex={-1}
+                  aria-selected={activeIndex === items.length}
+                  data-focused={activeIndex === items.length || undefined}
+                  className="record-choice-row lookup-create-row shrink-0 border-t border-panel-border"
+                  onMouseDown={(event) => event.preventDefault()}
+                  onMouseEnter={() => setActive("create")}
+                  onClick={startCreate}
+                >
+                  {newRecordLabel}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+        </Popover>
+      </div>
+      {creating && newRecordLabel && entry && metadata ? (
+        <QuickCreateDialog
+          module={module}
+          metadata={metadata}
+          nameField={entry.list.linkField}
+          initialName={typed}
+          onCreated={(record) => {
+            setCreating(false);
+            pick(suggestion(module, record));
+          }}
+          onCancel={() => setCreating(false)}
+        />
+      ) : null}
+    </>
   );
 }
 
 function suggestion(module: ModuleApiName, record: RecordData): Suggestion {
   const linkField = moduleEntry(module)?.list.linkField;
-  const name = (linkField && text(record.fields[linkField])) || record.id;
+  const name = linkField ? text(record.fields[linkField]) : "";
   // Tells records with the same name apart.
   const detail = [record.fields.Email, record.fields.Account_Name, record.fields.Phone]
     .map(text)
     .find((candidate) => candidate && candidate !== name);
-  return { reference: { module, id: record.id, name }, name, detail: detail ?? "" };
+  return {
+    reference: { module, id: record.id, name: name || record.id },
+    name,
+    detail: detail ?? "",
+  };
 }

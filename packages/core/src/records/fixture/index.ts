@@ -6207,9 +6207,28 @@ export function createFixtureRecordService(
       const fieldMap = new Map(bundle.metadata.fields.map((field) => [field.apiName, field]));
       const applied = query.sort ?? view.sort ?? DEFAULT_LIST_SORT;
       const now = clock();
-      (await accessFor())?.assertCriteria(module, undefined, applied);
+      const byRelevance = query.sort?.field === SEARCH_RELEVANCE_SORT_FIELD;
+      if (byRelevance && (applied.order !== "desc" || !query.search?.trim()))
+        throw new ValidationError({
+          sort: [errorText("unknownSort", "Unknown sort field or order.")],
+        });
+      if (!byRelevance) viewAcc?.assertCriteria(module, undefined, applied);
       const found = await findRecords(module, query, true, now);
-      const rows = await pageOf(module, found, applied, query, fieldMap, now);
+      const hidden = viewAcc?.hiddenFields(module);
+      const nameField = bundle.displayNameField;
+      const rows = byRelevance
+        ? found.pageByRelevance(
+            searchRelevanceScorer(
+              hidden?.has(nameField) ? undefined : nameField,
+              query.search ?? "",
+              {
+                preferExactName: true,
+              },
+            ),
+            !hidden?.has("Modified_Time"),
+            query,
+          )
+        : await pageOf(module, found, applied, query, fieldMap, now);
       const activities = query.includeActivitySummary
         ? linkedActivities(module, now, viewAcc)
         : undefined;

@@ -71,6 +71,7 @@ function uploadErrorKey(status: number): MessageKey {
 
 export interface UseAttachments {
   rows: AttachmentRow[];
+  total: number;
   loading: boolean;
   error: string | null;
   hasMore: boolean;
@@ -106,8 +107,12 @@ export function useAttachments(
       const body = (await apiFetch(
         orgSlug,
         `${attachmentsPath(parentModule, parentId)}?page=${pageParam}&per_page=${PAGE_SIZE}`,
-      )) as { data?: WireAttachment[]; info?: { more_records?: boolean } } | null;
-      return { items: body?.data ?? [], more: Boolean(body?.info?.more_records) };
+      )) as { data?: WireAttachment[]; info?: { more_records?: boolean; total?: number } } | null;
+      return {
+        items: body?.data ?? [],
+        more: Boolean(body?.info?.more_records),
+        total: body?.info?.total,
+      };
     },
     getNextPageParam: (last, all) => (last.more ? all.length + 1 : undefined),
   });
@@ -207,6 +212,7 @@ export function useAttachments(
   const rows = useMemo(() => loaded.map((item) => toRow(item, format)), [loaded, format]);
   return {
     rows,
+    total: query.data?.pages.at(-1)?.total ?? rows.length,
     loading: query.isLoading,
     error: query.isError ? t("recordUi.attachments.loadFailed") : null,
     hasMore: Boolean(query.hasNextPage),

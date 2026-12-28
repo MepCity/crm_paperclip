@@ -85,6 +85,11 @@ describe("finding text", () => {
     expect(searchTerms("  Yılmaz,  (Ahmet) yilmaz ")).toEqual(["yilmaz", "ahmet"]);
     expect(searchTerms(",,,")).toEqual([",,,"]);
   });
+
+  it("strips periods at word edges and keeps periods inside a term", () => {
+    expect(searchTerms("san. .san .example.test.")).toEqual(["san", "example.test"]);
+    expect(searchTerms("...")).toEqual(["..."]);
+  });
 });
 
 describe("decodeTextFile", () => {

@@ -13,7 +13,14 @@ import { isAttachmentParent } from "@crm/core/attachments/modules";
 import type { DocumentContent } from "@crm/core/documents";
 import { errorText, ForbiddenError, NotFoundError, ValidationError } from "@crm/core/errors";
 import { toRecordInstant } from "@crm/core/format";
-import type { OrgContext, RecordData, RecordService, RecordWriteOptions } from "@crm/core/records";
+import {
+  type FieldCriterion,
+  type OrgContext,
+  RECORD_PAGE_SIZES,
+  type RecordData,
+  type RecordService,
+  type RecordWriteOptions,
+} from "@crm/core/records";
 import type { createFixtureAttachmentLifecycle } from "@crm/core/records/fixture";
 import { canImport } from "@crm/core/transfer/types";
 import { assertTransferPermission } from "@/lib/api/transfer-permission";
@@ -157,26 +164,30 @@ async function list(deps: AttachmentDeps, params: AttachmentParams, url: URL): P
     return invalid("per_page", `Send a page size of at most ${PER_PAGE_MAX}.`);
   const names = await deps.memberNames();
   const parent = { module: params.module, id: params.recordId };
-  // The requested window [start, end) is pushed into `records.list` (newest first), so a
-  // request costs at most ceil(perPage / 100) + 1 internal list calls, never a full scan.
-  // Not-ready (in-flight upload) rows cannot be expressed in the list filter, so they are
-  // dropped from the fetched window only: a page can come back a few rows short while an
-  // upload is publishing, and `more_records` is computed on the unfiltered store.
+  const query = {
+    viewId: "all-attachments",
+    filters: { field: "Parent_Id", comparator: "equal", value: parent } satisfies FieldCriterion,
+  };
+  // Use the requested size when the record port supports it. Other windows span at most
+  // ceil(perPage / 100) + 1 internal pages.
+  // List and count use the same scoped scan, which only includes ready attachments.
+  const listSize = (RECORD_PAGE_SIZES as readonly number[]).includes(perPage)
+    ? perPage
+    : INTERNAL_PAGE;
   const start = (page - 1) * perPage;
   const end = start + perPage;
-  const first = Math.floor(start / INTERNAL_PAGE) + 1;
-  const last = Math.floor((end - 1) / INTERNAL_PAGE) + 1;
+  const first = Math.floor(start / listSize) + 1;
+  const last = Math.floor((end - 1) / listSize) + 1;
   const window: RecordData[] = [];
   let more = false;
   for (let next = first; next <= last; next++) {
     const result = await deps.records.list("Attachments", {
-      viewId: "all-attachments",
+      ...query,
       page: next,
-      perPage: INTERNAL_PAGE,
+      perPage: listSize,
       sort: { field: "Created_Time", order: "desc" },
-      filters: { field: "Parent_Id", comparator: "equal", value: parent },
     });
-    const base = (next - 1) * INTERNAL_PAGE;
+    const base = (next - 1) * listSize;
     result.records.forEach((record, index) => {
       if (base + index >= start && base + index < end) window.push(record);
     });
@@ -189,9 +200,10 @@ async function list(deps: AttachmentDeps, params: AttachmentParams, url: URL): P
     .map((record) => row(record, names));
   // A fully not-ready window with more rows behind it must still say so (200, empty data).
   if (!items.length && !more) return new Response(null, { status: 204, headers: NO_STORE });
+  const total = await deps.records.count("Attachments", query);
   return ok(200, {
     data: items,
-    info: { page, per_page: perPage, count: items.length, more_records: more },
+    info: { page, per_page: perPage, count: items.length, total, more_records: more },
   });
 }
 

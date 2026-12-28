@@ -5,10 +5,14 @@ import { cleanup, render, screen, waitFor, within } from "@testing-library/react
 import userEvent from "@testing-library/user-event";
 import { type FormEvent, useState } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { LanguageProvider } from "@/i18n/client-provider";
+import { type ClientPermissions, PermissionsProvider } from "@/lib/access";
 import { createClientRecordService } from "@/lib/api/client/client-record-service";
 import { ApiProvider } from "@/lib/api/client/provider";
 import { FieldInput } from "./field-input";
 import { validateRecordForm } from "./form-validation";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 const field: FieldDefinition = {
   apiName: "Account_Name",
@@ -49,9 +53,182 @@ beforeEach(async () => {
   for (const name of ["Zirve Yapi", "Zirve Beton", "Marmara Cam"])
     ids[name] = (await service.create("Accounts", { Account_Name: name })).id;
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 const entry = () => screen.getByRole<HTMLInputElement>("textbox", { name: "Account Name" });
+
+test("opens on empty focus, highlights the first record, and offers the same rows after clearing", async () => {
+  const user = userEvent.setup();
+  render(<Harness />);
+  expect(screen.queryByRole("listbox")).toBeNull();
+  await user.tab();
+  const options = await screen.findAllByRole("option");
+  expect(entry()).toBe(document.activeElement);
+  expect(options).toHaveLength(10);
+  expect(options[0]?.getAttribute("aria-selected")).toBe("true");
+  expect(entry().getAttribute("aria-activedescendant")).toBe(options[0]?.id);
+  const initial = options.map((option) => option.getAttribute("aria-label"));
+  await user.type(entry(), "Marmara");
+  expect(await screen.findByRole("option", { name: "Marmara Cam" })).toBeTruthy();
+  await user.clear(entry());
+  expect(
+    (await screen.findAllByRole("option")).map((option) => option.getAttribute("aria-label")),
+  ).toEqual(initial);
+  await user.keyboard("{Escape}");
+  expect(screen.queryByRole("listbox")).toBeNull();
+  expect(entry()).toBe(document.activeElement);
+});
+
+test("reports a failed search only after the current request settles", async () => {
+  const user = userEvent.setup();
+  let rejectRequest = (_error: Error) => {};
+  const answer = new Promise<never>((_resolve, reject) => {
+    rejectRequest = reject;
+  });
+  const list = service.list.bind(service);
+  const request = vi
+    .spyOn(service, "list")
+    .mockImplementation((module, query) =>
+      query.search === "Unknown" ? answer : list(module, query),
+    );
+  render(<Harness />);
+  await user.type(entry(), "Unknown");
+  await waitFor(() =>
+    expect(request).toHaveBeenCalledWith(
+      "Accounts",
+      expect.objectContaining({ search: "Unknown" }),
+    ),
+  );
+  expect(screen.getByText("Loading…")).toBeTruthy();
+  expect(screen.queryByText("No records found.")).toBeNull();
+  rejectRequest(new Error("Unavailable"));
+  expect(await screen.findByText("Records could not be loaded.")).toBeTruthy();
+  expect(screen.queryByText("No records found.")).toBeNull();
+});
+
+test("ranks prefixes and links a unique exact name after blur beyond a page of matches", async () => {
+  const user = userEvent.setup();
+  const { id } = await service.create("Accounts", { Account_Name: "Kuzey Cam" });
+  for (let index = 0; index < 16; index++)
+    await service.create("Accounts", { Account_Name: `Ticaret Kuzey Cam ${index}` });
+  render(<Harness />);
+  await user.type(entry(), "Kuzey");
+  const options = await screen.findAllByRole("option");
+  expect(options).toHaveLength(10);
+  expect(options[0]?.getAttribute("aria-label")).toBe("Kuzey Cam");
+  for (let index = 0; index < 12; index++)
+    await service.create("Accounts", { Account_Name: "Kuzey Çam" });
+  await user.type(entry(), " Cam");
+  await user.tab();
+  await waitFor(() => expect(current).toEqual({ module: "Accounts", id, name: "Kuzey Cam" }));
+});
+
+test("offers quick create below empty results and selects the new account by keyboard", async () => {
+  const user = userEvent.setup();
+  render(
+    <ApiProvider
+      orgSlug="lookup"
+      service={createClientRecordService(service, { listUsers: async () => [] })}
+    >
+      <Harness />
+    </ApiProvider>,
+  );
+  await user.click(entry());
+  const action = await screen.findByRole("option", { name: "New Account" });
+  await waitFor(() => expect(screen.getAllByRole("option")).toHaveLength(11));
+  expect(screen.getAllByRole("option").at(-1)).toBe(action);
+  await user.keyboard("{ArrowUp}");
+  expect(entry().getAttribute("aria-activedescendant")).toBe(action.id);
+  await user.type(entry(), "Yeni Cam");
+  expect(await screen.findByText("No records found.")).toBeTruthy();
+  expect(screen.getAllByRole("option")).toEqual([action]);
+  await user.keyboard("{ArrowDown}{Enter}");
+  const dialog = await screen.findByRole("dialog", { name: "Create Account" });
+  expect(
+    within(dialog).getByRole<HTMLInputElement>("textbox", { name: "Account Name" }).value,
+  ).toBe("Yeni Cam");
+  await user.click(within(dialog).getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(current).toMatchObject({ module: "Accounts", name: "Yeni Cam" });
+});
+
+test("requires a keyboard choice for quick create while suggestions are pending", async () => {
+  const user = userEvent.setup();
+  let finish = () => {};
+  const pending = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  const list = service.list.bind(service);
+  vi.spyOn(service, "list").mockImplementation(async (module, query) => {
+    if (query.search === "Marmara") await pending;
+    return list(module, query);
+  });
+  render(
+    <ApiProvider
+      orgSlug="lookup"
+      service={createClientRecordService(service, { listUsers: async () => [] })}
+    >
+      <Harness />
+    </ApiProvider>,
+  );
+  await user.type(entry(), "Marmara");
+  const action = await screen.findByRole("option", { name: "New Account" });
+  expect(screen.getByText("Loading…")).toBeTruthy();
+  await user.keyboard("{Enter}");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(entry().value).toBe("Marmara");
+
+  await user.keyboard("{ArrowDown}");
+  expect(entry().getAttribute("aria-activedescendant")).toBe(action.id);
+  finish();
+  await screen.findByRole("option", { name: "Marmara Cam" });
+  expect(entry().getAttribute("aria-activedescendant")).toBe(action.id);
+  await user.keyboard("{Enter}");
+  expect(await screen.findByRole("dialog", { name: "Create Account" })).toBeTruthy();
+});
+
+test("omits quick create when the user may only view accounts", async () => {
+  const user = userEvent.setup();
+  const permissions = {
+    modules: { Accounts: { view: true, create: false } },
+  } as unknown as ClientPermissions;
+  render(
+    <ApiProvider
+      orgSlug="lookup"
+      service={createClientRecordService(service, { listUsers: async () => [] })}
+    >
+      <PermissionsProvider permissions={permissions}>
+        <Harness />
+      </PermissionsProvider>
+    </ApiProvider>,
+  );
+  await user.type(entry(), "Marmara");
+  expect(await screen.findByRole("option", { name: "Marmara Cam" })).toBeTruthy();
+  expect(screen.queryByRole("option", { name: "New Account" })).toBeNull();
+  await user.clear(entry());
+  await user.type(entry(), "Unlisted");
+  expect(await screen.findByText("No records found.")).toBeTruthy();
+  expect(screen.queryByRole("option", { name: "New Account" })).toBeNull();
+});
+
+test("shows Yeni Firma in Turkish", async () => {
+  const user = userEvent.setup();
+  render(
+    <LanguageProvider language="tr">
+      <ApiProvider
+        orgSlug="lookup"
+        service={createClientRecordService(service, { listUsers: async () => [] })}
+      >
+        <Harness />
+      </ApiProvider>
+    </LanguageProvider>,
+  );
+  await user.click(entry());
+  expect(await screen.findByRole("option", { name: "Yeni Firma" })).toBeTruthy();
+});
 
 test("selects the only match with the mouse", async () => {
   const user = userEvent.setup();
@@ -78,6 +255,7 @@ test("takes a fully typed name when the field is left", async () => {
   const user = userEvent.setup();
   render(<Harness />);
   await user.type(entry(), "marmara cam");
+  await screen.findByRole("option", { name: "Marmara Cam" });
   await user.click(screen.getByRole("button", { name: "Elsewhere" }));
   await waitFor(() => expect(current).toMatchObject({ id: ids["Marmara Cam"] }));
 });

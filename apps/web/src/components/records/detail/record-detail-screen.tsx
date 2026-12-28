@@ -19,6 +19,7 @@ import { DEAL_REGISTRATIONS } from "@crm/core/records/partners";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useMemo, useState, useSyncExternalStore } from "react";
+import { useAttachments } from "@/components/records/attachments/use-attachments";
 import {
   type EditorSave,
   useRecordConflict,
@@ -440,6 +441,7 @@ export function RecordDetailScreen({
     () => applyRelatedListLayout(relatedLists, listLayout),
     [relatedLists, listLayout],
   );
+  const { total: attachmentTotal } = useAttachments(moduleApiName, recordId, { enabled: false });
   const relatedEntries = useMemo(() => {
     const selfModuleKey = resolveModuleLaterKey(moduleApiName);
     const railLaterModule = (key?: (typeof relatedLists)[number]["moduleKey"]) =>
@@ -448,7 +450,7 @@ export function RecordDetailScreen({
       id: item.id,
       label: item.title,
       targetId: item.targetId,
-      countBadge: item.countBadge,
+      countBadge: item.id === "attachments" ? attachmentTotal || undefined : item.countBadge,
       moduleKey: item.moduleKey,
       laterModule: railLaterModule(item.moduleKey),
       railAction: item.railAction
@@ -461,7 +463,7 @@ export function RecordDetailScreen({
           }
         : undefined,
     }));
-  }, [moduleApiName, shownRelatedLists]);
+  }, [attachmentTotal, moduleApiName, shownRelatedLists]);
 
   const singularLabel = adaptedModule?.singularLabel ?? definition.singularLabel;
   const loading =

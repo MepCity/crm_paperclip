@@ -22,6 +22,7 @@ export interface AttachmentRow {
 
 export interface AttachmentsCardProps {
   rows: AttachmentRow[];
+  total?: number;
   loading?: boolean;
   error?: string | null;
   uploading?: { name: string; progress: number; error?: string }[];
@@ -46,6 +47,7 @@ export function formatAttachmentSize(bytes: number): string {
 
 export function AttachmentsCard({
   rows,
+  total = rows.length,
   loading,
   error,
   uploading = [],
@@ -82,12 +84,12 @@ export function AttachmentsCard({
           <h3 className="text-md font-bold text-text-strong">
             {t("metadata.relatedLists.attachments")}
           </h3>
-          {rows.length > 0 ? (
+          {total > 0 ? (
             <span
               data-part="count"
               className="inline-flex items-center justify-center min-w-5 h-4 px-1 rounded-full bg-surface-active text-2xs font-semibold text-text-muted"
             >
-              {rows.length}
+              {total}
             </span>
           ) : null}
         </div>

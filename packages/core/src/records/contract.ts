@@ -571,6 +571,7 @@ export interface ListQuery {
   perPage: number;
   /** Field projection; id is always included. Omitted returns all fields. */
   fields?: readonly string[];
+  /** A non-empty search may request descending relevance for lookup suggestions. */
   sort?: SortSpec;
   filters?: Criteria;
   search?: string;
