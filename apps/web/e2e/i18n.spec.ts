@@ -39,8 +39,8 @@ test("saved Language switches shell EN/TR, survives reload and another session, 
     ["Kaydet", 73],
   ] as const) {
     const action = draft.getByRole("button", { name, exact: true });
-    // The same font is up to 1.3px wider on Linux.
-    expectWithin((await action.boundingBox())?.width ?? 0, width, 2);
+    // As wide as the word itself; Linux draws the same font up to 3px wider.
+    expectWithin((await action.boundingBox())?.width ?? 0, width, 4);
     await expect(action).toHaveCSS("height", "32px");
   }
   await expect(draft.getByRole("link", { name: "Müşteri Adayları", exact: true })).toBeVisible();

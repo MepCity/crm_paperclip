@@ -328,6 +328,7 @@ test("laterModule controls do not navigate or open dialogs", async ({ page }) =>
   // AF-11.16: the picker handset belongs to Activities (M5).
   await page.getByRole("button", { name: "Open Parent Account lookup", exact: true }).click();
   const dialog = page.getByRole("dialog");
+  await waitForMotion(dialog);
   await expect(dialog.getByRole("heading", { name: "Choose Account" })).toBeVisible();
   const handset = dialog.getByRole("button", { name: "Phone", exact: true }).first();
   await expect(handset).toBeVisible();
