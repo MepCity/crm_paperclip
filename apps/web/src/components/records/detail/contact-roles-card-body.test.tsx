@@ -89,7 +89,7 @@ test("batches only the linked contact IDs and scopes roles to the deal", () => {
       expect.objectContaining({
         module: "Contact_Roles",
         query: expect.objectContaining({
-          perPage: 100,
+          perPage: 10,
           filters: { field: "Deal", comparator: "equal", value: "d1" },
         }),
       }),

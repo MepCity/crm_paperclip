@@ -88,6 +88,23 @@ test("pages, searches and removes linked records", async () => {
   });
 });
 
+test("asks the server for the order of a column", async () => {
+  const user = userEvent.setup();
+  show({ id: "c-1", fields: {} });
+  await screen.findByRole("link", { name: "Pump 0" });
+  await user.click(screen.getByRole("button", { name: "Next" }));
+  await screen.findByRole("link", { name: "Pump 10" });
+  expect(screen.getByText("11 - 11")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Product Name column options" }));
+  await user.click(await screen.findByRole("menuitem", { name: "Desc" }));
+  await waitFor(() =>
+    expect(api).toHaveBeenCalledWith(
+      "org",
+      "/crm/v2.2/Contacts/c-1/links/Products?page=1&per_page=10&sort_by=Product_Name&sort_order=desc",
+    ),
+  );
+});
+
 test("searches on the server", async () => {
   const user = userEvent.setup();
   show({ id: "c-1", fields: {} });

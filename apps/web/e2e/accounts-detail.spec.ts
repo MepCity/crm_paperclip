@@ -7,6 +7,7 @@ import {
   moduleRecordPath,
 } from "./support/crm-paths";
 import { createOrganization } from "./support/org";
+import { createRecord } from "./support/records";
 import { expect, ignoreFailedResponses, test } from "./support/test";
 
 const ACCOUNTS_TAB = "Accounts";
@@ -217,6 +218,70 @@ test.describe("Accounts record detail", () => {
     await expect(page).toHaveURL(moduleCreatePath(org.slug, "Contacts"));
     await expect(page.getByRole("button", { name: "Open Account Name lookup" })).toBeVisible();
     ignoreFailedResponses(pageErrors, [400]);
+  });
+
+  test("Contacts card shows ten rows, sorts all of them and keeps the order for every account", async ({
+    page,
+  }) => {
+    await signUpNewUser(page);
+    const org = await createOrganization(page);
+    await page.goto(moduleListDefaultPath(org.slug, ACCOUNTS_TAB));
+    const [first, second] = [
+      await createRecord(page, org.slug, "Accounts", { Account_Name: "Many contacts" }),
+      await createRecord(page, org.slug, "Accounts", { Account_Name: "Two contacts" }),
+    ];
+    const letters = [..."MCXAKZBWLDYNEVOFUPGTQHSRIJ"];
+    for (const letter of letters)
+      await createRecord(page, org.slug, "Contacts", {
+        Last_Name: `Person ${letter}`,
+        Account_Name: { id: first },
+      });
+    for (const letter of ["B", "A"])
+      await createRecord(page, org.slug, "Contacts", {
+        Last_Name: `Person ${letter}`,
+        Account_Name: { id: second },
+      });
+    const contacts = page.locator("#related-list-contacts");
+    const names = contacts.getByRole("link", { name: /^Person / });
+    const range = contacts.locator("[data-part=range]");
+    const person = (from: number, to?: number) =>
+      [...letters]
+        .sort()
+        .slice(from, to)
+        .map((letter) => `Person ${letter}`);
+    await page.goto(moduleRecordPath(org.slug, ACCOUNTS_TAB, first));
+    await expect(names).toHaveCount(10);
+    await expect(range).toHaveText("1 - 10");
+    await expect(contacts.getByRole("button", { name: "Previous" })).toBeDisabled();
+
+    await contacts.getByRole("button", { name: "Contact Name column options" }).click();
+    const saved = page.waitForResponse(
+      (response) =>
+        response.request().method() === "PATCH" && response.url().includes("/settings/layouts"),
+    );
+    await page.getByRole("menuitem", { name: "Asc" }).click();
+    await expect(names).toHaveText(person(0, 10));
+    expect((await saved).ok()).toBe(true);
+    await contacts.getByRole("button", { name: "Next" }).click();
+    await expect(names).toHaveText(person(10, 20));
+    await contacts.getByRole("button", { name: "Next" }).click();
+    await expect(names).toHaveText(person(20));
+    await expect(range).toHaveText("21 - 26");
+    await expect(contacts.getByRole("button", { name: "Next" })).toBeDisabled();
+
+    await page.reload();
+    await expect(names).toHaveText(person(0, 10));
+    await expect(contacts.getByRole("columnheader", { name: "Contact Name" })).toHaveText(/\*$/);
+    // Another record of the module has the order too, and no pager for its two rows.
+    await page.goto(moduleRecordPath(org.slug, ACCOUNTS_TAB, second));
+    await expect(names).toHaveText(["Person A", "Person B"]);
+    await expect(range).toHaveCount(0);
+
+    await contacts.getByRole("button", { name: "Contact Name column options" }).click();
+    await page.getByRole("menuitem", { name: "Remove sort" }).click();
+    await expect(contacts.getByRole("columnheader", { name: "Contact Name" })).toHaveText(
+      "Contact Name",
+    );
   });
 
   test("Contacts card empty state", async ({ page }) => {

@@ -7,6 +7,7 @@ import { ApiProvider } from "@/lib/api/client/provider";
 import { render } from "@/test/render";
 import { CampaignMembersCardBody } from "./campaign-members-card-body";
 import { RelatedDealsCardBody } from "./related-deals-card-body";
+import { RelatedListPager } from "./related-list-pager";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
@@ -33,11 +34,11 @@ afterEach(() => {
   cleanup();
 });
 
-it("shows the deals after the first hundred on the next page", async () => {
+it("shows ten deals on a page and the others on the next", async () => {
   const user = userEvent.setup();
   const store = createStore();
   const account = await store.records.create("Accounts", { Account_Name: "Acme" });
-  for (let index = 1; index <= 101; index += 1)
+  for (let index = 1; index <= 11; index += 1)
     await store.records.create("Deals", {
       Deal_Name: `Deal ${index}`,
       Stage: "Qualification",
@@ -53,7 +54,7 @@ it("shows the deals after the first hundred on the next page", async () => {
       />
     </ApiProvider>,
   );
-  await waitFor(() => expect(screen.getAllByRole("link", { name: /^Deal / })).toHaveLength(100), {
+  await waitFor(() => expect(screen.getAllByRole("link", { name: /^Deal / })).toHaveLength(10), {
     timeout: 5000,
   });
   await user.click(screen.getByRole("button", { name: "Next" }));
@@ -92,4 +93,18 @@ it("shows a campaign's contacts even when a hundred leads were added later", asy
     </ApiProvider>,
   );
   expect(await screen.findByRole("link", { name: "Early" }, { timeout: 5000 })).toBeTruthy();
+});
+
+it("goes a page back when the last row of a page is gone", async () => {
+  const onPageChange = vi.fn();
+  const pager = (page: number, count: number) => (
+    <RelatedListPager page={page} count={count} moreRecords={false} onPageChange={onPageChange} />
+  );
+  const { rerender } = render(pager(2, 1));
+  expect(screen.getByText("11 - 11")).toBeTruthy();
+  expect(onPageChange).not.toHaveBeenCalled();
+  rerender(pager(2, 0));
+  expect(onPageChange).toHaveBeenCalledWith(1);
+  rerender(pager(1, 0));
+  expect(onPageChange).toHaveBeenCalledOnce();
 });

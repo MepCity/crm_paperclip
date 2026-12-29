@@ -10,7 +10,10 @@ import type {
 import { isRestrictedId } from "@crm/core/records/restricted";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { RelatedListPager } from "@/components/records/detail/related-list-pager";
+import {
+  RelatedListPager,
+  useRelatedListPageSize,
+} from "@/components/records/detail/related-list-pager";
 import { RelatedRecordsListError } from "@/components/records/detail/related-records-list-error";
 import { MailAddress } from "@/components/records/masked-values";
 import { Button } from "@/components/ui/button";
@@ -25,6 +28,7 @@ import { openActivityCreate } from "@/modules/activity-add-new";
 
 import { PrintedRelatedHeading } from "./printed-related-heading";
 
+/** For the records that one page names. */
 const LIST_PAGE_SIZE = 100;
 
 export interface CampaignMembersCardBodyProps {
@@ -55,6 +59,7 @@ export function CampaignMembersCardBody({
   const recordLabel = useRecordLabel();
   const router = useRouter();
   const [page, setPage] = useState(1);
+  const perPage = useRelatedListPageSize();
   const filter = useMemo<Criteria>(
     () => ({
       groupOperator: "and",
@@ -69,7 +74,7 @@ export function CampaignMembersCardBody({
 
   const membersQuery = useRecordList(
     "Campaign_Members",
-    { viewId: "all-campaign-members", page, perPage: LIST_PAGE_SIZE, filters: filter },
+    { viewId: "all-campaign-members", page, perPage, filters: filter },
     { enabled: Boolean(campaignRecord.id) },
   );
 
@@ -239,6 +244,7 @@ export function CampaignMembersCardBody({
       </table>
       <RelatedListPager
         page={page}
+        count={matchingMemberRows.length}
         moreRecords={membersQuery.data?.moreRecords}
         onPageChange={setPage}
       />

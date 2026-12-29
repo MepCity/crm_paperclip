@@ -65,6 +65,7 @@ vi.mock("@/lib/api/client/hooks", () => ({
   useUserNames: () =>
     Object.fromEntries((hookState.users.data ?? []).map((u) => [u.userId, u.name])),
   useViews: () => hookState.views,
+  useView: () => ({ isLoading: false }),
   useRecordList: () => hookState.list,
   useUsers: () => hookState.users,
 }));

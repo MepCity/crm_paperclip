@@ -87,12 +87,15 @@ async function show({
   retired = false,
   nameOnly = false,
   hidden = [],
+  more = [],
 }: {
   canCustomize?: boolean;
   lookup?: boolean;
   retired?: boolean;
   nameOnly?: boolean;
   hidden?: string[];
+  /** Last names of further contacts. */
+  more?: string[];
 } = {}) {
   const ctx = {
     orgId: randomUUID(),
@@ -184,6 +187,7 @@ async function show({
     Email: "sample@example.test",
     ...(lookup ? { Related_Group: ref } : {}),
   });
+  for (const Last_Name of more) await records.create("Contacts", { Last_Name, Account_Name: ref });
   const fetch = vi.fn(async (path: string, init: RequestInit) => {
     const url = new URL(path, "https://example.test");
     const result = await operations.patchLayout.run(
@@ -231,8 +235,8 @@ async function show({
     </ApiProvider>,
   );
   if (hidden.length) await screen.findByRole("table");
-  else await screen.findByRole("link", { name: "Sample" });
-  return { fetch, records, child };
+  else await screen.findByRole("link", { name: more.at(-1) ?? "Sample" });
+  return { fetch, records, child, execute };
 }
 
 it("opens with search focused, orders shown fields first and saves the new field to the end", async () => {
@@ -392,4 +396,93 @@ it("uses the visible default-view order for lookup lists and falls back when onl
   expect(
     lookupRelatedColumns("Name", ["Link", "Name", "Retired", "Modified_Time"], "Link", active),
   ).toEqual(["Name", "Owner", "Modified_Time"]);
+});
+
+const LETTERS = ["C", "K", "A", "L", "F", "B", "H", "D", "J", "E", "G"];
+const shown = () =>
+  screen
+    .getAllByRole("link")
+    .filter((link) => link.getAttribute("href")?.startsWith("/records/"))
+    .map((link) => link.textContent);
+async function chooseOrder(column: string, item: string) {
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: `${column} column options` }));
+  await user.click(await screen.findByRole("menuitem", { name: item }));
+}
+
+it("sorts all rows of a list by a column, not only the page, and saves that for everybody", async () => {
+  const { fetch, records } = await show({ more: LETTERS });
+  const user = userEvent.setup();
+  const before = shown();
+  expect(before).toHaveLength(10);
+  expect(headers()[0]).toBe("Contact Name");
+  await user.click(screen.getByRole("button", { name: "Contact Name column options" }));
+  const items = () => screen.getAllByRole("menuitem").map((item) => item.textContent);
+  await waitFor(() => expect(items()).toEqual(["Asc", "Desc"]));
+  await user.click(screen.getByRole("menuitem", { name: "Asc" }));
+  await waitFor(() => expect(shown()).toEqual([..."ABCDEFGHJK"]));
+  expect(headers()[0]).toBe("Contact Name*");
+  expect(screen.getByRole("columnheader", { name: "Contact Name" }).getAttribute("aria-sort")).toBe(
+    "ascending",
+  );
+  await user.click(screen.getByRole("button", { name: "Next" }));
+  await waitFor(() => expect(shown()).toEqual(["L", "Sample"]));
+  expect(screen.getByText("11 - 12")).toBeTruthy();
+  const saved = async () => (await records.getModuleProjection("Accounts")).relatedListSorts;
+  await waitFor(async () =>
+    expect(await saved()).toEqual({
+      contacts: { module: "Contacts", field: "Full_Name", order: "asc" },
+    }),
+  );
+  expect(fetch).toHaveBeenCalledOnce();
+
+  // Another order starts at the first page again.
+  await user.click(screen.getByRole("button", { name: "Contact Name column options" }));
+  await waitFor(() => expect(items()).toEqual(["Desc", "Remove sort"]));
+  await user.click(screen.getByRole("menuitem", { name: "Desc" }));
+  await waitFor(() => expect(shown().slice(0, 3)).toEqual(["Sample", "L", "K"]));
+  await chooseOrder("Contact Name", "Remove sort");
+  await waitFor(() => expect(shown()).toEqual(before));
+  expect(headers()[0]).toBe("Contact Name");
+  await waitFor(async () => expect(await saved()).toEqual({}));
+});
+
+it("sorts for the moment only without the layout right", async () => {
+  const { fetch, records } = await show({ canCustomize: false, more: LETTERS });
+  await chooseOrder("Contact Name", "Asc");
+  await waitFor(() => expect(shown()[0]).toBe("A"));
+  expect(fetch).not.toHaveBeenCalled();
+  expect((await records.getModuleProjection("Accounts")).relatedListSorts).toBeUndefined();
+});
+
+it("saves an order although somebody else changed the page meanwhile", async () => {
+  const { fetch, records, execute } = await show({ more: LETTERS });
+  await execute("Accounts", {
+    type: "relatedList.columns",
+    listId: "contacts",
+    module: "Contacts",
+    fields: ["Full_Name", "Phone"],
+  });
+  fetch.mockImplementationOnce(async () =>
+    Response.json({ code: "SCHEMA_REVISION_MISMATCH" }, { status: 409 }),
+  );
+  await chooseOrder("Contact Name", "Asc");
+  await waitFor(async () =>
+    expect(await records.getModuleProjection("Accounts")).toMatchObject({
+      relatedListColumns: { contacts: { fields: ["Full_Name", "Phone"] } },
+      relatedListSorts: { contacts: { field: "Full_Name", order: "asc" } },
+    }),
+  );
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+it("goes back to the saved order and says so when the choice cannot be saved", async () => {
+  const { fetch } = await show({ more: LETTERS });
+  const before = shown();
+  fetch.mockImplementationOnce(async () => Response.json({}, { status: 500 }));
+  await chooseOrder("Contact Name", "Asc");
+  expect(await screen.findByRole("alert")).toBeTruthy();
+  await waitFor(() => expect(shown()).toEqual(before));
+  expect(headers()[0]).toBe("Contact Name");
 });

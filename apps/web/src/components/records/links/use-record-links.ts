@@ -5,14 +5,16 @@ import type {
   ModuleApiName,
   RecordId,
   RecordLinkPage,
+  SortSpec,
 } from "@crm/core/records";
 import { isConnectedModule } from "@crm/core/records/record-links";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { RELATED_LIST_PAGE_SIZE } from "@/components/records/detail/related-list-pager";
 import { apiFetch } from "@/lib/api/client/fetch";
 import { useOrgSlug } from "@/lib/api/client/provider";
 import { apiKeys } from "@/lib/api/client/query-keys";
 
-export const LINKS_PAGE_SIZE = 10;
+export const LINKS_PAGE_SIZE = RELATED_LIST_PAGE_SIZE;
 
 function linksPath(module: string, recordId: string, related: string) {
   return `/crm/v2.2/${[module, recordId, "links", related].map(encodeURIComponent).join("/")}`;
@@ -25,11 +27,24 @@ function linksQuery(
   related: string,
   page: number,
   search: string,
+  sort?: SortSpec,
 ) {
   const params = new URLSearchParams({ page: String(page), per_page: String(LINKS_PAGE_SIZE) });
   if (search) params.set("search", search);
+  if (sort) {
+    params.set("sort_by", sort.field);
+    params.set("sort_order", sort.order);
+  }
   return {
-    queryKey: [...apiKeys.links(orgSlug), module, recordId, related, page, search],
+    queryKey: [
+      ...apiKeys.links(orgSlug),
+      module,
+      recordId,
+      related,
+      page,
+      search,
+      ...(sort ? [sort] : []),
+    ],
     queryFn: async () =>
       (await apiFetch(
         orgSlug,
@@ -44,10 +59,11 @@ export function useRecordLinks(
   related: ModuleApiName,
   page: number,
   search: string,
+  sort?: SortSpec,
   all = false,
 ) {
   const orgSlug = useOrgSlug();
-  const query = linksQuery(orgSlug, module, recordId, related, page, search);
+  const query = linksQuery(orgSlug, module, recordId, related, page, search, sort);
   return useQuery({
     ...query,
     ...(all
@@ -65,6 +81,7 @@ export function useRecordLinks(
                 related,
                 next,
                 search,
+                sort,
               ).queryFn();
               records.push(...current.records);
             }

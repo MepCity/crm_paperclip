@@ -100,7 +100,7 @@ function PageControl({
   if (href === null) {
     return (
       <span data-part={part} className={`inline-flex text-text-disabled ${className}`}>
-        <Chevron direction={direction} label={label} />
+        <ListChevron direction={direction} label={label} />
       </span>
     );
   }
@@ -114,12 +114,18 @@ function PageControl({
       data-part={part}
       className={`inline-flex ${className}`}
     >
-      <Chevron direction={direction} />
+      <ListChevron direction={direction} />
     </Link>
   );
 }
 
-function Chevron({ direction, label }: { direction: "previous" | "next"; label?: string }) {
+export function ListChevron({
+  direction,
+  label,
+}: {
+  direction: "previous" | "next";
+  label?: string;
+}) {
   const d = direction === "previous" ? "M5.5 0.5 0.5 5.5 5.5 10.5" : "M0.5 0.5 5.5 5.5 0.5 10.5";
   return (
     <svg

@@ -5,6 +5,7 @@ import type { ModuleApiName, RecordData, RecordId } from "@crm/core/records";
 import { CONNECTED_MODULES, type ConnectedRecord } from "@crm/core/records/record-links";
 import { searchKey } from "@crm/core/text";
 import { useState } from "react";
+import { RelatedListPager } from "@/components/records/detail/related-list-pager";
 import { RelatedRecordsListError } from "@/components/records/detail/related-records-list-error";
 import { FormErrorBanner } from "@/components/records/form/form-error-banner";
 import { SelectRecordDialog } from "@/components/records/form/record-picker";
@@ -194,29 +195,12 @@ export function ConnectedRecordsCard({
               ))}
             </tbody>
           </table>
-          {lastPage > 1 ? (
-            <div data-part="pager" className="flex items-center justify-end gap-3 px-2 py-2">
-              <span className="text-md text-text-muted">
-                {t("records.links.page", { page, pages: lastPage, total })}
-              </span>
-              <Button
-                variant="secondary"
-                size="sm"
-                isDisabled={page <= 1}
-                onPress={() => setPage(page - 1)}
-              >
-                {t("records.links.previous")}
-              </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                isDisabled={!connections.data?.moreRecords}
-                onPress={() => setPage(page + 1)}
-              >
-                {t("records.links.next")}
-              </Button>
-            </div>
-          ) : null}
+          <RelatedListPager
+            page={page}
+            count={rows.length}
+            moreRecords={connections.data?.moreRecords}
+            onPageChange={setPage}
+          />
         </div>
       )}
       {picking ? (

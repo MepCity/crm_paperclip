@@ -13,7 +13,10 @@ import { isRestrictedId } from "@crm/core/records/restricted";
 import { useId, useMemo, useState } from "react";
 import { Dialog as AriaDialog, Heading, Modal } from "react-aria-components";
 import { FieldValueView } from "@/components/records/detail/field-value";
-import { RelatedListPager } from "@/components/records/detail/related-list-pager";
+import {
+  RelatedListPager,
+  useRelatedListPageSize,
+} from "@/components/records/detail/related-list-pager";
 import { RelatedRecordsListError } from "@/components/records/detail/related-records-list-error";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -28,6 +31,7 @@ import { useDeleteRecords, useRecordList, useUpdateRecord, useViews } from "@/li
 import { useValueText } from "@/lib/api/client/value-text";
 import { useFormat } from "@/lib/format-context";
 
+/** For the records that one page names. */
 const LIST_PAGE_SIZE = 100;
 const DATE_FIELDS = {
   Start_Date: {
@@ -155,10 +159,11 @@ export function CampaignMembershipsCardBody({
   const display = useMetadataDisplayAdapter();
   const orgFormat = useFormat();
   const [page, setPage] = useState(1);
+  const perPage = useRelatedListPageSize();
   const filter = useMemo(() => membershipsOfRecord(module, recordId), [module, recordId]);
   const members = useRecordList(
     "Campaign_Members",
-    { viewId: "all-campaign-members", page, perPage: LIST_PAGE_SIZE, filters: filter },
+    { viewId: "all-campaign-members", page, perPage, filters: filter },
     { enabled: true },
   );
   const campaignViews = useViews("Campaigns");
@@ -316,6 +321,7 @@ export function CampaignMembershipsCardBody({
       </table>
       <RelatedListPager
         page={page}
+        count={rows.length}
         moreRecords={members.data?.moreRecords}
         onPageChange={setPage}
       />

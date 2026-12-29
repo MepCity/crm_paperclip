@@ -1062,10 +1062,7 @@
     "actions": "Actions",
     "loading": "Loading...",
     "empty": "No records found",
-    "failed": "The change could not be saved.",
-    "page": "Page {page} of {pages} ({total} records)",
-    "previous": "Previous",
-    "next": "Next"
+    "failed": "The change could not be saved."
   },
   "picker": {
     "columns": "Table columns",

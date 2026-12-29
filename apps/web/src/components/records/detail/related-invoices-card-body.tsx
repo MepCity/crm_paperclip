@@ -1,22 +1,8 @@
 "use client";
 
-import type { Criteria, RecordData, RecordId } from "@crm/core/records";
-import { useMemo, useState } from "react";
-import { FieldValueView } from "@/components/records/detail/field-value";
-import { RelatedListPager } from "@/components/records/detail/related-list-pager";
-import { RelatedRecordsListError } from "@/components/records/detail/related-records-list-error";
-import { Link } from "@/components/ui/link";
-import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
+import type { RecordData, RecordId } from "@crm/core/records";
 import { useRecordLabel } from "@/i18n/record-labels";
-import { useModule, useRecordList, useUserNames, useUsers, useViews } from "@/lib/api/client/hooks";
-import { useFormat } from "@/lib/format-context";
-import { recordFormat } from "@/lib/records/record-format";
-import { UiText } from "@/lib/records/ui-text";
-
-import { PrintedRelatedHeading } from "./printed-related-heading";
-import { useRelatedListColumns } from "./related-list-columns";
-
-const LIST_PAGE_SIZE = 100;
+import { RelatedRecordsTable } from "./related-records-table";
 
 const INVOICES_CARD_COLUMNS = [
   "Subject",
@@ -37,108 +23,20 @@ export interface RelatedInvoicesCardBodyProps {
 export function RelatedInvoicesCardBody({
   managerRecord,
   filterField = "Invoiced_Items.Product_Name",
-  columns: columnsProp,
+  columns = INVOICES_CARD_COLUMNS,
   invoiceRecordPath,
 }: RelatedInvoicesCardBodyProps) {
-  const fieldLabels = useMetadataDisplayAdapter();
   const recordLabel = useRecordLabel();
-  const orgFormat = useFormat();
-  const [page, setPage] = useState(1);
-  const moduleQuery = useModule("Invoices");
-  const viewsQuery = useViews("Invoices");
-  const usersQuery = useUsers();
-  const defaultViewId = useMemo(
-    () => viewsQuery.data?.find((view) => view.isDefault)?.id ?? "all-invoices",
-    [viewsQuery.data],
-  );
-  const filter: Criteria = useMemo(
-    () => ({ field: filterField, comparator: "equal", value: managerRecord.id }),
-    [filterField, managerRecord.id],
-  );
-  const listQuery = useMemo(
-    () => ({
-      viewId: defaultViewId,
-      page,
-      perPage: LIST_PAGE_SIZE,
-      filters: filter,
-    }),
-    [defaultViewId, filter, page],
-  );
-  const list = useRecordList("Invoices", listQuery, { enabled: defaultViewId !== null });
-  const { columns, linkById, withColumnControl } = useRelatedListColumns(
-    moduleQuery.data,
-    columnsProp ?? INVOICES_CARD_COLUMNS,
-  );
-  const ownerNames = useUserNames();
-  const rows = list.data?.records ?? [];
-
-  if (list.isLoading || moduleQuery.isLoading || viewsQuery.isLoading || usersQuery.isLoading) {
-    return withColumnControl(
-      <div data-part="empty" className="py-8 text-center text-md text-text-empty">
-        <UiText k="records.utilities.loading" />
-      </div>,
-    );
-  }
-
-  if (list.isError || moduleQuery.isError || viewsQuery.isError || usersQuery.isError) {
-    return withColumnControl(<RelatedRecordsListError />);
-  }
-
-  if (rows.length === 0 && page === 1) {
-    return withColumnControl(
-      <div data-part="empty" className="py-8 text-center text-md text-text-empty">
-        {recordLabel("No records found")}
-      </div>,
-    );
-  }
-
-  return withColumnControl(
-    <div className="overflow-x-auto">
-      <table className="w-full text-md">
-        <thead>
-          <PrintedRelatedHeading columns={columns.length} />
-          <tr className="border-b border-panel-border text-left text-text-muted">
-            {columns.map((field) => (
-              <th key={field.apiName} className="px-2 py-2 font-semibold">
-                {fieldLabels.getFieldLabel("Invoices", field)}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr key={row.id} className="border-b border-panel-border last:border-b-0">
-              {columns.map((field) => {
-                const value = row.fields[field.apiName] ?? null;
-                if (linkById || field.apiName === "Subject") {
-                  return (
-                    <td key={field.apiName} className="px-2 py-2">
-                      <Link
-                        href={invoiceRecordPath(row.id)}
-                        variant="body"
-                        className="text-primary hover:underline"
-                      >
-                        {!linkById && typeof value === "string" ? value : row.id}
-                      </Link>
-                    </td>
-                  );
-                }
-                return (
-                  <td key={field.apiName} className="px-2 py-2 text-text">
-                    <FieldValueView
-                      field={field}
-                      value={value}
-                      ownerNames={ownerNames}
-                      format={recordFormat(orgFormat, row.fields)}
-                    />
-                  </td>
-                );
-              })}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <RelatedListPager page={page} moreRecords={list.data?.moreRecords} onPageChange={setPage} />
-    </div>,
+  return (
+    <RelatedRecordsTable
+      module="Invoices"
+      filterField={filterField}
+      parentId={managerRecord.id}
+      columns={columns}
+      titleField="Subject"
+      recordPath={invoiceRecordPath}
+      fallbackViewId="all-invoices"
+      emptyText={recordLabel("No records found")}
+    />
   );
 }

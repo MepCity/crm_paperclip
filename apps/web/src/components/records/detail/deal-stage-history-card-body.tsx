@@ -10,7 +10,10 @@ import {
 } from "@crm/core/records";
 import { useMemo, useState } from "react";
 import { FieldValueView } from "@/components/records/detail/field-value";
-import { RelatedListPager } from "@/components/records/detail/related-list-pager";
+import {
+  RelatedListPager,
+  useRelatedListPageSize,
+} from "@/components/records/detail/related-list-pager";
 import { RelatedRecordsListError } from "@/components/records/detail/related-records-list-error";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
@@ -27,8 +30,7 @@ import { recordFormat } from "@/lib/records/record-format";
 import { UiText } from "@/lib/records/ui-text";
 
 import { PrintedRelatedHeading } from "./printed-related-heading";
-
-const LIST_PAGE_SIZE = 100;
+import { RelatedColumnHeader, useRelatedListSort } from "./related-list-sort";
 
 export interface DealStageHistoryCardBodyProps {
   dealId: RecordId;
@@ -70,6 +72,9 @@ export function PicklistHistoryCardBody({
   const view = viewsQuery.data?.find((candidate) => candidate.isDefault);
   const defaultViewId = view?.id ?? (stage ? "all-deal-history" : "all-picklist-history");
   const [page, setPage] = useState(1);
+  const perPage = useRelatedListPageSize();
+  const order = useRelatedListSort(module, () => setPage(1));
+  const { field: sortField, order: sortOrder } = order.sort ?? {};
   const filter = useMemo<Criteria>(
     () => ({ field: parentField, comparator: "equal", value: parentId }),
     [parentField, parentId],
@@ -78,10 +83,11 @@ export function PicklistHistoryCardBody({
     () => ({
       viewId: defaultViewId,
       page,
-      perPage: LIST_PAGE_SIZE,
+      perPage,
       filters: filter,
+      ...(sortField && sortOrder ? { sort: { field: sortField, order: sortOrder } } : {}),
     }),
-    [defaultViewId, filter, page],
+    [defaultViewId, filter, page, perPage, sortField, sortOrder],
   );
   const list = useRecordList(module, listQuery, {
     enabled: viewsQuery.isSuccess || viewsQuery.isError,
@@ -125,9 +131,13 @@ export function PicklistHistoryCardBody({
           <PrintedRelatedHeading columns={columns.length} />
           <tr className="border-b border-panel-border text-text-muted">
             {columns.map((field) => (
-              <th key={field.apiName} className="px-2 py-2 font-semibold text-text-strong">
-                {fieldLabels.getFieldLabel(stage ? "Stage_History" : parentModule, field)}
-              </th>
+              <RelatedColumnHeader
+                key={field.apiName}
+                field={field}
+                label={fieldLabels.getFieldLabel(stage ? "Stage_History" : parentModule, field)}
+                order={order}
+                className="px-2 py-2 font-semibold text-text-strong"
+              />
             ))}
           </tr>
         </thead>
@@ -158,7 +168,12 @@ export function PicklistHistoryCardBody({
           ))}
         </tbody>
       </table>
-      <RelatedListPager page={page} moreRecords={list.data?.moreRecords} onPageChange={setPage} />
+      <RelatedListPager
+        page={page}
+        count={rows.length}
+        moreRecords={list.data?.moreRecords}
+        onPageChange={setPage}
+      />
     </div>
   );
 }

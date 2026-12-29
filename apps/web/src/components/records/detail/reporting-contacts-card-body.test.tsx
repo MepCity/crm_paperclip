@@ -13,6 +13,8 @@ const { listCalls, views } = vi.hoisted(() => ({
 
 vi.mock("@/lib/api/client/hooks", () => ({
   useUserNames: () => ({}),
+  useUsers: () => ({ isLoading: false }),
+  useView: () => ({ isLoading: false }),
   useModule: () => ({
     data: {
       fields: [

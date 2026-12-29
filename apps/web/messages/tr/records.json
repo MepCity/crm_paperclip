@@ -1062,10 +1062,7 @@
     "actions": "İşlemler",
     "loading": "Yükleniyor...",
     "empty": "Kayıt bulunamadı",
-    "failed": "Değişiklik kaydedilemedi.",
-    "page": "Sayfa {page} / {pages} ({total} kayıt)",
-    "previous": "Önceki",
-    "next": "Sonraki"
+    "failed": "Değişiklik kaydedilemedi."
   },
   "picker": {
     "columns": "Tablo sütunları",

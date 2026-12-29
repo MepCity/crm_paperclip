@@ -177,7 +177,7 @@ describe("RelatedCasesCardBody", () => {
     hookState.module = { data: { fields: caseFields }, isLoading: false, isError: false };
     hookState.list = {
       data: {
-        records: Array.from({ length: 100 }, (_, i) => ({
+        records: Array.from({ length: 10 }, (_, i) => ({
           id: `case-${i}`,
           fields: { Subject: `Case ${i}` },
         })),
@@ -192,31 +192,33 @@ describe("RelatedCasesCardBody", () => {
     fireEvent.click(next);
     expect(hookState.calls.at(-1)?.query).toMatchObject({ page: 2 });
   });
-  it("reaches the 101st case on page 2 and can go back", () => {
+  it("reaches the 11th case on page 2 and can go back", () => {
     hookState.module = { data: { fields: caseFields }, isLoading: false, isError: false };
     hookState.listFor = (page) => ({
       data:
         page === 1
           ? {
-              records: Array.from({ length: 100 }, (_, i) => ({
+              records: Array.from({ length: 10 }, (_, i) => ({
                 id: `case-${i}`,
                 fields: { Subject: `Case ${i}` },
               })),
               moreRecords: true,
             }
-          : { records: [{ id: "case-100", fields: { Subject: "Case 101" } }], moreRecords: false },
+          : { records: [{ id: "case-10", fields: { Subject: "Case 11" } }], moreRecords: false },
       isLoading: false,
       isError: false,
     });
     renderCard("Account_Name");
-    expect(screen.queryByRole("link", { name: "Case 101" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Case 11" })).toBeNull();
+    expect(screen.getByText("1 - 10")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    expect(screen.getByRole("link", { name: "Case 101" }).getAttribute("href")).toBe(
-      "/acme/Cases/case-100",
+    expect(screen.getByText("11 - 11")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Case 11" }).getAttribute("href")).toBe(
+      "/acme/Cases/case-10",
     );
     expect((screen.getByRole("button", { name: "Next" }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Previous" }));
     expect(screen.getByRole("link", { name: "Case 0" })).toBeTruthy();
-    expect(screen.queryByRole("link", { name: "Case 101" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Case 11" })).toBeNull();
   });
 });

@@ -17,6 +17,8 @@ vi.mock("@/lib/api/client/hooks", () => ({
   useModule: () => hookState.module,
   useUserNames: () => ({}),
   useViews: () => hookState.views,
+  useView: () => ({ isLoading: false }),
+  useUsers: () => ({ isLoading: false }),
   useRecordList: () => hookState.list,
 }));
 

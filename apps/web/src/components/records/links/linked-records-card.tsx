@@ -4,6 +4,12 @@ import type { ModuleApiName, RecordData, RecordId } from "@crm/core/records";
 import { useState } from "react";
 import { FieldValueView } from "@/components/records/detail/field-value";
 import { useRelatedListColumns } from "@/components/records/detail/related-list-columns";
+import { RelatedListPager } from "@/components/records/detail/related-list-pager";
+import {
+  RelatedColumnHeader,
+  RelatedSortProblem,
+  useRelatedListSort,
+} from "@/components/records/detail/related-list-sort";
 import { RelatedRecordsListError } from "@/components/records/detail/related-records-list-error";
 import { FormErrorBanner } from "@/components/records/form/form-error-banner";
 import { SelectRecordDialog } from "@/components/records/form/record-picker";
@@ -68,6 +74,7 @@ export function LinkedRecordsCard({
       : t("records.links.add", { title });
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
+  const order = useRelatedListSort(related, () => setPage(1));
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<{ id: RecordId; name: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -75,7 +82,7 @@ export function LinkedRecordsCard({
   const columnNames = COLUMNS[related] ?? [
     ...new Set([nameField, ...(metadata.data?.businessCardFields.slice(0, 4) ?? []), "Owner"]),
   ];
-  const links = useRecordLinks(module, record.id, list, page, search.trim(), printing);
+  const links = useRecordLinks(module, record.id, list, page, search.trim(), order.sort, printing);
   const change = useChangeRecordLinks(module, record.id, list);
 
   // A product's lists belong to the other record, whose edit right the server checks per row; so
@@ -173,9 +180,14 @@ export function LinkedRecordsCard({
               ) : null}
               <tr className="border-b border-panel-border">
                 {displayColumns.map((field) => (
-                  <th key={field.apiName} className="px-2 py-2 font-semibold text-text-strong">
-                    {field.label}
-                  </th>
+                  <RelatedColumnHeader
+                    key={field.apiName}
+                    field={field}
+                    label={field.label}
+                    order={order}
+                    sortable={!linkById}
+                    className="px-2 py-2 font-semibold text-text-strong"
+                  />
                 ))}
                 <th className="px-2 py-2">
                   <span className="sr-only">{t("records.links.actions")}</span>
@@ -224,29 +236,13 @@ export function LinkedRecordsCard({
               ))}
             </tbody>
           </table>
-          {!printing && lastPage > 1 ? (
-            <div data-part="pager" className="flex items-center justify-end gap-3 px-2 py-2">
-              <span className="text-md text-text-muted">
-                {t("records.links.page", { page, pages: lastPage, total })}
-              </span>
-              <Button
-                variant="secondary"
-                size="sm"
-                isDisabled={page <= 1}
-                onPress={() => setPage(page - 1)}
-              >
-                {t("records.links.previous")}
-              </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                isDisabled={!links.data?.moreRecords}
-                onPress={() => setPage(page + 1)}
-              >
-                {t("records.links.next")}
-              </Button>
-            </div>
-          ) : null}
+          <RelatedSortProblem order={order} />
+          <RelatedListPager
+            page={page}
+            count={rows.length}
+            moreRecords={links.data?.moreRecords}
+            onPageChange={setPage}
+          />
         </div>
       )}
       {adding ? (
