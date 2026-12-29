@@ -1,31 +1,30 @@
 import type { OrgContext } from "@crm/core";
-import { deletedRecordNames } from "@crm/core/audit-log/deleted-names";
+import type { PurgedRecord } from "@crm/core/records";
+import { isPicklistHistoryModule } from "@crm/core/records/picklist-history";
 import { getTransferService } from "@/lib/api/transfer-route";
 import { noteSettings } from "./record";
 
 /**
- * Deletes for good and notes every record by the name it had.
- * `ids` null means the whole recycle bin. Export files that may still hold the records go as well.
+ * Deletes for good and notes every record by the name it had, those that went with another one
+ * too. Export files that may still hold the records go as well.
  */
 export async function notingPurge(
   ctx: OrgContext,
-  ids: readonly string[] | null,
-  purge: () => Promise<unknown>,
+  purge: () => Promise<readonly PurgedRecord[]>,
 ): Promise<void> {
-  const before = await deletedRecordNames(ctx, ids);
-  await purge();
-  // Only what is really gone: emptying leaves the entries the caller may not see.
-  const left = new Set((await deletedRecordNames(ctx, ids)).map((record) => record.id));
-  const gone = before.filter((record) => !left.has(record.id));
+  const gone = await purge();
   await noteSettings(
     ctx,
-    ...gone.map(({ module, recordId, name }) => ({
-      area: "recycle_bin" as const,
-      action: "purged" as const,
-      module,
-      targetId: recordId,
-      targetName: name,
-    })),
+    ...gone
+      // The history of a picklist has no entries in the log that would need a name.
+      .filter(({ module }) => !isPicklistHistoryModule(module))
+      .map(({ module, recordId, name }) => ({
+        area: "recycle_bin" as const,
+        action: "purged" as const,
+        module,
+        targetId: recordId,
+        targetName: name,
+      })),
   );
   // The records are gone for good by now: an error here must not say that they are not.
   await getTransferService()

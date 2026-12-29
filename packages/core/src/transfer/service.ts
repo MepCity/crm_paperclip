@@ -570,6 +570,7 @@ export function createTransferService(deps: TransferDependencies): TransferServi
             ? ["Line ID", ...(locale.lineIdAliases ?? [])]
             : [englishLocale.recordIdLabel, locale.recordIdLabel],
         );
+      const fieldOf = new Map(suggested.map(({ column, field }) => [column, field]));
       const uploadId = crypto.randomUUID();
       const uploads = uploadsIn(ctx);
       const related = [...uploads.values()].filter(
@@ -602,7 +603,12 @@ export function createTransferService(deps: TransferDependencies): TransferServi
           .slice(0, 5)
           .map((row, index) =>
             row.map((text, column) =>
-              shownCell(text, kinds?.[index]?.[column] ?? TEXT_CELL, usual).slice(0, 200),
+              shownCell(
+                text,
+                kinds?.[index]?.[column] ?? TEXT_CELL,
+                usual,
+                typeOf.get(fieldOf.get(column) ?? ""),
+              ).slice(0, 200),
             ),
           ),
         rowCount: rows.length,

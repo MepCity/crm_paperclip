@@ -1,4 +1,4 @@
-import { monthlyRuleDay } from "@crm/core/calendar/recurrence";
+import { expandRecurrence, monthlyRuleDay } from "@crm/core/calendar/recurrence";
 import { zonedDateTime } from "@crm/core/format";
 import type { FieldValue, RecordData } from "@crm/core/records";
 import { addDays } from "@/components/calendar/calendar-date";
@@ -289,21 +289,40 @@ function storedRule(value: string, wallDay: string, start: string, timeZone: str
     parts[dayList] = `BYMONTHDAY=${parts[dayList]?.split(",").at(-1)}`;
     parts.splice(position, 1);
   }
-  const rule = parts.join(";");
+  const ruleFrom = (first: string) => {
+    const rule = parts.join(";");
+    const monthDay = monthlyRuleDay(rule, Number(first.slice(8, 10)));
+    if (clamped || monthDay === undefined || monthDay <= 28) return rule;
+    // Standard month dates skip short months. Make the single-day selection explicit.
+    const named = parts.some((part) => /^BYMONTHDAY\s*=/.test(part));
+    return [rule, ...(named ? [] : [`BYMONTHDAY=${monthDay}`]), "BYSETPOS=1"].join(";");
+  };
   try {
-    const monthDay = monthlyRuleDay(rule, Number(start.slice(8, 10)));
-    // Named days belong to the file's zone; on another day here they would be the wrong ones.
-    if (/BYDAY|BYMONTHDAY/.test(rule) && wallDay !== start) return null;
-    if (!clamped && monthDay !== undefined && monthDay > 28) {
-      // Standard month dates skip short months. Make the single-day selection explicit.
-      const monthDayPart = parts.findIndex((part) => /^BYMONTHDAY\s*=/.test(part));
-      if (monthDayPart < 0) parts.push(`BYMONTHDAY=${monthDay}`);
-      return [...parts, "BYSETPOS=1"].join(";");
-    }
-    return rule;
+    const rule = ruleFrom(start);
+    return wallDay === start || sameDates(ruleFrom(wallDay), wallDay, rule, start) ? rule : null;
   } catch {
     return null;
   }
+}
+
+/**
+ * Whether a rule means the same moments on both calendars, where the file's first day is another
+ * one than here: "every Monday" there is not Monday here, and the day after the 30th is now the
+ * 31st, now the 1st. The dates of 30 years decide, at most 400 of them.
+ */
+function sameDates(fileRule: string, fileDay: string, rule: string, day: string): boolean {
+  const dates = (rrule: string, first: string) =>
+    expandRecurrence({
+      rrule,
+      start: `${first}T00:00`,
+      windowStart: `${first}T00:00`,
+      windowEnd: `${Number(first.slice(0, 4)) + 30}-01-01T00:00`,
+      maxOccurrences: 400,
+    }).map((wall) => wall.slice(0, 10));
+  const shift = (Date.parse(day) - Date.parse(fileDay)) / 86_400_000;
+  // The last day is already one of this calendar: what comes before it is compared.
+  const inFile = dates(fileRule.replace(/;?UNTIL=[^;]*/, ""), fileDay);
+  return dates(rule, day).every((date, index) => date === addDays(inFile[index] ?? date, shift));
 }
 
 function eventOf(
@@ -328,12 +347,7 @@ function eventOf(
   const [wallDay, startDay] =
     "day" in start
       ? [start.day, start.day]
-      : [
-          startProperty.value.trim().endsWith("Z")
-            ? zonedDateTime(new Date(start.instant), timeZone).date
-            : start.wallDay,
-          zonedDateTime(new Date(start.instant), timeZone).date,
-        ];
+      : [start.wallDay, zonedDateTime(new Date(start.instant), timeZone).date];
   const base = {
     uid,
     repeats,

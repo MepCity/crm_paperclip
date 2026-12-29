@@ -439,6 +439,27 @@ export async function deleteProfile(
       }
       const replacement = await loadProfile(tx, ctx.orgId, values.replacementProfileId);
       const legacy = replacement.kind === "administrator" ? "admin" : "member";
+      // The compatibility column follows the profile (ADR 0017 §2).
+      await tx
+        .update(schema.memberships)
+        .set({ role: legacy })
+        .where(
+          and(
+            eq(schema.memberships.organizationId, ctx.orgId),
+            inArray(
+              schema.memberships.userId,
+              tx
+                .select({ id: schema.memberAccess.userId })
+                .from(schema.memberAccess)
+                .where(
+                  and(
+                    eq(schema.memberAccess.organizationId, ctx.orgId),
+                    eq(schema.memberAccess.profileId, row.id),
+                  ),
+                ),
+            ),
+          ),
+        );
       await tx
         .update(schema.memberAccess)
         .set({ profileId: replacement.id })

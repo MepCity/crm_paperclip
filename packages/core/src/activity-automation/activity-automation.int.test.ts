@@ -150,6 +150,22 @@ describe("activity automation", () => {
       expect(await inbox()).toEqual([]);
     });
 
+    it("reminds at the hour that was entered, also when it was written without its zero", async () => {
+      const short = { ALARM: "FREQ=NONE;ACTION=POPUP;TRIGGER=-P1D;TIME=7:45" };
+      const made = await task({ Subject: "Made", Remind_At: short });
+      const edited = await task({ Subject: "Edited", Remind_At: REMIND });
+      await records.update("Tasks", edited.id, { Remind_At: short });
+      const full = { ALARM: "FREQ=NONE;ACTION=POPUP;TRIGGER=-P1D;TIME=07:45" };
+      for (const { id } of [made, edited])
+        expect((await records.get("Tasks", id)).fields.Remind_At).toEqual(full);
+      at("2026-12-09T04:44:59.000Z");
+      await run();
+      expect(await inbox()).toEqual([]);
+      at("2026-12-09T04:45:00.000Z");
+      await run();
+      expect((await inbox()).map((item) => item.subject.title).sort()).toEqual(["Edited", "Made"]);
+    });
+
     it("follows the record: moved, completed, removed and deleted reminders stay silent", async () => {
       const moved = await task({ Subject: "Moved", Remind_At: REMIND });
       const completed = await task({ Subject: "Completed", Remind_At: REMIND });
@@ -556,6 +572,64 @@ describe("activity automation", () => {
       at("2027-02-01T08:00:00.000Z");
       await run();
       expect((await days("Weekly")).slice(0, 2)).toEqual(["2026-12-10", "2027-02-04"]);
+    });
+
+    const seriesRow = async () =>
+      (
+        await withOrg(ctx, (tx) =>
+          tx
+            .select()
+            .from(schema.activitySeries)
+            .where(eq(schema.activitySeries.organizationId, ctx.orgId)),
+        )
+      )[0];
+    /** Runs what is due day by day, as the worker does. */
+    const dailyUntil = async (last: string) => {
+      for (; now < new Date(last); at(new Date(now.getTime() + 15 * DAY).toISOString()))
+        await run();
+      await run();
+    };
+
+    it.each([
+      // The 31st of a month without one is its last day, and counts also when it had passed.
+      ["FREQ=MONTHLY;INTERVAL=1;COUNT=4", ["2027-01-31", "2027-03-31", "2027-04-30"]],
+      ["FREQ=MONTHLY;INTERVAL=1;COUNT=3", ["2027-01-31", "2027-03-31"]],
+    ])("keeps the end of a monthly series that starts in the past: %s", async (RRULE, dates) => {
+      at("2027-03-01T08:00:00.000Z");
+      await task({ Due_Date: "2027-01-31", Recurring_Activity: { RRULE } });
+      await run();
+      expect(await days()).toEqual(dates);
+      await dailyUntil("2027-08-01T08:00:00.000Z");
+      expect(await days()).toEqual(dates);
+    });
+
+    it("does not add dates to a series made when short months were left out", async () => {
+      at("2027-01-31T08:00:00.000Z");
+      await task({
+        Due_Date: "2027-01-31",
+        Recurring_Activity: { RRULE: "FREQ=MONTHLY;INTERVAL=1;COUNT=4" },
+      });
+      const series = await seriesRow();
+      const old = ["2027-01-31", "2027-03-31", "2027-05-31", "2027-07-31"];
+      for (const date of old.slice(1)) {
+        const { id } = await recordsWith().create("Tasks", {
+          Subject: "Write offer",
+          Status: "Not Started",
+          Due_Date: date,
+        });
+        await withOrg(ctx, (tx) =>
+          tx.insert(schema.activityOccurrences).values({
+            organizationId: ctx.orgId,
+            seriesId: series?.id ?? "",
+            recordModule: "Tasks",
+            occursAtWall: `${date}T00:00`,
+            recordId: id,
+            createdAt: now,
+          }),
+        );
+      }
+      await dailyUntil("2027-12-31T08:00:00.000Z");
+      expect(await days()).toEqual(old);
     });
 
     it("a crash between the record and its row makes no second record", async () => {

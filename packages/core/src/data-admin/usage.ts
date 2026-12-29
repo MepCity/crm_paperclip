@@ -1,5 +1,5 @@
 import { type SQL, sql } from "drizzle-orm";
-import { type OrgContext, withOrg } from "../tenancy";
+import { type OrgContext, pendingInvitation, withOrg } from "../tenancy";
 import type { AdminTool } from "./unused";
 
 /**
@@ -42,9 +42,9 @@ const queries: Readonly<Record<AdminTool, (orgId: string) => SQL>> = {
     SELECT r.id::text, r.created_by, r.created_at, r.modified_by, r.updated_at AS modified_at,
       (EXISTS (SELECT 1 FROM access_roles c
           WHERE c.organization_id = r.organization_id AND c.parent_role_id = r.id)
-        OR EXISTS (SELECT 1 FROM invitations i
-          WHERE i.organization_id = r.organization_id AND i.role_id = r.id
-            AND i.accepted_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > now())
+        OR EXISTS (SELECT 1 FROM invitations
+          WHERE invitations.organization_id = r.organization_id AND invitations.role_id = r.id
+            AND ${pendingInvitation(new Date())})
         OR EXISTS (SELECT 1 FROM access_group_members g
           WHERE g.organization_id = r.organization_id AND g.member_id = r.id
             AND g.member_kind IN ('role', 'role_and_subordinates'))
@@ -62,11 +62,11 @@ const queries: Readonly<Record<AdminTool, (orgId: string) => SQL>> = {
         OR EXISTS (SELECT 1 FROM macro_shares t
           WHERE t.organization_id = r.organization_id AND t.role_id = r.id)) AS referenced
     FROM access_roles r WHERE r.organization_id = ${org}`,
-  // The service refuses a profile that any invitation names, an old one too.
   profiles: (org) => sql`
     SELECT p.id::text, p.created_by, p.created_at, p.modified_by, p.updated_at AS modified_at,
-      EXISTS (SELECT 1 FROM invitations i
-        WHERE i.organization_id = p.organization_id AND i.profile_id = p.id) AS referenced
+      EXISTS (SELECT 1 FROM invitations
+        WHERE invitations.organization_id = p.organization_id AND invitations.profile_id = p.id
+          AND ${pendingInvitation(new Date())}) AS referenced
     FROM access_profiles p WHERE p.organization_id = ${org}`,
   webforms: (org) => sql`
     SELECT f.id::text, f.created_by, f.created_at, f.updated_by AS modified_by,

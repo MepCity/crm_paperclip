@@ -79,7 +79,7 @@ rules of deletion.
 3. Lists and deletions go through the service of the feature. The tool adds only who made an item and
    when it was last used. An item that something refers to is listed as "in use" and cannot be chosen:
    a template in a rule or cadence; a role with users, subordinates, open invitations, groups, sharing
-   rules or shared templates; a profile with users or invitations; a web form with submissions nobody
+   rules or shared templates; a profile with users or open invitations; a web form with submissions nobody
    has decided.
 4. A deletion sends the criteria again. An item that no longer meets them, because somebody used it in
    the meantime, stays and is named.

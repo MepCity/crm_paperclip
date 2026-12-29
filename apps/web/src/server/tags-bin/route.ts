@@ -63,7 +63,7 @@ export function tagsBinRoute(operation: TagsBinOperation) {
           "operator",
         ])
           if (query[key] !== undefined) invalid(key, "Empty does not accept search criteria.");
-        await notingPurge(ctx, null, () => recycleBin.empty());
+        await notingPurge(ctx, () => recycleBin.empty());
         return {
           data: [
             { code: "SUCCESS", details: {}, message: "recycle bin emptied", status: "success" },
@@ -75,7 +75,7 @@ export function tagsBinRoute(operation: TagsBinOperation) {
         onlyKeys(body, ["ids"]);
         const selected = ids(body.ids);
         if (operation === "restore") await recycleBin.restore(selected);
-        else await notingPurge(ctx, selected, () => recycleBin.purge(selected));
+        else await notingPurge(ctx, () => recycleBin.purge(selected));
         return success(
           selected,
           operation === "restore" ? "record restored" : "record permanently deleted",

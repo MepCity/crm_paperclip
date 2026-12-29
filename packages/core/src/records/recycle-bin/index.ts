@@ -14,6 +14,8 @@ export interface RecycleBinEntry {
   /** Records that were deleted with this one and come back with it; absent when there are none. */
   relatedCount?: number;
 }
+/** A record that is gone for good, by the name it had. */
+export type PurgedRecord = Pick<RecycleBinEntry, "module" | "recordId" | "name">;
 export interface RecycleBinQuery {
   module?: ModuleApiName;
   name?: string;
@@ -28,7 +30,8 @@ export interface RecycleBinQuery {
 export interface RecycleBinService {
   list(query?: RecycleBinQuery): Promise<{ entries: readonly RecycleBinEntry[]; total: number }>;
   restore(entryIds: readonly string[]): Promise<void>;
-  purge(entryIds: readonly string[]): Promise<void>;
-  empty(): Promise<void>;
+  /** Both answer every record the write itself removed, also those deleted with another one. */
+  purge(entryIds: readonly string[]): Promise<readonly PurgedRecord[]>;
+  empty(): Promise<readonly PurgedRecord[]>;
 }
 export type RecycleBinServiceFactory = (context: OrgContext) => RecycleBinService;

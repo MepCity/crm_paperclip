@@ -34,6 +34,8 @@ const clock = (deps: ActivityAutomationDeps) => deps.now?.() ?? new Date();
 function relativeReminder(fields: Readonly<Fields>, timeZone: string): FieldValue {
   const alarm = parseAlarm(fields.Remind_At);
   const due = fields.Due_Date;
+  // In its full form, so that a later one goes off at the same time as this one.
+  if (alarm?.trigger.kind === "days") return alarmValue(alarm);
   if (alarm?.trigger.kind !== "at" || typeof due !== "string") return fields.Remind_At ?? null;
   const wall = wallTimeOf(new Date(alarm.trigger.instant), timeZone);
   const days = Math.round(
@@ -77,6 +79,7 @@ export function occurrenceFields(
   if (series.recordModule === "Tasks") {
     fields.Due_Date = wall.slice(0, 10);
     fields.Status = "Not Started";
+    if (template.Remind_At) fields.Remind_At = relativeReminder(fields, timeZone);
     return fields;
   }
   const duration = durationMs(template.Start_DateTime, template.End_DateTime);
@@ -217,8 +220,12 @@ export async function topUpSeries(
     const [series] = await tx.select().from(schema.activitySeries).where(own).for("update");
     if (series?.status !== "active") return 0;
     const now = clock(deps);
-    const wallNow = wallTimeOf(now, timeZone);
-    const from = series.recordModule === "Tasks" ? `${wallNow.slice(0, 10)}T00:00` : wallNow;
+    /** From where on dates are made at a moment: a task is due the whole day. */
+    const fromAt = (moment: Date) => {
+      const wall = wallTimeOf(moment, timeZone);
+      return series.recordModule === "Tasks" ? `${wall.slice(0, 10)}T00:00` : wall;
+    };
+    const from = fromAt(now);
     const existing = await tx
       .select()
       .from(schema.activityOccurrences)
@@ -234,8 +241,10 @@ export async function topUpSeries(
         rrule: series.rule,
         start: series.startsAtWall,
         windowStart: from > series.startsAtWall ? from : series.startsAtWall,
-        windowEnd: `${Number(wallNow.slice(0, 4)) + 60}-01-01T00:00`,
+        windowEnd: `${Number(from.slice(0, 4)) + 60}-01-01T00:00`,
         storedOccurrences: existing.map((row) => row.occursAtWall),
+        missed: (wall) =>
+          !existing.some((row) => row.occursAtWall > wall && fromAt(row.createdAt) <= wall),
         // The first occurrence is the user's own record; it does not count as a later one.
         maxOccurrences: UPCOMING_OCCURRENCES + 1,
       }).slice(0, from > series.startsAtWall ? UPCOMING_OCCURRENCES : UPCOMING_OCCURRENCES + 1);
@@ -266,6 +275,7 @@ export async function topUpSeries(
         recordModule: series.recordModule,
         occursAtWall: wall,
         recordId: record.id,
+        createdAt: now,
       });
       await scheduleReminders(deps, orgId, series.recordModule, record, now);
       created++;

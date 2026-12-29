@@ -17,7 +17,12 @@ import { containsText } from "../../text";
 import type { RecordAccessChecker } from "../access-policy";
 import type { RecordData } from "../contract";
 import { cascadeName } from "../delete-cascade";
-import type { RecycleBinEntry, RecycleBinQuery, RecycleBinService } from "../recycle-bin";
+import type {
+  PurgedRecord,
+  RecycleBinEntry,
+  RecycleBinQuery,
+  RecycleBinService,
+} from "../recycle-bin";
 import type { RecordSet } from "../write-observer";
 import { attachmentParent } from "./attachments/hooks";
 import { type CascadeRow, cascadeParents } from "./cascade";
@@ -214,17 +219,28 @@ export function fixtureRecycleBinService(deps: Dependencies): RecycleBinService 
   const admin = () => {
     if (!manager) throw new ForbiddenError(undefined, "permission_denied");
   };
-  const purge = (ids: readonly string[]) => {
+  const purge = async (
+    choose: () => readonly DeletionManifest[],
+  ): Promise<readonly PurgedRecord[]> => {
     admin();
-    const selected = selection(ids);
-    if (!selected.length) return;
-    return atomic({ module: selected[0]?.entry.module ?? "", mechanism: "purge" }, () => {
+    const [first] = choose();
+    if (!first) return [];
+    return atomic({ module: first.entry.module, mechanism: "purge" }, () => {
+      // Others may have restored or deleted records while this write waited for its turn.
+      const selected = choose();
+      const purged: PurgedRecord[] = [];
       const files: RecordData[] = [];
       const staged = stageDeleted(deps);
       for (const manifest of selected) {
         for (const ref of manifest.graph) {
           const store = staged(ref.module);
           const row = store.deletedRecords.get(ref.id);
+          if (row)
+            purged.push({
+              module: ref.module,
+              recordId: ref.id,
+              name: String(row.fields[bundle(ref.module).displayNameField] ?? ""),
+            });
           if (ref.module === "Attachments" && row?.fields.$type === "file") files.push(row);
           store.deletedRecords.delete(ref.id);
           store.deletedTagLinks.delete(ref.id);
@@ -255,6 +271,7 @@ export function fixtureRecycleBinService(deps: Dependencies): RecycleBinService 
               typeof row.fields.$storage_key === "string" ? row.fields.$storage_key : null,
           })),
       ];
+      return purged;
     });
   };
   return {
@@ -426,12 +443,11 @@ export function fixtureRecycleBinService(deps: Dependencies): RecycleBinService 
     },
     async purge(ids) {
       await refresh();
-      await purge(ids);
+      return purge(() => selection(ids));
     },
     async empty() {
       await refresh();
-      admin();
-      await purge([...manifests().values()].filter(visible).map((item) => item.entry.id));
+      return purge(() => [...manifests().values()].filter(visible));
     },
   };
 }
