@@ -882,9 +882,12 @@ describe("activity automation", () => {
         Description: "Bring the plans",
         [field]: module === "Events" ? [...(shown as object[]), invited(open)] : shown,
       } as RecordInput;
-      await own.update(module, first.id, change);
-      const fields = Object.keys(change);
-      await applyToUpcoming(deps, ctx.orgId, own, module, first.id, fields);
+      // One commit, as the form saves it.
+      await own.atomically?.(async () => {
+        await own.update(module, first.id, change);
+        const fields = Object.keys(change);
+        return applyToUpcoming(deps, ctx.orgId, own, module, first.id, fields);
+      });
       for (const day of ["2026-12-13", "2026-12-16", "2026-12-18"]) {
         at(`${day}T12:00:00.000Z`);
         await run();
