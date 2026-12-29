@@ -136,19 +136,54 @@ function ownOffset(wall: number, observances: readonly Observance[]): number | n
   return earliest && Number.isFinite(earliest.before) ? earliest.before : null;
 }
 
-/** The instant (ms) of a `YYYY-MM-DDTHH:mm` wall time in the zone a file names. */
-export function icsInstant(
-  wall: string,
-  name: string | undefined,
+/** A clock: its zone when that has a name everybody knows, and which instant (ms) a reading is. */
+export interface IcsClock {
+  zone: string | null;
+  /** Of a `YYYY-MM-DDTHH:mm` wall time. */
+  instantOf(wall: string): number;
+}
+
+/** Every date of a series is read on its clock, so each reading is worked out once. */
+export function clockOfZone(zone: string): IcsClock {
+  const known = new Map<string, number>();
+  return {
+    zone,
+    instantOf(wall) {
+      let at = known.get(wall);
+      if (at === undefined) {
+        at = instantOfWallTime(wall, zone).getTime();
+        known.set(wall, at);
+      }
+      return at;
+    },
+  };
+}
+
+/** The clocks a file names, each made once; `fallbackZone` is the one of times without a zone. */
+export function icsClocks(
   fallbackZone: string,
   zones: IcsZones,
-): number {
-  const asUtc = Date.parse(`${wall}:00.000Z`);
-  const defined = name === undefined ? undefined : zones.get(name);
-  const known = defined?.known ?? ianaZone(name);
-  if (!known && defined) {
-    const offset = ownOffset(asUtc, defined.observances);
-    if (offset !== null) return asUtc - offset;
-  }
-  return instantOfWallTime(wall, known ?? fallbackZone).getTime();
+): (name: string | undefined) => IcsClock {
+  const clocks = new Map<string | undefined, IcsClock>();
+  return (name) => {
+    let clock = clocks.get(name);
+    if (!clock) {
+      const defined = name === undefined ? undefined : zones.get(name);
+      const known = defined?.known ?? ianaZone(name);
+      const fallback = clockOfZone(known ?? fallbackZone);
+      clock =
+        known || !defined
+          ? fallback
+          : {
+              zone: null,
+              instantOf(wall) {
+                const asUtc = Date.parse(`${wall}:00.000Z`);
+                const offset = ownOffset(asUtc, defined.observances);
+                return offset === null ? fallback.instantOf(wall) : asUtc - offset;
+              },
+            };
+      clocks.set(name, clock);
+    }
+    return clock;
+  };
 }

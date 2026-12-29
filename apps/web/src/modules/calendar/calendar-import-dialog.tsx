@@ -16,6 +16,7 @@ export function CalendarImportDialog({
   service,
   ownerId,
   timeZone,
+  seriesTimeZone,
 }: {
   isOpen: boolean;
   onClose: () => void;
@@ -23,6 +24,8 @@ export function CalendarImportDialog({
   service: RecordService;
   ownerId: string;
   timeZone: string;
+  /** The clock repeating meetings are made by. */
+  seriesTimeZone?: string | undefined;
 }) {
   const t = useUiTranslations();
   const [events, setEvents] = useState<IcsEvent[] | null>(null);
@@ -47,7 +50,7 @@ export function CalendarImportDialog({
       return;
     }
     try {
-      const read = readIcs(await file.text(), timeZone);
+      const read = readIcs(await file.text(), timeZone, seriesTimeZone);
       setEvents(read.events);
       setUnreadable(read.unreadable);
     } catch (error) {

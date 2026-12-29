@@ -1,6 +1,6 @@
 import { expandRecurrence } from "@crm/core/calendar/recurrence";
 import { describe, expect, it } from "vitest";
-import { ICS_MAX_EVENTS, IcsError, meetingsToIcs, parseIcs } from "./ics";
+import { ICS_MAX_EVENTS, IcsError, meetingsToIcs, parseIcs, readIcs } from "./ics";
 
 const now = new Date("2026-12-23T08:00:00Z");
 const wrap = (...lines: string[]) =>
@@ -258,6 +258,55 @@ describe("iCalendar files", () => {
     expect(rule("20270111T220000Z", "FREQ=WEEKLY;UNTIL=20270201T220000Z")).toBe(
       "FREQ=WEEKLY;UNTIL=20270202",
     );
+  });
+
+  it("repeats only at the moments of the file, none missing and none added", () => {
+    const rule = (start: string, repeat: string, zone = "Europe/Istanbul") =>
+      parseIcs(wrap(event(`DTSTART${start}`, `RRULE:${repeat}`)), zone)[0]?.rule;
+    // On 29 January and 1 March here: the file skips the February that has no 29th there.
+    expect(rule(":20270128T220000Z", "FREQ=MONTHLY;UNTIL=20270228T220000Z")).toBeNull();
+    // The last one would start after the end, though on its day.
+    expect(rule(":20270111T220000Z", "FREQ=WEEKLY;UNTIL=20270118T213000Z")).toBe(
+      "FREQ=WEEKLY;UNTIL=20270118",
+    );
+    expect(rule(":20270111T220000Z", "FREQ=WEEKLY;UNTIL=20270118T220000Z")).toBe(
+      "FREQ=WEEKLY;UNTIL=20270119",
+    );
+    // The clock of one side changes on 28 March, the other's does not.
+    expect(rule(":20270322T223000Z", "FREQ=WEEKLY;BYDAY=MO;COUNT=3", "Europe/Berlin")).toBeNull();
+    expect(rule(":20270322T223000Z", "FREQ=WEEKLY;BYDAY=MO;COUNT=1", "Europe/Berlin")).toBe(
+      "FREQ=WEEKLY;BYDAY=MO;COUNT=1",
+    );
+    const berlin = ";TZID=Europe/Berlin:20270322T223000";
+    expect(rule(berlin, "FREQ=WEEKLY;COUNT=3", "Europe/Berlin")).toBe("FREQ=WEEKLY;COUNT=3");
+    expect(rule(berlin, "FREQ=WEEKLY;COUNT=3")).toBeNull();
+    // An end without a zone is on the clock of the start.
+    expect(rule(berlin, "FREQ=WEEKLY;UNTIL=20270405T223000", "Europe/Berlin")).toBe(
+      "FREQ=WEEKLY;UNTIL=20270405",
+    );
+    // Meetings repeat at whole minutes, and the last one here would be a second late.
+    expect(rule(":20270101T090030Z", "FREQ=DAILY;UNTIL=20270131T090029Z")).toBeNull();
+    // At the end itself the file has a meeting that starts an hour later here.
+    expect(rule(":20271030T090000Z", "FREQ=DAILY;UNTIL=20271031T090000Z", "Europe/Berlin")).toBe(
+      null,
+    );
+    expect(rule(":20271029T090000Z", "FREQ=DAILY;UNTIL=20271030T090000Z", "Europe/Berlin")).toBe(
+      "FREQ=DAILY;UNTIL=20271030",
+    );
+    const day = ";VALUE=DATE:20270129";
+    expect(rule(day, "FREQ=DAILY;UNTIL=20270131")).toBe("FREQ=DAILY;UNTIL=20270131");
+    expect(rule(day, "FREQ=DAILY;UNTIL=20270130T210000Z")).toBe("FREQ=DAILY;UNTIL=20270131");
+    // Istanbul stopped changing its clock in 2016, long after the first dates.
+    const old = "FREQ=DAILY;COUNT=2000";
+    expect(rule(";TZID=Europe/Berlin:20130105T100000", old, "Europe/Istanbul")).toBeNull();
+  });
+
+  it("decides on the clock that series of the organization run by", () => {
+    const file = wrap(event("DTSTART:20270322T223000Z", "RRULE:FREQ=WEEKLY;COUNT=3"));
+    expect(readIcs(file, "Europe/Berlin", "Europe/Istanbul").events[0]?.rule).toBe(
+      "FREQ=WEEKLY;COUNT=3",
+    );
+    expect(readIcs(file, "Europe/Istanbul", "Europe/Berlin").events[0]?.rule).toBeNull();
   });
 
   it("does not cut an emoji in two where a long line is folded", () => {

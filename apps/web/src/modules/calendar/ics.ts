@@ -1,8 +1,8 @@
 import { expandRecurrence, monthlyRuleDay } from "@crm/core/calendar/recurrence";
-import { zonedDateTime } from "@crm/core/format";
 import type { FieldValue, RecordData } from "@crm/core/records";
+import { wallTimeOf } from "@crm/core/time-zone";
 import { addDays } from "@/components/calendar/calendar-date";
-import { type IcsZones, icsInstant, readIcsZones } from "./ics-zones";
+import { clockOfZone, type IcsClock, icsClocks, readIcsZones } from "./ics-zones";
 
 /** A calendar file larger than this is refused before it is read. */
 export const ICS_MAX_BYTES = 1_000_000;
@@ -159,12 +159,14 @@ const realDay = (day: string) => {
   return Number.isFinite(at) && new Date(at).toISOString().slice(0, 10) === day;
 };
 
+type Clocks = ReturnType<typeof icsClocks>;
+const UTC: IcsClock = { zone: "UTC", instantOf: (wall) => Date.parse(`${wall}:00.000Z`) };
+
 /** A date or date-time property as a UTC instant, or as a day; null when it is no real time. */
 function timeOf(
   property: Property,
-  fallbackZone: string,
-  zones: IcsZones,
-): { day: string } | { instant: string; wallDay: string } | null {
+  clocks: Clocks,
+): { day: string } | { instant: string; wall: string; seconds: number; clock: IcsClock } | null {
   const value = property.value.trim();
   const match = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z?))?$/.exec(value);
   if (!match) return null;
@@ -177,10 +179,9 @@ function timeOf(
   if (Number(h) > 23 || Number(mi) > 59 || Number(s) > 60) return null;
   const wall = `${day}T${h}:${mi}`;
   // UTC, a named zone, or a floating time read in the user's own zone.
-  const at = utc
-    ? Date.parse(`${wall}:00.000Z`)
-    : icsInstant(wall, property.params.TZID, fallbackZone, zones);
-  return { instant: new Date(at + Number(s) * 1000).toISOString(), wallDay: day };
+  const clock = utc ? UTC : clocks(property.params.TZID);
+  const seconds = Number(s) * 1000;
+  return { instant: new Date(clock.instantOf(wall) + seconds).toISOString(), wall, seconds, clock };
 }
 
 /** Days and hours of an ISO 8601 duration such as PT1H30M or P1D. */
@@ -203,16 +204,19 @@ function durationMs(value: string): number | null {
  * The events of an iCalendar file. Times with Z are UTC, times with TZID are read in that zone
  * and floating times in `timeZone` (the user's own). Cancelled events are left out; events
  * without a readable start are counted in `unreadable`, so nobody misses them silently.
+ * `seriesZone` is the clock repeating meetings are made by, the one of the organization.
  */
 export function readIcs(
   source: string,
   timeZone: string,
+  seriesZone = timeZone,
 ): { events: IcsEvent[]; unreadable: number } {
   const unfolded = source.replace(/\r\n|\r/g, "\n").replace(/\n[ \t]/g, "");
   const lines = unfolded.split("\n").map((line) => line.trimEnd());
   if (!lines.some((line) => line.toUpperCase() === "BEGIN:VCALENDAR"))
     throw new IcsError("notCalendar");
-  const zones = readIcsZones(lines, parseLine);
+  const clocks = icsClocks(timeZone, readIcsZones(lines, parseLine));
+  const series = clockOfZone(seriesZone);
   const found: Property[][] = [];
   let current: Property[] | null = null;
   let depth = 0;
@@ -244,7 +248,7 @@ export function readIcs(
   );
   const planned = found.filter((properties) => !isCancelled(properties));
   const events = planned.flatMap(
-    (properties) => eventOf(properties, timeZone, zones, changed) ?? [],
+    (properties) => eventOf(properties, clocks, series, seriesZone, changed) ?? [],
   );
   return { events, unreadable: planned.length - events.length };
 }
@@ -260,17 +264,46 @@ const isCancelled = (properties: readonly Property[]) =>
 const uidOf = (properties: readonly Property[]) =>
   properties.find(({ name }) => name === "UID")?.value.trim() ?? "";
 
-/** The rule in the form meetings store, or null when they cannot repeat that way. */
-function storedRule(
-  value: string,
-  wallDay: string,
-  start: string,
-  /** When the meetings start on the user's clock, which decides whether the last day has one. */
-  startTime: string,
+/** When a meeting starts: on a clock, and which moment a reading of that clock is. */
+interface Clock {
+  wall: string;
+  zone: string | null;
+  start: number;
+  momentOf(wall: string): number;
+  wallOf(moment: number): string;
+}
+
+/** A day has no clock: it is the same one everywhere. */
+function dayClocks(day: string): [Clock, Clock] {
+  const wall = `${day}T00:00`;
+  const wallOf = (moment: number) => new Date(moment).toISOString().slice(0, 16);
+  const momentOf = UTC.instantOf;
+  const clock = { wall, zone: UTC.zone, start: momentOf(wall), momentOf, wallOf };
+  return [clock, clock];
+}
+
+/** The clock of the file, and the one meetings are repeated by, which knows whole minutes. */
+function clocksOf(
+  file: { instant: string; wall: string; seconds: number; clock: IcsClock },
+  series: IcsClock,
   timeZone: string,
-) {
-  const month = Number(wallDay.slice(5, 7));
-  const day = Number(wallDay.slice(8, 10));
+): [Clock, Clock] {
+  const { wall, seconds, clock } = file;
+  const start = Date.parse(file.instant);
+  const wallOf = (moment: number) => wallTimeOf(new Date(moment), timeZone);
+  // A series of the file keeps the seconds of its start.
+  const momentOf = (reading: string) => clock.instantOf(reading) + seconds;
+  return [
+    { wall, zone: seconds ? null : clock.zone, start, momentOf, wallOf },
+    { wall: wallOf(start), zone: timeZone, start, momentOf: series.instantOf, wallOf },
+  ];
+}
+
+/** The rule in the form meetings store, or null when they cannot repeat that way. */
+function storedRule(value: string, file: Clock, here: Clock, seriesZone: string) {
+  const month = Number(file.wall.slice(5, 7));
+  const day = Number(file.wall.slice(8, 10));
+  let last = Number.POSITIVE_INFINITY;
   const parts = value.split(";").flatMap((part) => {
     const [key = "", raw = ""] = part.trim().toUpperCase().split("=");
     // Yearly files repeat the month and day of the start; meetings take them from the start.
@@ -278,14 +311,18 @@ function storedRule(
       if (key === "BYMONTH" && Number(raw) === month) return [];
       if (key === "BYMONTHDAY" && Number(raw) === day) return [];
     }
-    // The end is a moment in UTC; meetings keep the last day on the user's clock.
-    const until = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/.exec(raw);
+    // The end is a moment, in UTC or on the clock of the file; meetings keep the last day here.
+    const until = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z?))?$/.exec(raw);
     if (key === "UNTIL" && until) {
-      const [, y, mo, d, h, mi, s] = until;
-      const at = new Date(`${y}-${mo}-${d}T${h}:${mi}:${s}Z`);
-      if (Number.isNaN(at.getTime())) return [part];
-      const end = zonedDateTime(at, timeZone);
-      return [`UNTIL=${dayStamp(end.time < startTime ? addDays(end.date, -1) : end.date)}`];
+      const [, y, mo, d, h = "23", mi = "59", s = "59", utc] = until;
+      const wall = `${y}-${mo}-${d}T${h}:${mi}`;
+      last = (utc ? UTC.instantOf(wall) : file.momentOf(wall)) + Number(s) * 1000;
+      if (Number.isNaN(last)) return [part];
+      // Meetings of whole days end on the day it is here at that moment.
+      if (utc && file === here) last = UTC.instantOf(wallTimeOf(new Date(last), seriesZone));
+      const end = here.wallOf(last).slice(0, 10);
+      const isLate = here.momentOf(`${end}${here.wall.slice(10)}`) > last;
+      return [`UNTIL=${dayStamp(isLate ? addDays(end, -1) : end)}`];
     }
     return part.trim() ? [part.trim().toUpperCase()] : [];
   });
@@ -306,61 +343,68 @@ function storedRule(
     return [rule, ...(named ? [] : [`BYMONTHDAY=${monthDay}`]), "BYSETPOS=1"].join(";");
   };
   try {
-    const rule = ruleFrom(start);
-    return wallDay === start || sameDates(ruleFrom(wallDay), wallDay, rule, start) ? rule : null;
+    const rule = ruleFrom(here.wall);
+    if (file.zone === here.zone && file.wall === here.wall) return rule;
+    const inFile = ruleFrom(file.wall).replace(/;?UNTIL=[^;]*/, "");
+    return sameMoments(momentsOf(inFile, file, last), momentsOf(rule, here)) ? rule : null;
   } catch {
     return null;
   }
 }
 
-/**
- * Whether a rule means the same moments on both calendars, where the file's first day is another
- * one than here: "every Monday" there is not Monday here, and the day after the 30th is now the
- * 31st, now the 1st. The dates of 30 years decide, at most 400 of them.
- */
-function sameDates(fileRule: string, fileDay: string, rule: string, day: string): boolean {
-  const dates = (rrule: string, first: string) =>
-    expandRecurrence({
-      rrule,
-      start: `${first}T00:00`,
-      windowStart: `${first}T00:00`,
-      windowEnd: `${Number(first.slice(0, 4)) + 30}-01-01T00:00`,
-      maxOccurrences: 400,
-    }).map((wall) => wall.slice(0, 10));
-  const shift = (Date.parse(day) - Date.parse(fileDay)) / 86_400_000;
-  // The last day is already one of this calendar: what comes before it is compared.
-  const inFile = dates(fileRule.replace(/;?UNTIL=[^;]*/, ""), fileDay);
-  return dates(rule, day).every((date, index) => date === addDays(inFile[index] ?? date, shift));
+/** Meetings are compared for so many years from now, or from a start that is still to come. */
+const COMPARED_YEARS = 10;
+const COMPARED_MEETINGS = 20_000;
+
+function momentsOf(rrule: string, clock: Clock, last = Number.POSITIVE_INFINITY): number[] {
+  const from = Math.max(Number(clock.wall.slice(0, 4)), new Date().getUTCFullYear());
+  const end = `${from + COMPARED_YEARS}-01-01T00:00`;
+  // The other clock may be on another day at the end of these years.
+  const compared = Math.min(last, Date.parse(`${end}Z`) - 2 * 86_400_000);
+  const walls = expandRecurrence({
+    rrule,
+    start: clock.wall,
+    windowStart: clock.wall,
+    windowEnd: end,
+    maxOccurrences: COMPARED_MEETINGS,
+  });
+  // The first meeting is there also when the rule does not name its day.
+  const later = walls[0] === clock.wall ? walls.slice(1) : walls;
+  return [clock.start, ...later.map(clock.momentOf)].filter((at) => at <= compared);
 }
+
+/**
+ * Whether two rules mean the same meetings. "Every Monday" on another clock may be Tuesday here,
+ * the day after the 30th is now the 31st, now the 1st, and the clocks may change at other times.
+ */
+const sameMoments = (one: readonly number[], other: readonly number[]) =>
+  one.length === other.length && one.every((at, index) => at === other[index]);
 
 function eventOf(
   properties: readonly Property[],
-  timeZone: string,
-  zones: IcsZones,
+  clocks: Clocks,
+  series: IcsClock,
+  seriesZone: string,
   changed: ReadonlySet<string>,
 ): IcsEvent | null {
   const get = (name: string) => properties.find((property) => property.name === name);
   const startProperty = get("DTSTART");
   if (!startProperty) return null;
-  const start = timeOf(startProperty, timeZone, zones);
+  const start = timeOf(startProperty, clocks);
   if (!start) return null;
   const endProperty = get("DTEND");
-  const end = endProperty ? timeOf(endProperty, timeZone, zones) : null;
+  const end = endProperty ? timeOf(endProperty, clocks) : null;
   const duration = get("DURATION");
   const title = unescapeText(get("SUMMARY")?.value ?? "").trim();
   const uid = uidOf(properties);
   const recurrence = get("RRULE")?.value.trim();
   const repeats = Boolean(recurrence) || Boolean(get("RDATE"));
   const whole = !get("EXDATE") && !get("RDATE") && !changed.has(uid);
-  const here = "day" in start ? null : zonedDateTime(new Date(start.instant), timeZone);
-  const wallDay = "day" in start ? start.day : start.wallDay;
+  const [file, here] = "day" in start ? dayClocks(start.day) : clocksOf(start, series, seriesZone);
   const base = {
     uid,
     repeats,
-    rule:
-      recurrence && whole
-        ? storedRule(recurrence, wallDay, here?.date ?? wallDay, here?.time ?? "", timeZone)
-        : null,
+    rule: recurrence && whole ? storedRule(recurrence, file, here, seriesZone) : null,
     title: title.slice(0, 255),
     location: get("LOCATION") ? unescapeText(get("LOCATION")?.value ?? "").trim() || null : null,
     description: get("DESCRIPTION")

@@ -186,6 +186,7 @@ export function CalendarScreen({
   initialPreferences,
   businessHours = null,
   holidays = [],
+  seriesTimeZone,
 }: {
   orgSlug: string;
   userId: string;
@@ -195,6 +196,8 @@ export function CalendarScreen({
   businessHours?: WorkWeek | null;
   /** Days nobody of the organization works, as `YYYY-MM-DD`. */
   holidays?: readonly { date: string; name: string }[];
+  /** The clock repeating meetings are made by, the one of the organization. */
+  seriesTimeZone?: string;
 }) {
   const router = useRouter();
   const service = useClientRecordService();
@@ -1219,6 +1222,7 @@ export function CalendarScreen({
         service={service}
         ownerId={userId}
         timeZone={timeZone}
+        seriesTimeZone={seriesTimeZone}
       />
       {settingsOpen && (
         <CalendarSettingsDialog
