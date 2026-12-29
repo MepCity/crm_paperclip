@@ -166,3 +166,167 @@ it("rests after it is stopped and can start anew", async () => {
   run.set("nothing", "x");
   expect(run.snapshot().inputs).not.toHaveProperty("nothing");
 });
+
+const searching = (more: readonly ComponentQuery[] = [], first: Partial<ComponentQuery> = {}) =>
+  component([
+    query("one", { params: { text: "{{ search.value }}" }, delay: 300, ...first }),
+    ...more,
+  ]);
+
+it("forgets the chosen row once its query asks for something else, and only that row", async () => {
+  const { ask, asked } = server();
+  const base = searching([query("other")]);
+  const definition = {
+    ...base,
+    design: build({ gap: 8, maxWidth: null }, [
+      elementDraft({
+        ...{ kind: "input", key: "search", label: { text: "Search" }, input: "text" },
+        ...{ options: [], start: "" },
+      }),
+      elementDraft({ kind: "table", key: "rows", query: "one", columns: [], rows: 10 }),
+      elementDraft({ kind: "table", key: "others", query: "other", columns: [], rows: 10 }),
+    ]),
+  };
+  const run = new ComponentRun(definition, {}, ask);
+  run.start();
+  await settle();
+  asked[0]?.done(answer("Ada"));
+  asked[1]?.done(answer("Bo"));
+  await settle();
+  run.select("rows", "0", { Name: "Ada" });
+  run.select("others", "0", { Name: "Bo" });
+  run.set("search", "Ali");
+  // Neither while it waits to ask, nor after the refusal.
+  expect(run.snapshot().selected.rows).toBeNull();
+  await vi.advanceTimersByTimeAsync(300);
+  asked[2]?.fail(new Error("offline"));
+  await settle();
+  expect(run.snapshot().scope).toMatchObject({
+    ...{ one: { count: 0, failed: true }, rows: { selected: null } },
+    others: { selected: { Name: "Bo" } },
+  });
+});
+
+it("forgets the chosen row when a query that waits for a button is asked and fails", async () => {
+  const { ask, asked } = server();
+  const run = new ComponentRun(searching([], { run: "event", onLoad: false }), {}, ask);
+  run.start();
+  void run.run("one");
+  asked[0]?.done(answer("Ada"));
+  await settle();
+  run.select("rows", "0", { Name: "Ada" });
+  // The rows on the screen stay the ones that were asked for.
+  run.set("search", "Ali");
+  expect(run.snapshot().selected.rows?.row).toEqual({ Name: "Ada" });
+  void run.run("one");
+  expect(run.snapshot().selected.rows).toBeNull();
+  // Chosen from the rows that are still on the screen.
+  run.select("rows", "0", { Name: "Ada" });
+  asked[1]?.fail(new Error("offline"));
+  await settle();
+  expect(run.snapshot().selected.rows).toBeNull();
+});
+
+it.each(["before", "after"])(
+  "feeds no query with a late answer (%s it in the list)",
+  async (at) => {
+    const { ask, asked } = server();
+    const one = query("one", { params: { text: "{{ search.value }}" }, delay: 300 });
+    const two = query("two", {
+      params: { name: "{{ one.result[0].Name }}", text: "{{ search.value }}" },
+    });
+    const run = new ComponentRun(component(at === "before" ? [two, one] : [one, two]), {}, ask);
+    const texts = () => asked.map(({ name, params }) => [name, ...Object.values(params)]);
+    run.start();
+    run.set("search", "A");
+    await vi.advanceTimersByTimeAsync(300);
+    expect(texts()).toEqual([["one", "A"]]);
+    run.set("search", "B");
+    asked[0]?.done(answer("Ada"));
+    await vi.advanceTimersByTimeAsync(50);
+    expect(run.snapshot().answers.one?.rows).toEqual([]);
+    // Back to what was asked before: that answer was let go of, so it is asked anew.
+    run.set("search", "A");
+    await vi.advanceTimersByTimeAsync(300);
+    run.set("search", "C");
+    await vi.advanceTimersByTimeAsync(300);
+    expect(texts()).toEqual([
+      ["one", "A"],
+      ["one", "A"],
+      ["one", "C"],
+    ]);
+    // The answers come in the wrong order.
+    asked[2]?.done(answer("Cem"));
+    await settle();
+    asked[1]?.done(answer("Ada"));
+    await settle();
+    expect(texts().slice(3)).toEqual([["two", "Cem", "C"]]);
+    expect(run.snapshot().answers.one?.rows).toEqual([{ Name: "Cem" }]);
+  },
+);
+
+it("holds a whole chain back until the first query of it has answered anew", async () => {
+  const { ask, asked } = server();
+  const run = new ComponentRun(
+    searching([
+      query("two", { params: { a: "{{ one.count }}" } }),
+      query("three", { params: { a: "{{ two.count }}", b: "{{ search.value }}" } }),
+    ]),
+    {},
+    ask,
+  );
+  const names = () => asked.map(({ name }) => name).join(" ");
+  run.start();
+  await settle();
+  asked[0]?.done(answer("a"));
+  await settle();
+  expect(names()).toBe("one two");
+  run.set("search", "x");
+  asked[1]?.done(answer("late"));
+  await vi.advanceTimersByTimeAsync(300);
+  expect(names()).toBe("one two one");
+  asked[2]?.done(answer("b"));
+  await settle();
+  // The same count as before, but its answer was let go of.
+  expect(names()).toBe("one two one two");
+  asked[3]?.done(answer("c"));
+  await settle();
+  expect(names()).toBe("one two one two three");
+  asked[4]?.done(answer("d"));
+  await settle();
+  // Told that something changed: each once, in their order.
+  run.refresh();
+  await settle();
+  expect(names()).toBe("one two one two three one");
+  asked[5]?.done(answer("e"));
+  await settle();
+  asked[6]?.done(answer("f"));
+  await settle();
+  expect(names()).toBe("one two one two three one two three");
+});
+
+it("fills start values that name the person when the person arrives, never over typed text", async () => {
+  const { ask } = server();
+  const input = (key: string, start: string) =>
+    elementDraft({
+      ...{ kind: "input", key, label: { text: key }, input: "text" },
+      ...{ options: [], start },
+    });
+  const definition = {
+    ...component([]),
+    design: build({ gap: 8, maxWidth: null }, [
+      input("id", "{{ user.id }}"),
+      input("name", "{{ user.name }}"),
+      input("typed", "{{ user.name }}"),
+      input("emptied", "{{ user.name }}"),
+    ]),
+  };
+  const run = new ComponentRun(definition, {}, ask);
+  run.meet({ id: "u1", name: "" });
+  expect(run.snapshot().inputs).toEqual({ id: "u1", name: "", typed: "", emptied: "" });
+  run.set("typed", "Mine");
+  run.set("emptied", "x");
+  run.set("emptied", "");
+  run.meet({ id: "u1", name: "Ada" });
+  expect(run.snapshot().inputs).toEqual({ id: "u1", name: "Ada", typed: "Mine", emptied: "" });
+});

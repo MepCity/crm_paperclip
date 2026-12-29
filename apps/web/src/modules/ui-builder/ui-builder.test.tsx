@@ -16,6 +16,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { LanguageProvider } from "@/i18n/client-provider";
 import { createClientRecordService } from "@/lib/api/client/client-record-service";
 import { ApiProvider } from "@/lib/api/client/provider";
+import { PreferenceProvider } from "@/lib/preferences";
 import { render } from "@/test/render";
 import * as actions from "./actions";
 import { ComponentEditor } from "./component-editor";
@@ -154,6 +155,40 @@ it("works as a page: it asks, shows, chooses, fills and opens", async () => {
   await user.click(screen.getByRole("button", { name: "Bad" }));
   expect(open).toHaveBeenCalledTimes(1);
   open.mockRestore();
+});
+
+it("opens nothing after a search that failed, and starts with the person who looks", async () => {
+  const user = userEvent.setup();
+  const definition = sheet(
+    [
+      { ...search, start: "{{ user.id }}" } as ComponentElement,
+      table,
+      press("Find", { do: "run", query: "people" }),
+      press("Open", { do: "record", module: "Leads", record: "{{ rows.selected.id }}" }),
+    ],
+    { queries: [people] },
+  );
+  vi.mocked(api.askComponent)
+    .mockResolvedValueOnce(answer("Ada"))
+    .mockRejectedValueOnce(new Error("offline"));
+  render(
+    inApp(
+      <PreferenceProvider orgSlug="acme" userId="u1">
+        <ComponentView
+          orgSlug="acme"
+          from={from}
+          opened={{ name: "People", definition, arguments: {} }}
+        />
+      </PreferenceProvider>,
+    ),
+  );
+  expect(screen.getByLabelText<HTMLInputElement>("Search for").value).toBe("u1");
+  await user.click(screen.getByRole("button", { name: "Find" }));
+  await user.click(await screen.findByRole("radio", { name: "Choose row 1" }));
+  await user.click(screen.getByRole("button", { name: "Find" }));
+  await waitFor(() => expect(screen.queryByRole("radio")).toBeNull());
+  await user.click(screen.getByRole("button", { name: "Open" }));
+  expect(router.push).not.toHaveBeenCalled();
 });
 
 it("shows text of people and answers as text, never as markup", async () => {
