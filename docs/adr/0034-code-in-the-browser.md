@@ -142,14 +142,19 @@ the code started from, for each widget and each script, by one rule:
 > A value is measured by what its reading held, or by what the code itself has made of that since. A
 > change of somebody else ends this, whether or not the code has been told of it.
 
-- *Its reading*, for rows, files and linked records, is the one the list came from. Every item of a
-  list that `get`, `search`, `create` and `update` give has a key `$read` that names it. It goes along
-  when the code copies, sorts or changes an item, so an old copy is measured as an old copy, and the
-  answer of the last `update` as that. The server never gets the key.
+- *Its reading*, for a list of objects (rows, files, linked records, participants), is the one the
+  list came from. Every object of a list that `get`, `search`, `create` and `update` give has a key
+  `$read` that names it, whether or not it has an id. It goes along when the code copies, sorts or
+  changes an object, so an old copy is measured as an old copy, and the answer of the last `update`
+  as that. The server never gets the key. In a field of another record it means nothing.
 - For a single value it is the last answer the code had when it called `update`.
+- Only rows of line items and subforms are compared one by one. Every other list is one value, and it
+  is the same value in every form: linked records with their names or as ids alone, an empty list or
+  `null`.
 - *What the code has made of it* is what the server says the write really changed. A value that
   somebody else had changed to the same is theirs.
-- Rows made anew, without `$read`, and lists of plain values can come from any reading. They are
+- Objects made anew, without `$read`, lists of plain values and ids, and values made of several parts,
+  such as a repetition, can come from any reading. They are
   measured while the page knows of one state only. Once it was told of a change by somebody else, a
   row or list that differs from the server is refused, until the code says what it saw.
 - `crm.update(module, id, values, record)` says so: the values are measured by `record`. A field

@@ -55,7 +55,7 @@ function writeKey(field: Compared, given: FieldValue | undefined, rowCell = fals
   const { apiName, dataType } = field;
   const set = unordered.has(dataType) || setFields.has(apiName);
   const key = (value: FieldValue | undefined): unknown => {
-    if (value == null || value === "") return null;
+    if (value == null || value === "" || (Array.isArray(value) && !value.length)) return null;
     if (set && Array.isArray(value)) {
       const items = value.map((item: JsonValue) =>
         apiName === "Line_Tax" && item && typeof item === "object" && "name" in item
@@ -64,7 +64,7 @@ function writeKey(field: Compared, given: FieldValue | undefined, rowCell = fals
             ? item
             : referenceKey(item),
       );
-      return items.length ? [...new Set(items.map(canonicalJson))].sort() : null;
+      return [...new Set(items.map(canonicalJson))].sort();
     }
     if (["lookup", "ownerlookup", "multi_module_lookup"].includes(dataType))
       return referenceKey(

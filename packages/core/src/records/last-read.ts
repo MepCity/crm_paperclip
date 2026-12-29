@@ -4,13 +4,15 @@ import { canonicalJson } from "./same-value";
 import { comparedNames, seenOf } from "./write-conflict";
 
 /**
- * A key that rows, files and linked records carry in lists handed to code. The gate writes what
- * counts of a row into it, as a server compares rows, and this memory adds which reading the row
- * came from. It goes along when code copies a row, and never reaches the record service.
+ * A key that the objects of a list carry when it is handed to code. The gate writes what counts of
+ * a row into it, as a server compares rows, and this memory adds which reading the object came
+ * from. It goes along when code copies it, and never reaches the record service.
  */
 export const READ_KEY = "$read";
 
-/** What a write was measured by, by field and item. */
+/** Stands for the whole value beside the ids of rows. */
+const WHOLE = Symbol();
+/** What a write was measured by, by field and row. */
 type Keys = Map<string, ReadonlyMap<unknown, string>>;
 type Values = Readonly<Record<string, unknown>>;
 type Request = readonly unknown[];
@@ -27,10 +29,10 @@ interface Version {
 }
 interface Field {
   since: number;
+  /** The value, for every field but those with rows. */
   whole: Version[];
-  /** Whether it holds rows, that the server compares one by one. */
+  /** Whether it holds rows, that the server compares one by one: it has marked them. */
   rows: boolean;
-  /** The items of a list that have an id. */
   items: Map<string, Version[]>;
 }
 interface Known {
@@ -47,13 +49,42 @@ interface Reading {
 
 const isItem = (value: unknown): value is Item =>
   isJsonObject(value) && typeof value.id === "string";
-const itemsOf = (value: unknown): readonly Item[] | null =>
-  value === null ? [] : Array.isArray(value) && value.every(isItem) ? value : null;
-/** The rows, files or records a write sends; new rows have no id yet. */
-const sentItems = (value: unknown): readonly Values[] | null =>
-  Array.isArray(value) && value.length && value.every(isJsonObject) ? value : null;
+const isEmpty = (value: unknown): boolean =>
+  value == null || (Array.isArray(value) && !value.length);
+const objectsOf = (value: unknown): readonly Values[] =>
+  Array.isArray(value) ? value.filter(isJsonObject) : [];
+/** The state of its row, name of the memory, reading, end of the reading, place it was read at. */
 const markOf = (item: Values): readonly string[] => String(item[READ_KEY] ?? "").split(".");
+const isRow = (item: Values): boolean => markOf(item)[0] !== "";
 const keyOf = (item: Values): string => markOf(item)[0] || canonicalJson(plain(item));
+/** A list or an object without an id is made from a copy; other values are what the code says now. */
+const isComposed = (value: unknown): boolean =>
+  Array.isArray(value) || (isJsonObject(value) && !Object.hasOwn(value, "id"));
+
+/**
+ * One form for a value however it is written: an empty list is an empty field, and a linked record
+ * is its id with or without its name. It only decides whether there was a change; what the server
+ * compares is the value itself.
+ */
+function normal(value: unknown): string {
+  if (isEmpty(value)) return "null";
+  if (!Array.isArray(value)) return canonicalJson(plain(value));
+  return canonicalJson(
+    value.map((item) =>
+      isItem(item) && Object.keys(item).every((name) => REFERENCE.has(name))
+        ? item.id
+        : plain(item),
+    ),
+  );
+}
+const REFERENCE = new Set(["id", "module", "name", READ_KEY]);
+
+/** Short name of a field of a record, so that a list copied to another one is not taken for its own. */
+function placeOf(key: string, name: string): string {
+  let hash = 0;
+  for (const char of `${key}/${name}`) hash = (hash * 31 + (char.codePointAt(0) ?? 0)) % 2 ** 32;
+  return hash.toString(36);
+}
 const last = (versions: readonly Version[]) => versions[versions.length - 1];
 
 function plain(value: unknown): unknown {
@@ -176,7 +207,13 @@ export class LastRead {
       const named = seenOf(values, options.seen ?? {});
       seen = { ...this.seen(key, marked, asked, keys), ...(plain(named) as Values) };
       for (const [name, value] of Object.entries(named))
-        keys.set(name, new Map(itemsOf(value)?.map((item) => [item.id, keyOf(item)])));
+        keys.set(
+          name,
+          new Map([
+            [WHOLE, normal(value)],
+            ...objectsOf(value).map((item) => [item.id, keyOf(item)] as const),
+          ]),
+        );
     }
     const answer = await send(
       seen && Object.keys(seen).length
@@ -200,52 +237,57 @@ export class LastRead {
     for (const name of comparedNames(values)) {
       const field = known?.fields.get(name);
       const value = values[name];
-      const empty = value == null || itemsOf(value)?.length === 0;
-      const items = sentItems(value) ?? (empty && field?.items.size ? [] : null);
-      if (!items) {
-        if (!field) continue;
-        // A list is made from a copy that can be old; a single value is what the code says now.
-        const state = Array.isArray(value)
-          ? only(field.whole, asked)
-          : base(field.whole, { at: asked, until: Number.POSITIVE_INFINITY });
-        if (state) result[name] = state === "unknown" ? UNKNOWN : state.value;
-        continue;
-      }
-      const readings = new Map(
-        items.map((item) => [item.id, this.reading(item, asked, known?.since)] as const),
-      );
-      const marks = [...readings.values()].filter((reading) => reading !== null);
+      const items = objectsOf(value);
+      const place = placeOf(key, name);
+      const readings = items.map((item) => this.reading(item, place, asked, known?.since));
+      const marks = readings.filter((reading) => reading !== null);
       if (!field && !marks.length) continue;
       const first = marks.length ? marks.reduce((a, b) => (b.at < a.at ? b : a)) : null;
-      const rows = new Map<unknown, unknown>();
       const held = new Map<unknown, string>();
       keys.set(name, held);
-      let unknown = false;
-      for (const id of new Set([...(field?.items.keys() ?? []), ...readings.keys()])) {
+      if (!field?.rows && !items.some(isRow)) {
+        const states = field?.whole ?? [];
+        const composed = [value, ...states.map((state) => state.value)].some(isComposed);
+        const state = first
+          ? (base(states, first) ?? "unknown")
+          : composed
+            ? only(states, asked)
+            : base(states, { at: asked, until: Number.POSITIVE_INFINITY });
+        if (state === "unknown") result[name] = UNKNOWN;
+        else if (state) {
+          result[name] = state.value;
+          held.set(WHOLE, state.key);
+        }
+        continue;
+      }
+      if (!isEmpty(value) && items.length !== (value as Request).length) continue;
+      const sent = new Map(items.map((item, index) => [item.id, readings[index] ?? null] as const));
+      const rows = new Map<unknown, unknown>();
+      for (const id of new Set([...(field?.items.keys() ?? []), ...sent.keys()])) {
         const versions = field?.items.get(id as string) ?? [];
-        const reading = readings.get(id) ?? (readings.has(id) ? null : first);
+        const reading = sent.get(id) ?? (sent.has(id) ? null : first);
         // One that is not sent can also come from a reading before it was there.
-        const from = readings.has(id) ? undefined : field?.since;
+        const from = sent.has(id) ? undefined : field?.since;
         const state = reading ? base(versions, reading) : only(versions, asked, from);
         if (state && state !== "unknown") {
           if (state.value !== undefined) rows.set(id, state.value);
           held.set(id, state.key);
-        } else if (state || readings.get(id)) {
-          rows.set(id, { id });
-          unknown = true;
-        }
+        } else if (state || sent.get(id)) rows.set(id, { id });
       }
-      // Files and linked records are compared as a whole, rows one by one.
-      const whole = !field?.rows && !items.some((item) => markOf(item)[0]);
-      result[name] = unknown && whole ? UNKNOWN : [...rows.values()];
+      result[name] = [...rows.values()];
     }
     return result;
   }
 
   /** The reading that a mark names. One that is forgotten is before everything that is known. */
-  private reading(item: Values, asked: number, since = Number.POSITIVE_INFINITY): Reading | null {
-    const [, name, at, until] = markOf(item);
-    if (name !== this.name) return null;
+  private reading(
+    item: Values,
+    place: string,
+    asked: number,
+    since = Number.POSITIVE_INFINITY,
+  ): Reading | null {
+    const [, name, at, until, from] = markOf(item);
+    if (name !== this.name || from !== place) return null;
     if (Number(at) < since) return { at: -1, until: -1 };
     return { at: Number(at), until: until ? Number(until) : asked };
   }
@@ -270,13 +312,18 @@ export class LastRead {
     }
     this.records.delete(key);
     this.records.set(key, known);
-    const mark = late ? `${this.name}.${asked}.${asked}` : `${this.name}.${at}`;
+    const mark = late ? `${this.name}.${asked}.${asked}` : `${this.name}.${at}.`;
     const shown: Record<string, unknown> = {};
     const before = known.size;
     for (const [name, value] of Object.entries(record)) {
-      const items = itemsOf(value);
-      shown[name] = items?.length
-        ? items.map((item) => ({ ...item, [READ_KEY]: `${markOf(item)[0]}.${mark}` }))
+      const items = objectsOf(value);
+      const place = placeOf(key, name);
+      shown[name] = items.length
+        ? (value as Request).map((item) =>
+            isJsonObject(item)
+              ? { ...item, [READ_KEY]: `${markOf(item)[0]}.${mark}.${place}` }
+              : item,
+          )
         : value;
       if (name === "id" || late) continue;
       const field = known.fields.get(name) ?? {
@@ -303,30 +350,28 @@ export class LastRead {
         versions.push({ at, own, ...next });
         known.size += next.key.length + weight(next.value);
       };
-      if (!items) {
-        note(field.whole, Boolean(wrote), {
-          key: canonicalJson(plain(value)),
-          value: plain(value),
-        });
-        continue;
-      }
-      // Files and linked records are one value for the server.
+      const held = write?.keys.get(name);
+      const replaced = (id: unknown) => held && (held.get(id) ?? "");
+      field.rows ||= items.some(isRow);
+      if (!field.rows)
+        note(
+          field.whole,
+          Boolean(wrote),
+          { key: normal(value), value: plain(value) },
+          held?.get(WHOLE),
+        );
       const own = Array.isArray(wrote) ? new Set<string>(wrote) : wrote;
       const mine = (id: string) => (own instanceof Set ? own.has(id) : Boolean(own));
-      const held = write?.keys.get(name);
-      const replaced = (id: string) => held && (held.get(id) ?? "");
       const there = new Set<string>();
       for (const item of items) {
+        if (!isRow(item) || !isItem(item)) continue;
         there.add(item.id);
-        field.rows ||= markOf(item)[0] !== "";
         const versions = field.items.get(item.id) ?? [];
         field.items.set(item.id, versions);
-        const next = { key: keyOf(item), value: plain(item) };
-        note(versions, mine(item.id), next, replaced(item.id));
+        note(versions, mine(item.id), { key: keyOf(item), value: plain(item) }, replaced(item.id));
       }
       for (const [id, versions] of field.items)
         if (!there.has(id)) note(versions, mine(id), { key: "", value: undefined }, replaced(id));
-      note(field.whole, Boolean(wrote), { key: "", value: null });
     }
     if (write) known.written = at;
     if (known.size > this.limits.size / 4) this.shorten(known, at);

@@ -1,45 +1,23 @@
 import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { addTestFields, fieldBase } from "../customization/test-fields";
-import type { AppError } from "../errors";
 import type { RecordInput } from "../records/contract";
 import { createFixtureRecordService } from "../records/fixture";
 import { LastRead } from "../records/last-read";
 import type { OrgContext } from "../tenancy/types";
-import { type FunctionRecords, recordGate } from "./records";
+import {
+  type Answer,
+  type Ask,
+  bare,
+  context,
+  dice,
+  option,
+  type Records,
+  type Row,
+  ways,
+} from "./code-ways";
+import type { FunctionRecords } from "./records";
 
-type Row = Record<string, unknown> & { id?: string };
-type Answer = {
-  value?: Record<string, unknown> & { id: string; records: Record<string, unknown>[] };
-  error?: { code: string; message: string };
-};
-type Ask = (...request: unknown[]) => Promise<Answer>;
-type Records = ReturnType<typeof createFixtureRecordService>;
-
-const context = (orgId: string, userId: string): OrgContext => ({
-  ...{ orgId, orgSlug: "read", orgName: "Read", userId, role: "admin" },
-});
-const gateOf = (ctx: OrgContext, records: () => FunctionRecords, own = false) =>
-  recordGate({
-    person: async () => ctx,
-    records,
-    ...(own ? { functions: { resolve: async () => null, remember: () => {} } } : {}),
-    describeError: async (_ctx, error: AppError) => ({ message: error.message }),
-  });
-/** The two ways code reaches records: a widget asks with one gate a call, a function runs in one. */
-const ways: Record<string, (ctx: OrgContext, records?: () => FunctionRecords) => Ask> = {
-  widget: (ctx, records = () => createFixtureRecordService(ctx)) => {
-    const memory = new LastRead();
-    return (...request) =>
-      memory.ask(JSON.parse(JSON.stringify(request)), async (asked) =>
-        JSON.parse(await gateOf(ctx, records).call(JSON.stringify(asked))),
-      );
-  },
-  function: (ctx, records = () => createFixtureRecordService(ctx)) => {
-    const gate = gateOf(ctx, records, true);
-    return async (...request) => JSON.parse(await gate.call(JSON.stringify(request)));
-  },
-};
 const documents = {
   Quotes: "Quoted_Items",
   Sales_Orders: "Ordered_Items",
@@ -333,10 +311,6 @@ describe.each(Object.keys(ways))("a record changed by somebody else, for a %s", 
   });
 });
 
-const option = (name: string) => ({ displayValue: name, storedValue: name });
-/** What code has that made its rows anew: no marks. */
-const bare = ({ $read: _, ...row }: Row): Row => row;
-
 async function withRows(ctx: OrgContext, records: Records, rows: Row[]) {
   await addTestFields(ctx, "Accounts", [
     {
@@ -459,19 +433,6 @@ describe("what is remembered", () => {
     expect(send).toHaveBeenCalledTimes(2);
   });
 });
-
-/** Numbers that are the same in every run. */
-function dice(seed: number) {
-  let state = seed;
-  const next = () => {
-    state = (state * 1_664_525 + 1_013_904_223) % 2 ** 32;
-    return state / 2 ** 32;
-  };
-  return {
-    below: (count: number) => Math.floor(next() * count),
-    chance: (share: number) => next() < share,
-  };
-}
 
 /**
  * Two people at one list of rows. The model knows only what the server held at each moment and
