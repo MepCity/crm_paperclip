@@ -1682,47 +1682,58 @@ it("keeps erased messages away when Gmail history replays them", async () => {
   expect(calls.full.filter((id) => id === "erased")).toHaveLength(1);
 });
 
-it("keeps erased messages away after the mailbox was connected to another address and back", async () => {
-  await usePersistentRecords();
-  const { ctx, admin } = await createTestOrganization();
-  const { calls, grant, inbound } = fakeGoogle();
-  const { revision: _revision, ...defaults } = NO_COMPLIANCE;
-  await saveComplianceSettings(
-    ctx,
-    { ...defaults, enabled: true, modules: ["Leads"] },
-    (await complianceSettings(ctx)).revision,
-  );
-  const person = await getRecordService(ctx).create("Leads", {
-    ...{ Last_Name: "Erased", Company: "Example", Email: allowed },
-  });
-  const messagesOf = async () =>
-    (
-      await withOrg(ctx, (tx) =>
-        tx.execute(sql`SELECT gmail_message_id FROM mail_messages
+it.each([
+  ["", false],
+  [" although the mark no longer tells the address", true],
+])(
+  "keeps erased messages away after the mailbox was connected to another address and back%s",
+  async (_, unknown) => {
+    await usePersistentRecords();
+    const { ctx, admin } = await createTestOrganization();
+    const { calls, grant, inbound } = fakeGoogle();
+    const { revision: _revision, ...defaults } = NO_COMPLIANCE;
+    await saveComplianceSettings(
+      ctx,
+      { ...defaults, enabled: true, modules: ["Leads"] },
+      (await complianceSettings(ctx)).revision,
+    );
+    const person = await getRecordService(ctx).create("Leads", {
+      ...{ Last_Name: "Erased", Company: "Example", Email: allowed },
+    });
+    const messagesOf = async () =>
+      (
+        await withOrg(ctx, (tx) =>
+          tx.execute(sql`SELECT gmail_message_id FROM mail_messages
           WHERE organization_id = ${ctx.orgId} ORDER BY 1`),
-      )
-    ).rows.map((row) => row.gmail_message_id);
-  inbound.messages.set("erased", inboundMail("erased"));
-  grant.address = "Switch-one@example.test";
-  await connectMailbox(admin, ctx.orgSlug);
-  await receivePiece(ctx);
-  expect(await messagesOf()).toEqual(["erased"]);
-  await erasePerson(ctx, blobs, "Leads", person.id, { block: false, expected: 1 });
-  expect(await messagesOf()).toEqual([]);
+        )
+      ).rows.map((row) => row.gmail_message_id);
+    inbound.messages.set("erased", inboundMail("erased"));
+    grant.address = "Switch-one@example.test";
+    await connectMailbox(admin, ctx.orgSlug);
+    await receivePiece(ctx);
+    expect(await messagesOf()).toEqual(["erased"]);
+    await erasePerson(ctx, blobs, "Leads", person.id, { block: false, expected: 1 });
+    expect(await messagesOf()).toEqual([]);
+    if (unknown)
+      await withOrg(ctx, (tx) =>
+        tx.execute(sql`UPDATE mail_receive_skips SET mailbox_address = NULL
+        WHERE organization_id = ${ctx.orgId}`),
+      );
 
-  inbound.messages.clear();
-  grant.address = "switch-two@example.test";
-  await connectMailbox(admin, ctx.orgSlug);
-  await receivePiece(ctx);
+    inbound.messages.clear();
+    grant.address = "switch-two@example.test";
+    await connectMailbox(admin, ctx.orgSlug);
+    await receivePiece(ctx);
 
-  inbound.messages.set("erased", inboundMail("erased"));
-  inbound.messages.set("later", inboundMail("later"));
-  grant.address = "switch-one@example.test";
-  await connectMailbox(admin, ctx.orgSlug);
-  await receivePiece(ctx);
-  expect(await messagesOf()).toEqual(["later"]);
-  expect(calls.full.filter((id) => id === "erased")).toHaveLength(1);
-});
+    inbound.messages.set("erased", inboundMail("erased"));
+    inbound.messages.set("later", inboundMail("later"));
+    grant.address = "switch-one@example.test";
+    await connectMailbox(admin, ctx.orgSlug);
+    await receivePiece(ctx);
+    expect(await messagesOf()).toEqual(["later"]);
+    expect(calls.full.filter((id) => id === "erased")).toHaveLength(1);
+  },
+);
 
 it("resumes a first window after restart, catches arrivals, skips corrupt mail and replays a history reset", async () => {
   const { calls, inbound, grant } = fakeGoogle();
