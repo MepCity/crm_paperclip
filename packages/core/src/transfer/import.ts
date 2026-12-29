@@ -954,7 +954,7 @@ export async function dependentParentIds(
   return ids;
 }
 
-/** Records by their exact name, else by a similar one; of the account if any of them is. */
+/** Records by their exact name, else by a similar one; those of the account before all others. */
 async function byName(
   records: RecordService,
   metadata: ModuleMetadata,
@@ -965,21 +965,45 @@ async function byName(
 ): Promise<readonly RecordData[]> {
   const module = metadata.apiName;
   const account = accountId ? visible(metadata, ACCOUNT) && accountId : undefined;
-  const own = account ? await matching(records, module, nameField, raw, account) : [];
-  if (own.length) return own;
+  const similar = (accountId?: string) =>
+    fuzzyByName(records, metadata, nameField, raw, locale, accountId);
+  if (account) {
+    const own = await matching(records, module, nameField, raw, account);
+    if (own.length) return own;
+    const ownSimilar = await similar(account);
+    if (ownSimilar.length) return ownSimilar;
+  }
   const found = await matching(records, module, nameField, raw);
-  return found.length
-    ? found
-    : fuzzyByName(records, metadata, nameField, raw, locale, account || undefined);
+  return found.length ? found : similar();
 }
 const visible = (metadata: ModuleMetadata, name: string) =>
   metadata.fields.some((field) => field.apiName === name && !isClosed(field));
 
 type NameIndex = Map<string, RecordData[]>;
-const nameIndexes = new WeakMap<RecordService, Map<string, NameIndex>>();
+/** By the module, whose records have one field for their name. */
+const nameIndexes = new WeakMap<RecordService, Map<string, { field: string; names: NameIndex }>>();
+const bareName = ({ fields }: RecordData, nameField: string) => {
+  const value = fields[nameField];
+  return typeof value === "string"
+    ? normalizeKey(withoutSalutation(value, nameParts(fields)))
+    : undefined;
+};
+function indexName(names: NameIndex, nameField: string, record: RecordData) {
+  const name = bareName(record, nameField);
+  if (name === undefined) return;
+  const same = names.get(name);
+  if (same) same.push(record);
+  else names.set(name, [record]);
+}
+/** A record this import wrote is found by its name like those that were there before. */
+function indexWritten(records: RecordService, module: string, record: RecordData) {
+  const index = nameIndexes.get(records)?.get(module);
+  if (index) indexName(index.names, index.field, record);
+}
 /**
  * Name match ignoring case, diacritics, spacing and the salutation. What a record's salutation is
- * its own fields tell; a typed name is first taken whole, for its first word may be a name.
+ * its own fields tell; a typed name is first taken whole, for its first word may be a name. With
+ * an account only its people are looked at.
  */
 async function fuzzyByName(
   records: RecordService,
@@ -992,10 +1016,9 @@ async function fuzzyByName(
   const module = metadata.apiName;
   if (!normalizeKey(raw)) return [];
   // One read of all names of the module per import run; they are compared locally.
-  const perService = nameIndexes.get(records) ?? new Map<string, NameIndex>();
+  const perService = nameIndexes.get(records) ?? new Map();
   nameIndexes.set(records, perService);
-  const key = `${module}:${nameField}`;
-  let index = perService.get(key);
+  let index: NameIndex | undefined = perService.get(module)?.names;
   if (!index) {
     index = new Map();
     const parts = Object.values(NAME_PART_FIELDS);
@@ -1014,46 +1037,44 @@ async function fuzzyByName(
           ]),
         ],
       });
-      for (const record of result.records) {
-        const value = record.fields[nameField];
-        if (typeof value !== "string") continue;
-        const name = normalizeKey(withoutSalutation(value, nameParts(record.fields)));
-        const same = index.get(name);
-        if (same) same.push(record);
-        else index.set(name, [record]);
-      }
+      for (const record of result.records) indexName(index, nameField, record);
       if (!result.moreRecords || !result.records.length) break;
     }
-    perService.set(key, index);
+    perService.set(module, { field: nameField, names: index });
   }
   const salutation = metadata.fields.find(
     ({ apiName }) => apiName === NAME_PART_FIELDS.salutation && apiName !== nameField,
   );
-  const known =
-    index.get(normalizeKey(raw)) ??
-    (salutation &&
-      index.get(
-        normalizeKey(
-          untitled(raw, salutation, (option) => locale.optionLabels(module, salutation, option)),
-        ),
-      )) ??
-    [];
-  // The names were read once; in a later part of the import somebody may have deleted one.
-  const firstTwo = async (candidates: readonly RecordData[]) => {
-    const there: RecordData[] = [];
-    for (const { id } of candidates) {
-      if (there.length === 2) break;
-      try {
-        there.push(await records.get(module, id));
-      } catch (error) {
-        if (!isAppError(error) || error.code !== "not_found") throw error;
+  const names = [normalizeKey(raw)];
+  if (salutation)
+    names.push(
+      normalizeKey(
+        untitled(raw, salutation, (option) => locale.optionLabels(module, salutation, option)),
+      ),
+    );
+  // The names were read once; since then somebody may have deleted, renamed or moved a record.
+  for (const name of new Set(names)) {
+    const known = index.get(name) ?? [];
+    const there = new Map<string, RecordData>();
+    if (accountId) {
+      // Who is with the account now is asked by each of the few ways the name is written.
+      const written = new Set(known.map(({ fields }) => String(fields[nameField])));
+      for (const value of written)
+        for (const record of await matching(records, module, nameField, value, accountId))
+          if (bareName(record, nameField) === name) there.set(record.id, record);
+    } else
+      for (const { id } of known) {
+        if (there.size === 2) break;
+        try {
+          const record = await records.get(module, id);
+          if (bareName(record, nameField) === name) there.set(id, record);
+        } catch (error) {
+          if (!isAppError(error) || error.code !== "not_found") throw error;
+        }
       }
-    }
-    return there;
-  };
-  const own = accountId ? known.filter((record) => accountOf(record) === accountId) : [];
-  const ownThere = await firstTwo(own);
-  return ownThere.length ? ownThere : firstTwo(known);
+    if (there.size) return [...there.values()];
+  }
+  return [];
 }
 function dependentReader(module: TransferModule, plan: DependentPlan) {
   const definitions = new Map(
@@ -1860,6 +1881,7 @@ export async function startImport(
         error instanceof ConflictError
           ? error.field
           : error instanceof ValidationError
+      indexWritten(records, upload.module, result);
             ? error.duplicateField
             : undefined;
       const field =
@@ -1970,6 +1992,8 @@ export async function startImport(
         : undefined;
       while (next < upload.rows.length) {
         await takeRow(next, upload.rows[next] ?? []);
+      // Between two parts somebody may have changed what a name stands for.
+      referenceCache.clear();
         next++;
         if (next < upload.rows.length && pause()) return false;
       }
