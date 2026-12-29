@@ -153,6 +153,7 @@ const outboxOf = (row: Row): OutboxItem => ({
     module: orNull(row.record_module),
   },
   recordId: orNull(row.record_id),
+  ...(row.draft_state ? { draftState: String(row.draft_state) } : {}),
   ...(row.internal_sender === true ? { internalSender: true } : {}),
   ...(row.delivery_mailbox_id ? { deliveryMailboxId: String(row.delivery_mailbox_id) } : {}),
   ...(row.delivery_mailbox_address
@@ -801,13 +802,13 @@ export function createPostgresMailRepository(): MailRepository {
         sql`INSERT INTO mail_outbox AS o (organization_id, id, mailbox_id, message_id, status,
             attempts, next_attempt_at, last_error, scheduled_at, organization_address_id, internal_sender,
             delivery_mailbox_id, delivery_mailbox_address, requested_at, sending_right, record_module,
-            record_id)
+            record_id, draft_state)
           SELECT m.organization_id, ${row.id}, m.mailbox_id, m.id, ${row.status}, ${row.attempts}::int,
             ${row.nextAttemptAt}::timestamptz, ${row.lastError}, ${row.scheduledAt}::timestamptz,
             ${row.organizationAddressId ?? null}::uuid, ${row.internalSender ?? false},
             ${row.deliveryMailboxId ?? null}, ${row.deliveryMailboxAddress ?? null},
             ${row.requestedAt ?? null}::timestamptz, ${row.right?.kind ?? "email"},
-            ${row.right?.module ?? null}, ${row.recordId ?? null}
+            ${row.right?.module ?? null}, ${row.recordId ?? null}, ${row.draftState ?? null}
           FROM mail_messages m WHERE m.organization_id = ${row.organizationId}
             AND m.id = ${row.messageId} AND m.mailbox_id = ${row.mailboxId}
           ON CONFLICT (organization_id, id) DO UPDATE SET status = excluded.status,
@@ -832,6 +833,21 @@ export function createPostgresMailRepository(): MailRepository {
         sql`SELECT * FROM mail_outbox WHERE organization_id = ${organizationId} AND id = ${id}`,
       );
       return row && outboxOf(row);
+    },
+    async outboxOfDraft(organizationId, draftState) {
+      const rows = await rowsOf(
+        organizationId,
+        sql`SELECT * FROM mail_outbox WHERE organization_id = ${organizationId}
+          AND draft_state = ${draftState} ORDER BY created_at, id`,
+      );
+      return rows.map(outboxOf);
+    },
+    async forgetDraftOf(organizationId, ids) {
+      await rowsOf(
+        organizationId,
+        sql`UPDATE mail_outbox SET draft_state = NULL WHERE organization_id = ${organizationId}
+          AND id IN (SELECT jsonb_array_elements_text(${JSON.stringify(ids)}::jsonb))`,
+      );
     },
     async moveOutboxItem(organizationId, id, from, change, planned) {
       const set = [

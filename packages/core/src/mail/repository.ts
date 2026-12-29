@@ -302,6 +302,15 @@ export function createInMemoryMailRepository(): InMemoryMailRepository {
         (row) => row.organizationId === organizationId && row.id === id,
       );
     },
+    async outboxOfDraft(organizationId, draftState) {
+      return (await this.read(organizationId)).outbox.filter(
+        (row) => row.draftState === draftState,
+      );
+    },
+    async forgetDraftOf(organizationId, ids) {
+      for (const row of data.outbox)
+        if (row.organizationId === organizationId && ids.includes(row.id)) delete row.draftState;
+    },
     async moveOutboxItem(organizationId, id, from, change, planned) {
       const row = data.outbox.find((r) => r.organizationId === organizationId && r.id === id);
       if (!row || !from.some((state) => isIn(row, state))) return undefined;

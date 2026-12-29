@@ -22,6 +22,10 @@ export const mailFontStyle = ({ family, size }: MailFont) => ({
   fontSize: `${size}pt`,
 });
 
+/** The text without the font `inMailFont` gave it. */
+export const withoutMailFont = (html: string) =>
+  /^<div style="font-family: [^"]*; font-size: \d+pt">([\s\S]*)<\/div>$/.exec(html)?.[1] ?? html;
+
 /** The text of a message in its writer's font; parts with a font of their own keep it. */
 export function inMailFont(html: string, font: MailFont): string {
   const { fontFamily, fontSize } = mailFontStyle(font);

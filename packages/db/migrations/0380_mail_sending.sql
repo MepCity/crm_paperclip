@@ -22,12 +22,20 @@ ALTER TABLE mail_outbox
   ADD COLUMN sending_right text NOT NULL DEFAULT 'email'
     CHECK (sending_right IN ('email', 'mass_email', 'none')),
   ADD COLUMN record_module text,
-  ADD COLUMN record_id text;
+  ADD COLUMN record_id text,
+  -- The draft it was sent from and what its writer had decided then, as a hash: the same draft in
+  -- the same state is this message. Null for mail without a draft, and once it failed for good and
+  -- was sent anew.
+  ADD COLUMN draft_state text;
+CREATE INDEX mail_outbox_draft_state ON mail_outbox (organization_id, draft_state)
+  WHERE draft_state IS NOT NULL;
 ALTER TABLE mass_mails ADD COLUMN requested_at timestamptz;
 
--- The request that went out for a draft and may have been taken although no answer came: until its
--- writer changes something, exactly this one is sent again.
-ALTER TABLE mail_drafts ADD COLUMN request text;
+-- The sender its writer saw when they sent the draft or chose one, so that the window shows the
+-- same again. Whether they chose it: another default is no decision of theirs.
+ALTER TABLE mail_drafts
+  ADD COLUMN sender_id text,
+  ADD COLUMN sender_chosen boolean NOT NULL DEFAULT false;
 
 -- When what started the run happened, by the clock of the database; a run that waits for a time of
 -- its own has `due_at` as well. Null, as in every row there is now: nobody knows.

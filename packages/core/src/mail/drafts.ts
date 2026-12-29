@@ -18,8 +18,6 @@ import type { MailMessage } from "./types";
 export const DRAFT_ATTACHMENTS_MAX = 50;
 export const DRAFT_ATTACHMENTS_MAX_BYTES = 20 * 1024 * 1024;
 const RECIPIENTS_MAX = 40_000;
-/** The text of a message twice, with its design and as plain text, and what goes with it. */
-const REQUEST_MAX = 4 * 1024 * 1024;
 
 export interface MailDraftSummary {
   id: string;
@@ -39,18 +37,10 @@ export interface MailDraft extends Omit<MailDraftSummary, "attachmentCount"> {
   cc: string;
   replyToMessageId?: string;
   bcc: string;
-  /** What was sent for it, as JSON; gone as soon as its writer changes something. */
-  request?: string;
+  /** The sender its writer last saw or chose; without one it leaves from the present default. */
+  sender?: { id: string; chosen: boolean };
   attachments: MailDraftAttachment[];
 }
-
-const isJson = (value: string) => {
-  try {
-    return typeof JSON.parse(value) === "object";
-  } catch {
-    return false;
-  }
-};
 
 const draftSchema = z.object({
   replyToMessageId: z.string().min(1).max(256).optional(),
@@ -59,7 +49,7 @@ const draftSchema = z.object({
   bcc: z.string().max(RECIPIENTS_MAX).default(""),
   subject: z.string().max(998).default(""),
   bodyHtml: emailBodySchema.default(""),
-  request: z.string().max(REQUEST_MAX).refine(isJson).optional(),
+  sender: z.object({ id: z.string().min(1).max(256), chosen: z.boolean() }).optional(),
   record: z
     .object({ module: z.string().min(1).max(100), id: z.string().min(1).max(100) })
     .nullable()
@@ -102,7 +92,8 @@ export class MailDraftStore {
           record_module: string | null;
           record_id: string | null;
           reply_to_message_id: string | null;
-          request: string | null;
+          sender_id: string | null;
+          sender_chosen: boolean;
           updated_at: string;
         }
       | undefined;
@@ -171,7 +162,7 @@ export class MailDraftStore {
         cc: row.cc_text,
         ...(row.reply_to_message_id ? { replyToMessageId: row.reply_to_message_id } : {}),
         bcc: row.bcc_text,
-        ...(row.request ? { request: row.request } : {}),
+        ...(row.sender_id ? { sender: { id: row.sender_id, chosen: row.sender_chosen } } : {}),
         subject: row.subject,
         bodyHtml: row.body_html,
         record:
@@ -202,14 +193,16 @@ export class MailDraftStore {
     const result = await withOrg(this.ctx, (tx) =>
       tx.execute(sql`
         insert into mail_drafts as d (organization_id, id, owner_user_id, to_text, cc_text,
-          bcc_text, subject, body_html, record_module, record_id, reply_to_message_id, request)
+          bcc_text, subject, body_html, record_module, record_id, reply_to_message_id, sender_id,
+          sender_chosen)
         values (${this.ctx.orgId}, ${id}, ${this.ctx.userId}, ${text(value.to)}, ${text(value.cc)},
           ${text(value.bcc)}, ${text(value.subject)}, ${body}, ${value.record?.module ?? null},
           ${value.record?.id ?? null}, ${value.replyToMessageId ?? null},
-          ${value.request ? text(value.request) : null})
+          ${value.sender ? text(value.sender.id) : null}, ${value.sender?.chosen ?? false})
         on conflict (organization_id, id) do update set to_text = excluded.to_text,
           cc_text = excluded.cc_text, bcc_text = excluded.bcc_text, subject = excluded.subject,
-          body_html = excluded.body_html, request = excluded.request, updated_at = now()
+          body_html = excluded.body_html, sender_id = excluded.sender_id,
+          sender_chosen = excluded.sender_chosen, updated_at = now()
         where d.owner_user_id = ${this.ctx.userId}
         returning updated_at`),
     );

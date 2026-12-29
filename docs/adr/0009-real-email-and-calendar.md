@@ -451,10 +451,11 @@ again, because old messages must not surprise customers. One rule does this for 
   record write carries the moment it was stored (`askedAt`), and what follows from it, also through
   other automations or after a crash, keeps that moment. A click in the composer names the
   permission it was made under, also before anybody chose a setting; a request without one is refused,
-  because the server cannot know when the click was. The draft keeps the request that was sent, and
-  it is sent again unchanged until its writer changes something, so a lost answer never makes two
-  messages. A permission begins on a whole millisecond, so that times the application works out are
-  not cut to one before it. A mail whose moment is unknown is from before every permission.
+  because the server cannot know when the click was. The server sends a draft once in each
+  state its writer gave it, from however many windows and also after a lost answer; the draft keeps
+  the sender they saw, so that a window shows what it sends. A permission begins on a whole
+  millisecond, so that times the application works out are not cut to one before it. A mail whose
+  moment is unknown is from before every permission.
 - A person asks when they send, plan or start something; an automation with a time of its own asks
   when that time comes. A step that comes due after sending was opened is sent, one
   that came due before is not, whenever a worker gets to it.

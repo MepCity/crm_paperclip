@@ -12,8 +12,8 @@ export type DraftContent = {
   bodyHtml: string;
   record: RecordRef | null;
   replyToMessageId?: string;
-  /** The request that was sent for it, as JSON, until its writer changes something. */
-  request?: string;
+  /** The sender its writer saw when they sent it, or chose. */
+  sender?: { id: string; chosen: boolean };
 };
 export type MailDraft = DraftContent & {
   id: string;

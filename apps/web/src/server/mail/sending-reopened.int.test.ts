@@ -1,5 +1,6 @@
 import { type OrgContext, withOrg } from "@crm/core";
 import { cloneProfile, getAccessSnapshot, listProfiles, updateProfile } from "@crm/core/access";
+import { inMailFont } from "@crm/core/mail/mail-font";
 import type { MailSendRequest, MailSendResult } from "@crm/core/mail/outbox";
 import { addAccessTestMember, createTestOrganization } from "@crm/core/testing";
 import { sql } from "@crm/db";
@@ -23,7 +24,7 @@ import { stickyNotes } from "@/server/sticky-notes";
 import { getDraftStore } from "./drafts";
 import { changeMailSending, mailSendingNow, mailSendingSettings } from "./sending";
 import { mailState } from "./state";
-import { storeRecords } from "./stored-records-testing";
+import { organizationSender, storeRecords } from "./stored-records-testing";
 import { getTemplateStore } from "./templates";
 import { sendWorkflowMail } from "./workflow";
 import { rescheduleMail } from "./write";
@@ -89,7 +90,7 @@ async function connect(ctx: OrgContext) {
     provider: "google",
     status: "connected",
     address: "sender@example.test",
-    credentialRef: null,
+    credentialRef: `credential-${ctx.userId}`,
     lastSyncAt: null,
     lastError: null,
   });
@@ -356,33 +357,6 @@ describe("when a request counts", () => {
       await work(ctx);
       expect(left, `${micros} µs`).toHaveLength(expected);
     }
-  });
-
-  it("does not send a draft twice whose record was merged after the answer got lost", async () => {
-    const { ctx, write } = await setup();
-    const [master, merged] = [await lead(ctx), await lead(ctx)];
-    const record = { module: "Leads", id: merged };
-    const drafts = getDraftStore(ctx);
-    const id = crypto.randomUUID();
-    const request = { idempotencyKey: `${id}-1`, bodyHtml: "<p>Text</p>" };
-    await drafts.save(id, { ...{ to: CUSTOMER, record }, request: JSON.stringify(request) });
-    expect((await write({ ...request, record })).status).toBe(200);
-    await getRecordService(ctx).merge("Leads", {
-      ...{ masterId: master, duplicateIds: [merged], values: {} },
-    });
-    await getAutomation().idle();
-    const found = await vi.waitFor(async () => {
-      const draft = await drafts.get(id);
-      expect(draft.record?.id).toBe(master);
-      return draft;
-    });
-    const again = JSON.parse(found.request ?? "{}");
-    expect((await write({ ...again, record: found.record })).status).toBe(200);
-    await work(ctx);
-    expect(left).toHaveLength(1);
-    // Written again without the request, it is another message.
-    await drafts.save(id, { to: CUSTOMER, subject: "Another", record });
-    expect(await drafts.get(id)).not.toHaveProperty("request");
   });
 
   it("goes on with what every setting since allowed", async () => {
@@ -823,4 +797,140 @@ it("sends nothing for a person whose profile may not send e-mail", async () => {
       ...{ recipients: [ctx.userId], subject: "Subject", body: "Text" },
     }),
   ).toBe("mail_not_permitted");
+});
+
+describe("a draft in one state leaves once", () => {
+  const SECOND = "second@example.test";
+  /** A window of the draft: it knows nothing of the others and names each request anew. */
+  async function draftOf(more: object = {}) {
+    const all = await setup();
+    const { ctx, write } = all;
+    const second = { mailboxId: await organizationSender(ctx, SECOND) };
+    const id = crypto.randomUUID();
+    const first = { mailboxId: `box-${ctx.userId}` };
+    const window = (change: object = {}, senderChosen = false) =>
+      write({
+        ...{ bodyHtml: "<p>Text</p>", ...first, ...more },
+        ...{ draft: { id, senderChosen }, ...change },
+      });
+    const sent = async () => {
+      await work(ctx);
+      return left.map(({ message }) => message.from[0]?.address);
+    };
+    return { ...all, id, first, second, window, sent };
+  }
+
+  it("from two windows, one after the other and at the same moment", async () => {
+    const { window, sent } = await draftOf();
+    const answers = await Promise.all([window(), window(), window()]);
+    expect(answers.map(({ status }) => status)).toEqual([200, 200, 200]);
+    expect(new Set(answers.map(({ body }) => body.data.id)).size).toBe(1);
+    expect(await sent()).toHaveLength(1);
+    // Also after it has left.
+    expect((await window()).body.data.status).toBe("sent");
+    expect(await sent()).toHaveLength(1);
+  });
+
+  it("whatever a window fills in by itself", async () => {
+    const { ctx, window, sent } = await draftOf();
+    const [master, merged] = [await lead(ctx), await lead(ctx)];
+    await window({ record: { module: "Leads", id: merged } });
+    const font = { family: "Verdana", size: 10 } as const;
+    await window({
+      ...{ bodyHtml: inMailFont("<p>Text</p>", font), summary: "Text", body: "Text " },
+      record: { module: "Leads", id: master },
+    });
+    await window({ to: [{ address: CUSTOMER.toUpperCase() }] });
+    expect(await sent()).toHaveLength(1);
+  });
+
+  it.each([
+    ["recipient", { to: [{ address: "another@example.test" }] }],
+    ["copy", { cc: [{ address: "copy@example.test" }] }],
+    ["hidden copy", { bcc: [{ address: "copy@example.test" }] }],
+    ["subject", { subject: "Another" }],
+    ["text", { bodyHtml: "<p>Another</p>" }],
+    ["time", { scheduledAt: new Date(Date.now() + 3_600_000).toISOString() }],
+    ["way", { separately: true, cc: [{ address: "copy@example.test" }] }],
+  ])("and once more after its %s was changed, from however many windows", async (_, change) => {
+    const { ctx, window } = await draftOf();
+    await window();
+    const answers = await Promise.all([window(change), window(change)]);
+    expect(answers.map(({ status }) => status)).toEqual([200, 200]);
+    expect(await outbox(ctx)).toHaveLength("separately" in change ? 3 : 2);
+    // Back to the first words: that message has been taken.
+    await window();
+    expect(await outbox(ctx)).toHaveLength("separately" in change ? 3 : 2);
+  });
+
+  it("whichever sender a window shows, until the person chooses another", async () => {
+    const { window, first, second, sent } = await draftOf();
+    await window();
+    // The default is another one since.
+    await window(second);
+    expect(await sent()).toEqual(["sender@example.test"]);
+    await Promise.all([window(second, true), window(second, true)]);
+    expect(await sent()).toEqual(["sender@example.test", SECOND]);
+    await window(first, true);
+    await window();
+    expect(await sent()).toHaveLength(2);
+  });
+
+  it("and again, once, when it certainly did not leave", async () => {
+    const { ctx, reopen, window, sent } = await draftOf();
+    await window();
+    await reopen();
+    await work(ctx);
+    expect(await outbox(ctx)).toMatchObject([{ status: "failed" }]);
+    const answers = await Promise.all([window(), window()]);
+    expect(answers.map(({ status }) => status)).toEqual([200, 200]);
+    expect(await sent()).toHaveLength(1);
+    expect(await outbox(ctx)).toHaveLength(2);
+  });
+
+  it("and not again when it may have left", async () => {
+    const { ctx, window, sent } = await draftOf();
+    provider.answer = () => Promise.reject(new Error("The connection broke."));
+    await window();
+    await work(ctx);
+    expect(await window()).toMatchObject({
+      status: 409,
+      body: { code: "mail_delivery_unknown" },
+    });
+    expect(await sent()).toHaveLength(1);
+  });
+
+  it("also with files, after the first window has discarded it", async () => {
+    const { ctx, id, window, sent } = await draftOf();
+    const drafts = getDraftStore(ctx);
+    await drafts.save(id, { to: CUSTOMER });
+    const file = await drafts.addAttachment(id, {
+      ...{ body: new Blob(["x"]).stream(), fileName: "a.txt", mediaType: "text/plain" },
+    });
+    const attachments = [{ ...file, contentType: "text/plain", blobRef: `draft:${id}:${file.id}` }];
+    expect((await window({ attachments })).status).toBe(200);
+    await drafts.discard(id);
+    expect((await window({ attachments })).status).toBe(200);
+    expect(await sent()).toHaveLength(1);
+  });
+
+  it("for each writer: the draft of another person is not theirs", async () => {
+    const { ctx, id, window, sent } = await draftOf();
+    await window();
+    const other = await memberOf(ctx, ["Leads"]);
+    const own = { bodyHtml: "<p>Text</p>", draft: { id, senderChosen: false } };
+    expect((await other.write(own)).status).toBe(200);
+    expect(await sent()).toHaveLength(2);
+  });
+
+  it("keeps the sender the person saw with the draft", async () => {
+    const { ctx } = await setup();
+    const drafts = getDraftStore(ctx);
+    const id = crypto.randomUUID();
+    const sender = { id: "box", chosen: true };
+    await drafts.save(id, { to: CUSTOMER, sender });
+    expect(await drafts.get(id)).toMatchObject({ sender });
+    await drafts.save(id, { to: CUSTOMER });
+    expect(await drafts.get(id)).not.toHaveProperty("sender");
+  });
 });

@@ -507,6 +507,17 @@ export function describeMailRepositoryContract(name: string, open: () => Promise
       expect(await repository.waitingOf(orgId, ["send-draft"])).toEqual([]);
     });
 
+    it("finds what was sent from a draft in one state until it is forgotten", async () => {
+      const { repository, orgId, queue } = await setup();
+      const queued = await queue("send", { draftState: "state" });
+      await queue("other", { draftState: "another" });
+      await queue("none");
+      expect(await repository.outboxOfDraft(orgId, "state")).toEqual([queued]);
+      await repository.forgetDraftOf(orgId, ["send"]);
+      expect(await repository.outboxOfDraft(orgId, "state")).toEqual([]);
+      expect(await repository.outboxOfDraft(orgId, "another")).toHaveLength(1);
+    });
+
     it("runs one work for a key at a time", async () => {
       const { repository, orgId } = await setup();
       let inside = 0;

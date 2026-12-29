@@ -9,6 +9,8 @@ export type ComposeMailInput = Omit<ComposeMail, "bodyRef"> & {
   separately?: boolean;
   /** The permission to send that held at the click, as `fetchComposeSenders` named it. */
   permission?: string;
+  /** The draft it is sent from: the server sends one in the same state only once. */
+  draft?: { id: string; senderChosen: boolean };
   /** The record it is written on; its lock may forbid email. */
   record?: RecordRef;
 };

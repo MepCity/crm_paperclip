@@ -153,6 +153,8 @@ export const outboxItemSchema = z
       .optional(),
     /** The record of `right.module` it is about, whichever module that is. */
     recordId: id.nullable().optional(),
+    /** Names the draft it was sent from together with what its writer had decided then. */
+    draftState: id.optional(),
   })
   .strict();
 export type OutboxItem = z.infer<typeof outboxItemSchema>;
@@ -383,6 +385,10 @@ export interface MailRepository {
 
   putOutboxItem(input: OutboxItem): Promise<OutboxItem>;
   findOutboxItem(organizationId: string, id: string): Promise<OutboxItem | undefined>;
+  /** What was sent from a draft in this state. */
+  outboxOfDraft(organizationId: string, draftState: string): Promise<OutboxItem[]>;
+  /** These failed for good: the draft in that state may be sent anew. */
+  forgetDraftOf(organizationId: string, ids: readonly string[]): Promise<void>;
   /**
    * Changes the item if it is in one of these states and, if given, still planned for `planned`;
    * undefined when somebody else was faster.

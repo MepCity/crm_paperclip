@@ -11,6 +11,7 @@ import {
 } from "@crm/core/errors";
 import { emailBodySchema } from "@crm/core/mail";
 import { sanitizeEmailHtml } from "@crm/core/mail/email-html";
+import { withoutMailFont } from "@crm/core/mail/mail-font";
 import { severalRecipients, usesUnsubscribe } from "@crm/core/mail/merge";
 import {
   composeMailSchema,
@@ -18,10 +19,15 @@ import {
   MAX_OUTBOUND_RECIPIENTS,
 } from "@crm/core/mail/outbox";
 import { parseRecipientList } from "@crm/core/mail/recipient-list";
-import { organizationAddressId } from "@crm/core/mail/sender-name";
+import { organizationAddressId, organizationSenderId } from "@crm/core/mail/sender-name";
 import { senderPolicyError } from "@crm/core/mail/sender-policy";
 import { createMailService } from "@crm/core/mail/service";
-import { DELIVERY_UNKNOWN, mailRecordModuleSchema, type OutboxItem } from "@crm/core/mail/types";
+import {
+  DELIVERY_UNKNOWN,
+  type MailRepository,
+  mailRecordModuleSchema,
+  type OutboxItem,
+} from "@crm/core/mail/types";
 import type { ModuleApiName } from "@crm/core/records";
 import { z } from "zod";
 import { getRecordService } from "@/lib/records";
@@ -77,6 +83,14 @@ const aboutRequest = z.looseObject({
     .refine((at) => !at.startsWith("0000"))
     .nullable()
     .catch(null),
+  /** The draft it is sent from; one in the same state is not sent twice (`sendDraft`). */
+  draft: z
+    .strictObject({
+      id: z.uuid(),
+      /** The person chose the sender; otherwise the window took the one it was given. */
+      senderChosen: z.boolean(),
+    })
+    .optional(),
 });
 
 export const mailWriteSource = {
@@ -104,7 +118,7 @@ async function ownMailbox(
 }
 
 export async function composeMail(ctx: OrgContext, request: unknown) {
-  const { record, permission, ...input } = parseInput(aboutRequest, request);
+  const { record, permission, draft, ...input } = parseInput(aboutRequest, request);
   await assertMaySendMail(ctx, record?.module);
   if (record)
     await getRecordService(ctx).locking.assertAllowed(
@@ -187,14 +201,29 @@ export async function composeMail(ctx: OrgContext, request: unknown) {
     requestedAt,
     right: { kind: "email", module: record?.module ?? null },
   });
+  const draftState =
+    draft &&
+    stateOf([
+      ...[ctx.userId, draft.id, compose.to, compose.cc, compose.bcc, compose.subject],
+      // The font is put around the text by the window, not by the person.
+      design ? sanitizeEmailHtml(withoutMailFont(design)) : body,
+      compose.replyToMessageId ?? null,
+      compose.scheduledAt && Date.parse(compose.scheduledAt),
+      ...[separately, compose.attachments.map(({ id }) => id).sort()],
+    ]);
   const write = (message: typeof compose) =>
-    outbox.compose({ ...message, bodyRef }, { body, ...(bodyHtml ? { bodyHtml } : {}) }, about);
+    outbox.compose(
+      { ...message, bodyRef },
+      { body, ...(bodyHtml ? { bodyHtml } : {}) },
+      about,
+      draftState,
+    );
   const each = separately
     ? [...new Map(people.map((person) => [person.address, person])).values()]
     : [];
   if (each.length > MAX_OUTBOUND_RECIPIENTS)
     throw new ValidationError({ to: ["Too many recipients."] }, "Too many recipients.", "limit");
-  const items =
+  const send = async () =>
     each.length > 1
       ? // All of them or none.
         await source.repository.transaction(
@@ -223,10 +252,54 @@ export async function composeMail(ctx: OrgContext, request: unknown) {
           },
         )
       : [await write(compose)];
+  const items = draftState
+    ? await sendDraft(
+        source.repository,
+        ctx.orgId,
+        draftState,
+        draft.senderChosen ? compose.mailboxId : undefined,
+        send,
+      )
+    : await send();
   assertAccepted(items);
   const item = items[0] as (typeof items)[number];
   return { data: { id: item.messageId, status: item.status, scheduledAt: item.scheduledAt } };
 }
+
+const stateOf = (parts: unknown[]) =>
+  createHash("sha256").update(JSON.stringify(parts)).digest("hex");
+
+const senderOf = ({ organizationAddressId: id, mailboxId }: OutboxItem) =>
+  id ? organizationSenderId(id) : mailboxId;
+const isOver = ({ status, lastError }: OutboxItem) =>
+  (status === "failed" || status === "cancelled") && lastError !== DELIVERY_UNKNOWN;
+
+/**
+ * A draft in one state leaves once, from however many windows and whatever became of their answers:
+ * whoever is first sends it and everybody after that gets the same message. The state is what a
+ * person decides about it. A sender counts only when they chose it (`sender`), because another
+ * default is no decision of theirs. What certainly did not leave is sent anew.
+ */
+const sendDraft = (
+  repository: MailRepository,
+  orgId: string,
+  state: string,
+  sender: string | undefined,
+  send: () => Promise<OutboxItem[]>,
+) =>
+  repository.transaction(orgId, `draft:${state}`, async () => {
+    const sent = (await repository.outboxOfDraft(orgId, state)).filter(
+      (item) => !sender || senderOf(item) === sender,
+    );
+    const taken = sent.find((item) => !isOver(item));
+    if (taken) return sent.filter((item) => senderOf(item) === senderOf(taken));
+    if (sent.length)
+      await repository.forgetDraftOf(
+        orgId,
+        sent.map(({ id }) => id),
+      );
+    return send();
+  });
 
 /**
  * A repeated request finds the message of the first one. When that one failed since, the writer

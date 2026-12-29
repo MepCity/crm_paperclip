@@ -69,13 +69,20 @@ it was when the person clicked. The server cannot know when that was, so a reque
 with one that cannot be read, counts as from before every permission: 409 `mail_sending_changed`
 while sending is open. A program that calls the API reads `permission` before it sends, too.
 
-The composer keeps the request of a click with the draft (`request`) and sends exactly that one
-again, under the same key, until the writer changes something. What the window fills in by itself,
-such as a font, a signature or the record after a merge, makes no other message of it.
+A draft in one state leaves once, and the server decides that (`sendDraft` in `write.ts`): a window
+names the draft it sends (`draft.id`), and the outbox keeps a hash of the draft and of what its
+writer decided (`draft_state`): recipients, subject, text, files, time, one message to each. Whoever
+sends that state first sends it; every other window and every repetition gets the same message, also
+when the draft could not be stored or an answer got lost. What a window fills in by itself, such as a
+font or the record after a merge, is not part of it, and a sender is only when the person chose it
+(`draft.senderChosen`). A message that certainly did not leave is sent anew.
+
+What the window shows is what it sends. The draft keeps the sender its writer saw or chose
+(`sender`), and a signature that arrives after the click is not put into the text any more.
 
 Nothing old leaves by itself after a change: the writer moves a message to Drafts, or the creator
-starts the mass e-mail again. A repeated request that finds a failed message answers 409
-`mail_not_sent`, or `mail_delivery_unknown` when it may have left; the draft stays.
+starts the mass e-mail again. A repeated request that names no draft and finds a failed message
+answers 409 `mail_not_sent`, or `mail_delivery_unknown` when it may have left; the draft stays.
 
 `permission.ts` asks the profile's right to send e-mail from the module, on every way in which a
 person writes; mail without a record needs that right for any module. The outbox stores the right

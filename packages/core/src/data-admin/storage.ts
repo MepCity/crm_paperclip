@@ -174,8 +174,7 @@ async function readMail(tx: Transaction, orgId: string): Promise<StorageReport["
     WITH parts AS (
       SELECT owner_user_id AS user_id, 1 AS count,
         octet_length(to_text) + octet_length(cc_text) + octet_length(bcc_text)
-          + octet_length(subject) + octet_length(body_html)
-          + coalesce(octet_length(request), 0) AS bytes
+          + octet_length(subject) + octet_length(body_html) AS bytes
       FROM mail_drafts WHERE organization_id = ${orgId}
       UNION ALL
       SELECT o.owner_user_id, 1, octet_length(m.subject) + octet_length(m.summary)

@@ -275,6 +275,8 @@ interface Asked {
   record?: { module: string; recordId: string };
   addressId?: string;
   replyTo?: MailMessage;
+  /** The draft it is sent from, in the state it was sent (`OutboxItem.draftState`). */
+  draftState?: string;
 }
 
 const SYSTEM_NOTICE_MAILBOX = "system-notices";
@@ -331,7 +333,7 @@ export function createMailOutbox(
   async function store(
     body: z.output<typeof composeMailSchema> & { mailboxId: string },
     content: MailBody | undefined,
-    { requestedAt, record, right = NO_RIGHT, addressId, replyTo }: Asked,
+    { requestedAt, record, right = NO_RIGHT, addressId, replyTo, draftState }: Asked,
   ): Promise<OutboxItem> {
     const outboxId = body.idempotencyKey;
     if (body.replyToMessageId && (!replyTo || replyTo.mailboxId !== body.mailboxId))
@@ -448,6 +450,7 @@ export function createMailOutbox(
       requestedAt,
       right,
       recordId: record?.recordId ?? null,
+      ...(draftState ? { draftState } : {}),
     };
     if (!existing) await repo.putOutboxItem(item);
     // Only the modules with an Emails card list their messages.
@@ -524,6 +527,7 @@ export function createMailOutbox(
       input: ComposeMail,
       content?: MailBody,
       record?: { module: string; recordId: string },
+      draftState?: string,
     ): Promise<OutboxItem> {
       const parsed = composeMailSchema.safeParse(withoutNul(input));
       if (!parsed.success) {
@@ -628,6 +632,7 @@ export function createMailOutbox(
             right,
             addressId: addressId ?? undefined,
             replyTo,
+            draftState,
           }),
         );
       });
