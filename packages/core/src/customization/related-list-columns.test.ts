@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { expect, it } from "vitest";
 import { type AccessData, buildAccessSnapshot, standardPermissions } from "../access";
 import { ForbiddenError, SchemaStaleError, ValidationError } from "../errors";
+import { type MaskingSettings, NO_MASKING } from "../masking/model";
 import { createFixtureRecordService } from "../records/fixture";
 import { fixtureMetadataBaselines } from "../records/fixture/metadata-projection";
 import {
@@ -300,3 +301,121 @@ it("keeps separate saved columns for case-distinct linked lookups", async () => 
   });
   expect(metadata.auditEntries(ctx.orgId, "Accounts").at(-1)?.targetIds).toEqual([]);
 });
+
+const order = {
+  type: "relatedList.sort",
+  listId: "contacts",
+  module: "Contacts",
+  sort: { field: "Email", order: "desc" },
+} as const;
+
+it("saves the order of a list for everybody beside its columns, and takes it away again", async () => {
+  const { ctx, metadata, records, revision, execute } = setup();
+  await execute("Accounts", { ...columns, fields: [...columns.fields] });
+  const before = snapshotSchema.parse(metadata.definition(ctx.orgId, "Accounts"));
+  expect(before.relatedListSorts).toBeUndefined();
+  const stale = revision("Accounts");
+  await execute("Accounts", order);
+  expect(await records.getModuleProjection("Accounts")).toMatchObject({
+    relatedListColumns: { contacts: { module: "Contacts", fields: columns.fields } },
+    relatedListSorts: { contacts: { module: "Contacts", field: "Email", order: "desc" } },
+  });
+  expect(metadata.definition(randomUUID(), "Accounts").relatedListSorts).toBeUndefined();
+  await expect(execute("Accounts", order, "admin", stale)).rejects.toBeInstanceOf(SchemaStaleError);
+  await execute("Accounts", { ...order, sort: null });
+  const after = await records.getModuleProjection("Accounts");
+  expect(after.relatedListSorts).toEqual({});
+  expect(after.relatedListColumns?.contacts?.fields).toEqual(columns.fields);
+  expect(
+    metadata
+      .auditEntries(ctx.orgId, "Accounts")
+      .slice(-2)
+      .map(({ operation }) => operation),
+  ).toEqual(["relatedList.sort", "relatedList.sort"]);
+});
+
+it.each([
+  { ...order, sort: { field: "Unknown_Field", order: "asc" as const } },
+  { ...order, sort: { field: "Email", order: "up" as "asc" } },
+  { ...order, listId: "notes" },
+  { ...order, listId: "../contacts" },
+  { ...order, module: "Accounts" },
+  // A list of tags has no order.
+  { ...order, sort: { field: "Tag", order: "asc" as const } },
+])("refuses invalid related list orders", async (command) => {
+  const { execute, revision } = setup();
+  const before = revision("Accounts");
+  await expect(execute("Accounts", command)).rejects.toBeInstanceOf(ValidationError);
+  expect(revision("Accounts")).toBe(before);
+});
+
+it("requires the layout permission for an order", async () => {
+  await expect(setup().execute("Accounts", order, "member")).rejects.toBeInstanceOf(ForbiddenError);
+});
+
+it("leaves the order by a deleted field out until the field is restored", async () => {
+  const { records, execute } = setup();
+  await execute("Contacts", {
+    type: "field.create",
+    field: { ...fieldBase, apiName: "Rank", label: "Rank", dataType: "integer" },
+  });
+  const fieldId = (await records.getModuleProjection("Contacts")).fields.find(
+    ({ apiName }) => apiName === "Rank",
+  )?.id;
+  if (!fieldId) throw new Error("Missing added field");
+  await execute("Accounts", { ...order, sort: { field: "Rank", order: "asc" } });
+  expect((await records.getModuleProjection("Accounts")).relatedListSorts).toEqual({
+    contacts: { module: "Contacts", field: "Rank", order: "asc" },
+  });
+  await execute("Contacts", { type: "field.retire", fieldId });
+  expect((await records.getModuleProjection("Accounts")).relatedListSorts).toEqual({});
+  // The page can still be changed afterwards, and the field restored with its order.
+  await execute("Accounts", { ...columns, fields: [...columns.fields] });
+  await execute("Contacts", { type: "field.restore", fieldId });
+  expect((await records.getModuleProjection("Accounts")).relatedListSorts?.contacts?.field).toBe(
+    "Rank",
+  );
+});
+
+it.each(["hidden", "masked"] as const)(
+  "keeps the order by a field from a reader for whom it is %s",
+  async (kind) => {
+    const { ctx, records, execute } = setup();
+    await execute("Accounts", order);
+    const data: AccessData = {
+      orgId: ctx.orgId,
+      userId: ctx.userId,
+      version: 1,
+      groupMembers: [],
+      defaults: [],
+      rules: [],
+      fieldRows:
+        kind === "hidden" ? [{ module: "Contacts", field: "Email", access: "hidden" }] : [],
+      profile: { id: "profile", kind: "standard", permissions: standardPermissions() },
+      roles: [{ id: "role", name: "Role", parentRoleId: null, shareWithPeers: false }],
+      members: [{ userId: ctx.userId, roleId: "role", profileId: "profile" }],
+    };
+    const masks: MaskingSettings = {
+      ...NO_MASKING,
+      enabled: true,
+      fields: {
+        Contacts: { Email: { type: "email", style: "full", count: null, profiles: ["trusted"] } },
+      },
+    };
+    const read = createFixtureRecordService(
+      { ...ctx, role: "member" as const },
+      {
+        access: async () =>
+          buildAccessSnapshot({ ...data, ...(kind === "masked" ? { masking: masks } : {}) }),
+      },
+    );
+    expect((await read.getModuleProjection("Accounts")).relatedListSorts).toEqual({});
+    expect(
+      (await records.getModuleProjection("Accounts")).relatedListSorts?.contacts,
+    ).toBeDefined();
+    const view = (await read.listViews("Contacts")).find(({ isDefault }) => isDefault);
+    await expect(
+      read.list("Contacts", { viewId: view?.id ?? "", page: 1, perPage: 10, sort: order.sort }),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+  },
+);

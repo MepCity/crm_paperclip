@@ -108,6 +108,28 @@ describe("a multi-select lookup", () => {
     expect(found.total).toBe(1);
   });
 
+  it("sorts the list of the other side before it takes a page", async () => {
+    const { service, ids } = await setup("links-sorted");
+    for (const n of [5, 12, 1, 9, 3])
+      await deal(service, to(ids[0]), { Deal_Name: `Deal ${n}`, Amount: n });
+    await deal(service, to(ids[0]), { Deal_Name: "None" });
+    const names = async (order: "asc" | "desc", page: number) =>
+      (
+        await service.links.list("Accounts", ids[0], LIST, {
+          page,
+          perPage: 2,
+          sort: { field: "Amount", order },
+        })
+      ).records.map((row) => row.fields.Deal_Name);
+    expect(await names("asc", 1)).toEqual(["Deal 1", "Deal 3"]);
+    expect(await names("asc", 2)).toEqual(["Deal 5", "Deal 9"]);
+    expect(await names("asc", 3)).toEqual(["Deal 12", "None"]);
+    expect(await names("desc", 1)).toEqual(["Deal 12", "Deal 9"]);
+    await expect(
+      service.links.list("Accounts", ids[0], LIST, { sort: { field: "Partners", order: "asc" } }),
+    ).rejects.toThrow(ValidationError);
+  });
+
   it("refuses unknown records, wrong modules and unknown lists", async () => {
     const { service, ids } = await setup("links-refused");
     for (const value of [to("0"), [ref(ids[0], "Contacts")], ["x"], [null], "x", ref(ids[0])])
@@ -263,6 +285,16 @@ describe("a multi-select lookup", () => {
     const reader = createFixtureRecordService(org(ctx.orgId, "bob", "member"), {
       access: async () => buildAccessSnapshot({ ...data, fieldRows }),
     });
+    const poor = createFixtureRecordService(org(ctx.orgId, "bob", "member"), {
+      access: async () =>
+        buildAccessSnapshot({
+          ...data,
+          fieldRows: [{ module: "Deals", field: "Amount", access: "hidden" }],
+        }),
+    });
+    await expect(
+      poor.links.list("Accounts", b, LIST, { sort: { field: "Amount", order: "asc" } }),
+    ).rejects.toThrow(ForbiddenError);
     await expect(reader.links.remove("Accounts", b, LIST, [id])).rejects.toThrow(ForbiddenError);
     const blind = createFixtureRecordService(org(ctx.orgId, "bob", "member"), {
       access: async () =>

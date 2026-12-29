@@ -941,6 +941,7 @@ export function resolveEffectiveModule(
     externalCriteriaFields: baseline.externalCriteriaFields,
     ...(overlay.conversionMapping ? { conversionMapping: overlay.conversionMapping } : {}),
     ...(overlay.relatedListColumns ? { relatedListColumns: overlay.relatedListColumns } : {}),
+    ...(overlay.relatedListSorts ? { relatedListSorts: overlay.relatedListSorts } : {}),
     ...(overlay.businessCard
       ? {
           businessCard: {

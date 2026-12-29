@@ -1,6 +1,6 @@
 import { errorText, NotFoundError, ValidationError } from "../../errors";
 import type { RecordAccessChecker } from "../access-policy";
-import type { FieldDefinition, FieldValue, RecordData, RecordInput } from "../contract";
+import type { FieldDefinition, FieldValue, RecordData, RecordInput, SortSpec } from "../contract";
 import {
   isMultiLookup,
   type LinkedList,
@@ -10,6 +10,7 @@ import {
   storedLinks,
 } from "../multi-lookup";
 import type { RecordLinkPage, RecordLinkQuery } from "../record-links";
+import { firstRecords, type NameKey } from "./query";
 
 type Fields = Readonly<Record<string, FieldValue>>;
 /** Whether a record is there, and not deleted or in the recycle bin. */
@@ -104,6 +105,13 @@ export function assertOneDirection(
 
 interface Dependencies {
   fields: (module: string) => readonly FieldDefinition[];
+  nameKey: (module: string) => NameKey | undefined;
+  /** Whether stored values are in the same order as those the caller sees. */
+  sortsAsStored: (
+    module: string,
+    field: string,
+    access: RecordAccessChecker | undefined,
+  ) => boolean;
   /** Modules the organization changed; only they can hold such a field. */
   modules: () => readonly string[];
   access: () => Promise<RecordAccessChecker | undefined>;
@@ -214,7 +222,7 @@ export function fixtureLinkedLists(deps: Dependencies) {
       module: string,
       id: string,
       name: string,
-      { page = 1, perPage = 10, search }: RecordLinkQuery = {},
+      { page = 1, perPage = 10, search, sort }: RecordLinkQuery = {},
     ): Promise<RecordLinkPage> {
       const access = await deps.access();
       deps.assertModuleView(access, module);
@@ -225,17 +233,33 @@ export function fixtureLinkedLists(deps: Dependencies) {
         throw new ValidationError({
           page: [errorText("positivePaging", "Choose positive integer paging values.")],
         });
+      if (sort) access?.assertCriteria(holder, undefined, sort);
       const found = deps.search(holder, search);
       const rows = deps
         .namedIn(holder, field.apiName, module, id)
         .filter((row) => deps.readable(holder, row) && (!found || found(row)));
       // The newest record first, like every list without an order of its own.
       const last = rows.length - (page - 1) * perPage;
+      const show = (row: RecordData) => deps.shown(holder, row);
+      const inOrder = (asked: SortSpec) => {
+        const stored = deps.sortsAsStored(holder, asked.field, access);
+        const first = firstRecords(
+          stored ? rows : rows.map(show),
+          asked,
+          new Map(deps.fields(holder).map((one) => [one.apiName, one])),
+          page * perPage,
+          deps.nameKey(holder),
+        ).slice((page - 1) * perPage);
+        return stored ? first.map(show) : first;
+      };
+      const records = sort
+        ? inOrder(sort)
+        : rows
+            .slice(Math.max(0, last - perPage), Math.max(0, last))
+            .reverse()
+            .map(show);
       return structuredClone({
-        records: rows
-          .slice(Math.max(0, last - perPage), Math.max(0, last))
-          .reverse()
-          .map((row) => deps.shown(holder, row)),
+        records,
         total: rows.length,
         page,
         perPage,

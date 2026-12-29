@@ -614,7 +614,10 @@ it.each(["linked-field-Contacts-Groups", "linked-contacts-groups"])(
       ["Leads", "custom-Contacts-Related_Lead"],
       ["Accounts", linkedId],
     ] as const) {
-      await port.applyPatch(ctx.orgId, parent, 0, { relatedListColumns: { [listId]: columns } });
+      await port.applyPatch(ctx.orgId, parent, 0, {
+        relatedListColumns: { [listId]: columns },
+        relatedListSorts: { [listId]: { module: "Contacts", field: "Measure", order: "desc" } },
+      });
     }
     const before = (await records.getModuleProjection("Accounts")).revision;
     await run("Contacts", {
@@ -639,6 +642,13 @@ it.each(["linked-field-Contacts-Groups", "linked-contacts-groups"])(
     });
     expect((await records.getModuleProjection("Accounts")).relatedListColumns).toEqual({
       "linked-field-Contacts-Teams": renamed,
+    });
+    const sorted = { module: "Contacts", field: "Measured_Value", order: "desc" };
+    expect((await records.getModuleProjection("Leads")).relatedListSorts).toEqual({
+      "custom-Contacts-Other_Lead": sorted,
+    });
+    expect((await records.getModuleProjection("Accounts")).relatedListSorts).toEqual({
+      "linked-field-Contacts-Teams": sorted,
     });
   },
 );

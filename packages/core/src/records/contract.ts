@@ -287,6 +287,12 @@ export interface RelatedListColumnSelection {
 
 export type RelatedListColumns = Readonly<Record<string, RelatedListColumnSelection>>;
 
+/** The order of a related list, on every page of its parent module. */
+export interface RelatedListSort extends SortSpec {
+  module: ModuleApiName;
+}
+export type RelatedListSorts = Readonly<Record<string, RelatedListSort>>;
+
 export interface ModuleMetadata {
   apiName: ModuleApiName;
   singularLabel: string;
@@ -304,6 +310,7 @@ export interface ModuleMetadata {
   linkedLists?: readonly LinkedList[];
   linkedListDefaultColumns?: Readonly<Record<string, readonly string[]>>;
   relatedListColumns?: RelatedListColumns;
+  relatedListSorts?: RelatedListSorts;
   picklistHistoryLists?: readonly PicklistHistoryList[];
   /** Columns and parent for a history module, in their related-list order. */
   picklistHistory?: {

@@ -74,6 +74,18 @@ describe("record links", () => {
     const found = await owner.links.list("Contacts", c, "Products", { search: "pump 11x" });
     expect(found.records.map((record) => record.id)).toEqual([products[11]]);
     expect(await ids(owner, "Products", products[3] ?? "", "Contacts")).toEqual([c]);
+    const sorted = await owner.links.list("Contacts", c, "Products", {
+      page: 2,
+      perPage: 5,
+      sort: { field: "Product_Name", order: "asc" },
+    });
+    expect(sorted.records.map((record) => record.fields.Product_Name)).toEqual([
+      "Pump 3x",
+      "Pump 4x",
+      "Pump 5x",
+      "Pump 6x",
+      "Pump 7x",
+    ]);
 
     await owner.links.remove("Products", products[3] ?? "", "Contacts", [c]);
     expect((await owner.links.list("Contacts", c, "Products")).total).toBe(11);

@@ -24,6 +24,7 @@ import type {
 } from "../contract";
 import { isFileField, recordFiles } from "../files";
 import { isMultiLookup, linkedRefs, singleLookup } from "../multi-lookup";
+import { isSortable } from "../sortable";
 import { storedSearchKeys } from "./discovery";
 import { categoryStoredValues } from "./lead-status";
 import { acceptsFieldValue, isValidDateOnly } from "./validation";
@@ -917,12 +918,7 @@ function sortKeys(
     throw new ValidationError({ sort: [errorText("unknownSort", "Unknown sort field or order.")] });
   if (sort.field === "id") return undefined;
   const field = fields.get(sort.field);
-  if (
-    !field ||
-    (field.acceptsJsonArray && !isCommentList(field)) ||
-    field.dataType === "ALARM" ||
-    field.dataType === "RRULE"
-  )
+  if (!field || !isSortable(field))
     throw new ValidationError({ sort: [errorText("unknownSort", "Unknown sort field or order.")] });
   const normalize = (value: FieldValue): SortKey => {
     if (value === null || value === "") return null;

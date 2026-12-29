@@ -185,6 +185,13 @@ the listed module’s name field and can contain up to 50 distinct active fields
 carries the saved columns, filtered for the reader. If none are readable, the table uses
 readable default columns or a record-ID link. Column changes are audited on the parent module.
 
+`relatedList.sort` saves the order of a list in the same place, under the same key and permission,
+for everybody who opens a page of the parent module; `sort: null` takes it away. The field has to
+be active, sortable (`records/sortable.ts`) and readable for the person who saves it. Module
+metadata leaves the order out for a reader who may not see the field or sees only its mask, and
+after the field is deleted; the list then has the order of its default view. Renaming a field
+renames it in saved orders too.
+
 ## Storage
 
 Snapshots and their audit entries (who, which command, which targets, when; never values) are part

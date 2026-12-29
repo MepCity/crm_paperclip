@@ -206,6 +206,7 @@ import { roundMoneyTwoDecimals } from "../rounding";
 import { sameValue } from "../same-value";
 import { SEGMENT_FIELDS } from "../segmentation";
 import { sharerAccess } from "../sharer-access";
+import { isSortable } from "../sortable";
 import { isSubform, subformColumns, subformRows } from "../subform";
 import {
   canSummarizeAmount,
@@ -799,6 +800,7 @@ function effectiveBundle(
         ),
       ...(effective.businessCard ? { businessCard: { shown: effective.businessCard.shown } } : {}),
       ...(effective.relatedListColumns ? { relatedListColumns: effective.relatedListColumns } : {}),
+      ...(effective.relatedListSorts ? { relatedListSorts: effective.relatedListSorts } : {}),
       fields,
       layout: effective.inheritsBaselineLayouts
         ? bundle.metadata.layout
@@ -1514,14 +1516,17 @@ export function createFixtureRecordService(
     metadata: T,
     access: RecordAccessChecker | undefined,
   ): T => {
-    const { relatedListColumns } = metadata;
-    if (!relatedListColumns) return metadata;
-    return {
-      ...metadata,
-      relatedListColumns: Object.fromEntries(
-        Object.entries(relatedListColumns).flatMap(([listId, { module, fields }]) => {
+    const { relatedListColumns, relatedListSorts } = metadata;
+    if (!relatedListColumns && !relatedListSorts) return metadata;
+    /** The settings of the lists that the reader has, by the key of today, with what `shown` leaves. */
+    const known = <S extends { module: string }>(
+      settings: Readonly<Record<string, S>>,
+      shown: (setting: S, active: ReadonlyMap<string, FieldDefinition>) => S | undefined,
+    ): Record<string, S> =>
+      Object.fromEntries(
+        Object.entries(settings).flatMap(([listId, setting]) => {
+          const { module } = setting;
           if (!hasModule(state.made, module) || (access && !access.can(module, "view"))) return [];
-          const absent = access?.absentFields(module);
           const bundle = bundleFor(module);
           const hidden = access?.hiddenFields(module);
           if (
@@ -1545,7 +1550,7 @@ export function createFixtureRecordService(
             if (
               !link ||
               hidden?.has(link.field) ||
-              (link.key !== listId && relatedListColumns[link.key]?.module === module)
+              (link.key !== listId && settings[link.key]?.module === module)
             )
               return [];
             key = link.key;
@@ -1553,15 +1558,39 @@ export function createFixtureRecordService(
           const fieldsForReader = access
             ? withKnownTargets(bundle.metadata.fields, (target) => access.knows(target))
             : bundle.metadata.fields;
-          const active = new Set(fieldsForReader.map((field) => field.apiName));
-          return [
-            [
-              key,
-              { module, fields: fields.filter((name) => active.has(name) && !absent?.has(name)) },
-            ],
-          ];
+          const kept = shown(
+            setting,
+            new Map(fieldsForReader.map((field) => [field.apiName, field])),
+          );
+          return kept ? [[key, kept]] : [];
         }),
-      ),
+      );
+    return {
+      ...metadata,
+      ...(relatedListColumns
+        ? {
+            relatedListColumns: known(relatedListColumns, ({ module, fields }, active) => {
+              const absent = access?.absentFields(module);
+              return {
+                module,
+                fields: fields.filter((name) => active.has(name) && !absent?.has(name)),
+              };
+            }),
+          }
+        : {}),
+      ...(relatedListSorts
+        ? {
+            // An order by a field that the reader does not see, or only its mask, would give it away.
+            relatedListSorts: known(relatedListSorts, (sort, active) => {
+              const field = active.get(sort.field);
+              return field &&
+                isSortable(field) &&
+                !access?.hiddenFields(sort.module).has(sort.field)
+                ? sort
+                : undefined;
+            }),
+          }
+        : {}),
     };
   };
   const knownTargets = <T extends { fields: readonly FieldDefinition[] }>(
@@ -4017,6 +4046,8 @@ export function createFixtureRecordService(
     access: accessFor,
     assertModuleView,
     rows: (module, search) => matching(module, { viewId: "", search }, false),
+    fields: (module) => bundleFor(module).metadata.fields,
+    nameKey,
     assertWritable: (module, record) => assertWritable(module, record, "link"),
     assertUnlocked: (module, ids) => assertUnlocked(module, ids, "update"),
     atomic,
@@ -4357,6 +4388,8 @@ export function createFixtureRecordService(
 
   const linkedLists = fixtureLinkedLists({
     fields: (module) => bundleFor(module).metadata.fields,
+    nameKey,
+    sortsAsStored,
     modules: () => schema.metadata.customizedModules(ctx.orgId),
     access: accessFor,
     assertModuleView,

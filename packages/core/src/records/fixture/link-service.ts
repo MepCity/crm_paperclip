@@ -1,6 +1,6 @@
 import { errorText, isAppError, NotFoundError, ValidationError } from "../../errors";
 import type { RecordAccessChecker } from "../access-policy";
-import type { ModuleRecordReference, RecordData } from "../contract";
+import type { FieldDefinition, ModuleRecordReference, RecordData } from "../contract";
 import {
   type ConnectedRecord,
   isConnectedModule,
@@ -9,6 +9,7 @@ import {
 } from "../record-links";
 import type { FixtureHistoryOperation } from "./history-write";
 import { connectionsOf, linkedIds, linkKey, type RecordLink, type RecordLinks } from "./links";
+import { type NameKey, sortRecords } from "./query";
 
 interface Dependencies {
   userId: string;
@@ -21,6 +22,8 @@ interface Dependencies {
   assertModuleView: (access: RecordAccessChecker | undefined, module: string) => void;
   /** Readable rows of a module as the caller sees them. */
   rows: (module: string, search: string | undefined) => Promise<readonly RecordData[]>;
+  fields: (module: string) => readonly FieldDefinition[];
+  nameKey: (module: string) => NameKey | undefined;
   /** The locks every other write of the record respects. */
   assertWritable: (module: string, record: RecordData) => void;
   assertUnlocked: (module: string, ids: readonly string[]) => Promise<void>;
@@ -219,19 +222,28 @@ export function fixtureLinkService(deps: Dependencies): RecordLinkService {
     async disconnect(module, id, other) {
       await drop(module, await connection(module, id, [other]));
     },
-    async list(module, id, related, { page = 1, perPage = 10, search } = {}) {
+    async list(module, id, related, { page = 1, perPage = 10, search, sort } = {}) {
       relationOf(module, related);
       checkPaging(page, perPage);
       const access = await deps.access();
       deps.assertModuleView(access, module);
       access?.assert(module, deps.record(module, id).fields, "read");
       deps.assertModuleView(access, related);
+      if (sort) access?.assertCriteria(related, undefined, sort);
       const ids = linkedIds(deps.links.get(), module, id, related);
       const rows = ids.length
         ? new Map((await deps.rows(related, search?.trim() || undefined)).map((r) => [r.id, r]))
         : new Map<string, RecordData>();
-      const records = ids.flatMap((relatedId) => rows.get(relatedId) ?? []);
+      const found = ids.flatMap((relatedId) => rows.get(relatedId) ?? []);
       const start = (page - 1) * perPage;
+      const records = sort
+        ? sortRecords(
+            found,
+            sort,
+            new Map(deps.fields(related).map((field) => [field.apiName, field])),
+            deps.nameKey(related),
+          )
+        : found;
       return structuredClone({
         records: records.slice(start, start + perPage),
         total: records.length,

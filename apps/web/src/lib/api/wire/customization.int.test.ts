@@ -675,6 +675,28 @@ describe("customization HTTP authorization and publication", () => {
     expect((await foreign.json()).modules[0]).not.toHaveProperty("related_list_columns");
   });
 
+  it("reads the saved order of a related list from parent metadata and lists by it", async () => {
+    const module = "Accounts";
+    const records = getRecordService(a.ctx);
+    const save = async (
+      sort: { field: string; order: string } | null,
+      headers = a.admin.headers,
+    ) => {
+      const expectedRevision = (await records.getModuleProjection(module)).revision;
+      const command = { type: "relatedList.sort", listId: "contacts", module: "Contacts", sort };
+      return call(operations.patchLayout, { expectedRevision, command }, { module, headers });
+    };
+    const sorts = async () =>
+      (await (await call(operations.module, {}, { module })).json()).modules[0].related_list_sorts;
+    const sort = { field: "Full_Name", order: "asc" };
+    expect((await save(sort, member.headers)).status).toBe(403);
+    expect((await save({ ...sort, field: "Tag" })).status).toBe(400);
+    expect((await save(sort)).status).toBe(200);
+    expect(await sorts()).toEqual({ contacts: { module: "Contacts", ...sort } });
+    expect((await save(null)).status).toBe(200);
+    expect(await sorts()).toEqual({});
+  });
+
   it("applies a validation rule to the records of its own organization only", async () => {
     const rule = {
       field: "field:City",

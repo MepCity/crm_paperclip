@@ -189,27 +189,39 @@ export function renamedDefinition(
       mapping = next;
     }
   }
-  let columns = snapshot.relatedListColumns;
-  if (columns) {
-    const next = { ...columns };
-    for (const [id, selection] of Object.entries(columns))
-      if (selection.module === module && selection.fields.some((field) => names.has(field)))
-        next[id] = { ...selection, fields: selection.fields.map(name) };
+  /** Settings of related lists with the new names of fields, and of the list itself. */
+  const lists = <T extends { module: string }>(
+    settings: Readonly<Record<string, T>> | undefined,
+    renamed: (setting: T) => T,
+  ) => {
+    if (!settings) return settings;
+    const next: Record<string, T> = { ...settings };
+    for (const [id, setting] of Object.entries(settings))
+      if (setting.module === module) next[id] = renamed(setting);
     if (listKeys) {
       const prior = listKeys.before.find((id) => next[id]?.module === module);
-      const selection = prior ? next[prior] : undefined;
-      if (selection) {
+      const setting = prior ? next[prior] : undefined;
+      if (setting) {
         for (const id of listKeys.before) if (next[id]?.module === module) delete next[id];
-        next[listKeys.after] = selection;
+        next[listKeys.after] = setting;
       }
     }
-    if (Object.entries(next).some(([id, selection]) => columns?.[id] !== selection)) columns = next;
-  }
+    return Object.entries(next).some(([id, setting]) => settings[id] !== setting) ? next : settings;
+  };
+  const columns = lists(snapshot.relatedListColumns, (selection) =>
+    selection.fields.some((field) => names.has(field))
+      ? { ...selection, fields: selection.fields.map(name) }
+      : selection,
+  );
+  const sorts = lists(snapshot.relatedListSorts, (sort) =>
+    names.has(sort.field) ? { ...sort, field: name(sort.field) } : sort,
+  );
   if (
     fields.every((field, i) => field === snapshot.fields[i]) &&
     patches.every(([id, properties]) => properties === snapshot.fieldPatches[id]) &&
     mapping === snapshot.conversionMapping &&
-    columns === snapshot.relatedListColumns
+    columns === snapshot.relatedListColumns &&
+    sorts === snapshot.relatedListSorts
   )
     return snapshot;
   return {
@@ -218,6 +230,7 @@ export function renamedDefinition(
     fieldPatches: Object.fromEntries(patches),
     ...(mapping ? { conversionMapping: mapping } : {}),
     ...(columns ? { relatedListColumns: columns } : {}),
+    ...(sorts ? { relatedListSorts: sorts } : {}),
     revision: snapshot.revision + 1,
   };
 }

@@ -299,7 +299,7 @@ function once<T>(ask: () => Promise<T>): () => Promise<T> {
     return answer;
   };
 }
-function sortOf(input: OperationRequest): SortSpec | undefined {
+export function sortOf(input: Pick<OperationRequest, "query">): SortSpec | undefined {
   const { sort_by: field, sort_order: order } = input.query;
   if (field === undefined && order === undefined) return undefined;
   if (!field || (order !== "asc" && order !== "desc")) invalid("sort");

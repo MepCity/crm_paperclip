@@ -12,6 +12,7 @@ import {
   propertiesSchema,
   relatedListColumnSelectionSchema,
   relatedListIdSchema,
+  sortSchema,
   validationRuleSchema,
 } from "./schema";
 
@@ -125,6 +126,13 @@ export const customizationCommandSchema = z.discriminatedUnion("type", [
   relatedListColumnSelectionSchema.extend({
     type: z.literal("relatedList.columns"),
     listId: relatedListIdSchema,
+  }),
+  z.strictObject({
+    type: z.literal("relatedList.sort"),
+    listId: relatedListIdSchema,
+    module: id.max(100),
+    /** Null puts the list back in the order it has by itself. */
+    sort: sortSchema.nullable(),
   }),
   z.strictObject({ type: z.literal("conversion.patch"), mapping: conversionMappingSchema }),
   z.strictObject({

@@ -590,6 +590,7 @@ export async function readFixtureModuleProjection(
         ),
       ...(effective.businessCard ? { businessCard: { shown: effective.businessCard.shown } } : {}),
       ...(effective.relatedListColumns ? { relatedListColumns: effective.relatedListColumns } : {}),
+      ...(effective.relatedListSorts ? { relatedListSorts: effective.relatedListSorts } : {}),
       fields,
       layoutId: layout.id,
       revision: `${effective.baselineVersion}:${effective.revision}`,

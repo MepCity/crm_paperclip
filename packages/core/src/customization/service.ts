@@ -12,7 +12,7 @@ import {
 import { DEFAULT_ORGANIZATION_TIME_ZONE } from "../format";
 import { createRecordAccessChecker } from "../records/access-policy";
 import { isAddress, MAX_ADDRESS_API_NAME } from "../records/address-fields";
-import type { PicklistOption } from "../records/contract";
+import type { PicklistOption, RelatedListSort } from "../records/contract";
 import { conversionFits } from "../records/conversion-fit";
 import { isSystemFieldId } from "../records/currencies";
 import { parentChoices } from "../records/field-dependencies";
@@ -26,6 +26,7 @@ import {
   RELATED_LIST_COLUMN_LIMIT,
 } from "../records/related-list-ids";
 import { isReservedFieldName } from "../records/reserved-names";
+import { isSortable } from "../records/sortable";
 import type { SubformFormat } from "../records/subform";
 import { criteriaFields, ruleFields } from "../records/validation-rules";
 import type { OrgContext } from "../tenancy/types";
@@ -627,6 +628,24 @@ export class CustomizationService {
         };
         break;
       }
+      case "relatedList.sort": {
+        const { listId, module: listed, sort } = command;
+        guard = () => {
+          const { key, linked, source, hidden } = this.relatedList(module, listId, listed);
+          const { [key]: _, ...others }: Record<string, RelatedListSort> =
+            current.relatedListSorts ?? {};
+          if (linked?.legacy) delete others[linked.legacy];
+          if (sort) {
+            const field = source.fields.find(({ apiName }) => apiName === sort.field);
+            if (!field || !isSortable(field) || hidden?.has(sort.field))
+              invalid("Choose an active field that the list can be sorted by.");
+          }
+          patch.relatedListSorts = sort
+            ? { ...others, [key]: { module: listed, ...sort } }
+            : others;
+        };
+        break;
+      }
       case "businessCard.save": {
         const { card } = command;
         if (module === "Attachments" || card.layoutId !== current.layouts[0]?.id)
@@ -723,11 +742,8 @@ export class CustomizationService {
     return { revision: schemaRevision(next) };
   }
 
-  private relatedListFields(
-    parent: string,
-    { listId, module, fields }: Extract<CustomizationCommand, { type: "relatedList.columns" }>,
-    saved: EffectiveModuleDefinition["relatedListColumns"],
-  ) {
+  /** A list on the pages of `parent`, as far as the person who sets it up may know it. */
+  private relatedList(parent: string, listId: string, module: string) {
     const { orgId } = this.context;
     const fieldsOf = (name: string) =>
       this.metadata.organizationHas(orgId, name)
@@ -772,10 +788,18 @@ export class CustomizationService {
         ) ||
       linked !== undefined;
     if (!known) invalid("Unknown related list.");
-    const key = linked?.key ?? listId;
+    const absent = access?.absentFields(module);
+    return { key: linked?.key ?? listId, linked, name, source, hidden, absent };
+  }
+
+  private relatedListFields(
+    parent: string,
+    { listId, module, fields }: Extract<CustomizationCommand, { type: "relatedList.columns" }>,
+    saved: EffectiveModuleDefinition["relatedListColumns"],
+  ) {
+    const { key, linked, name, source, absent } = this.relatedList(parent, listId, module);
     const previous = saved?.[key] ?? (linked?.legacy ? saved?.[linked.legacy] : undefined);
     const active = new Set(source.fields.map((field) => field.apiName));
-    const absent = access?.absentFields(module);
     if (fields[0] !== name || fields.some((field) => !active.has(field) || absent?.has(field)))
       invalid("Choose active related list fields with the name field first.");
     // A person who can set up the page may still be unable to see some saved columns.

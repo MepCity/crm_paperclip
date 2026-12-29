@@ -556,9 +556,11 @@ export class InMemoryCustomizationAdapter implements CustomizationPort {
       const stored = new Map(this.storage.modules(orgId));
       const definitions = new Map<string, EffectiveModuleDefinition>();
       for (const [owner, entry] of stored) {
-        const listKeys = entry.snapshot.relatedListColumns
-          ? renamedRelatedListKeys(owner, module, field, apiName, before.fields)
-          : undefined;
+        const { relatedListColumns, relatedListSorts } = entry.snapshot;
+        const listKeys =
+          relatedListColumns || relatedListSorts
+            ? renamedRelatedListKeys(owner, module, field, apiName, before.fields)
+            : undefined;
         const candidate = renamedDefinition(entry.snapshot, owner, rename, listKeys);
         if (candidate === entry.snapshot) continue;
         if (this.organizationHas(orgId, owner)) {
@@ -690,6 +692,7 @@ export class InMemoryCustomizationAdapter implements CustomizationPort {
       ...(patch.relatedListColumns
         ? { relatedListColumns: { ...previous.relatedListColumns, ...patch.relatedListColumns } }
         : {}),
+      ...(patch.relatedListSorts ? { relatedListSorts: patch.relatedListSorts } : {}),
       ...(patch.validationRules !== undefined ? { validationRules: patch.validationRules } : {}),
       ...(patch.layoutRules !== undefined ? { layoutRules: patch.layoutRules } : {}),
       ...(patch.fieldDependencies !== undefined

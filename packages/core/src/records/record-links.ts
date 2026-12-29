@@ -1,4 +1,10 @@
-import type { ModuleApiName, ModuleRecordReference, RecordData, RecordId } from "./contract";
+import type {
+  ModuleApiName,
+  ModuleRecordReference,
+  RecordData,
+  RecordId,
+  SortSpec,
+} from "./contract";
 
 /**
  * Many-to-many relations between two modules. The holder is the record the relation belongs to:
@@ -58,6 +64,8 @@ export interface RecordLinkQuery {
   page?: number;
   perPage?: number;
   search?: string;
+  /** Without one, the order that the list has by itself. */
+  sort?: SortSpec;
 }
 export interface RecordLinkPage {
   records: readonly RecordData[];

@@ -620,6 +620,7 @@ export function encodeModule(metadata: ModuleMetadata): WireModule {
       ? { linked_list_default_columns: metadata.linkedListDefaultColumns }
       : {}),
     ...(metadata.relatedListColumns ? { related_list_columns: metadata.relatedListColumns } : {}),
+    ...(metadata.relatedListSorts ? { related_list_sorts: metadata.relatedListSorts } : {}),
   };
 }
 type LayoutMetadata = ModuleMetadata & { layoutId?: string };
@@ -735,6 +736,7 @@ export function decodeModule(
       ? { linkedListDefaultColumns: module.linked_list_default_columns }
       : {}),
     ...(module.related_list_columns ? { relatedListColumns: module.related_list_columns } : {}),
+    ...(module.related_list_sorts ? { relatedListSorts: module.related_list_sorts } : {}),
     apiName: module.api_name,
     singularLabel: module.singular_label,
     pluralLabel: module.plural_label,

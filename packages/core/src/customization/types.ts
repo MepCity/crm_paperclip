@@ -4,6 +4,7 @@ import type {
   FieldDefinition,
   ListView,
   RelatedListColumns,
+  RelatedListSorts,
 } from "../records/contract";
 import type { RuleOccasion } from "../records/validation-rules";
 
@@ -172,6 +173,7 @@ export interface CustomizationSnapshot {
   /** Omitted until somebody customizes the card. */
   businessCard?: BusinessCardDefinition;
   relatedListColumns?: RelatedListColumns;
+  relatedListSorts?: RelatedListSorts;
   /** Leads only. */
   conversionMapping?: ConversionMapping;
   validationRules?: readonly ValidationRuleDefinition[];
@@ -187,6 +189,8 @@ export type ReplacedValues = Readonly<Record<string, Readonly<Record<string, str
 export interface CustomizationPatch {
   businessCard?: BusinessCardDefinition;
   relatedListColumns?: RelatedListColumns;
+  /** Replaces all of them, so that an order can also be taken away. */
+  relatedListSorts?: RelatedListSorts;
   conversionMapping?: ConversionMapping;
   moduleProperties?: { singularLabel?: string; pluralLabel?: string };
   retireFields?: readonly string[];
@@ -224,6 +228,7 @@ export interface EffectiveModuleDefinition {
   /** Absent while the card is the built-in one; without fields that were deleted since. */
   businessCard?: BusinessCardDefinition;
   relatedListColumns?: RelatedListColumns;
+  relatedListSorts?: RelatedListSorts;
   /** Inactive rules included; empty without any. */
   validationRules: readonly ValidationRuleDefinition[];
   layoutRules: readonly LayoutRuleDefinition[];

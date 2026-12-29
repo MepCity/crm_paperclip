@@ -320,6 +320,11 @@ export const relatedListColumnSelectionSchema = z.strictObject({
     .refine((fields) => new Set(fields).size === fields.length),
 });
 const relatedListColumnsSchema = z.record(relatedListIdSchema, relatedListColumnSelectionSchema);
+export const sortSchema = z.strictObject({ field: id, order: z.enum(["asc", "desc"]) });
+const relatedListSortsSchema = z.record(
+  relatedListIdSchema,
+  sortSchema.extend({ module: id.max(100) }),
+);
 
 export const patchSchema = z.strictObject({
   moduleProperties: z
@@ -343,6 +348,7 @@ export const patchSchema = z.strictObject({
   conversionMapping: conversionMappingSchema.optional(),
   businessCard: businessCardSchema.optional(),
   relatedListColumns: relatedListColumnsSchema.optional(),
+  relatedListSorts: relatedListSortsSchema.optional(),
   validationRules: z.array(validationRuleSchema).optional(),
   layoutRules: z.array(layoutRuleSchema).optional(),
   fieldDependencies: z.array(fieldDependencySchema).optional(),
@@ -366,6 +372,7 @@ export const snapshotSchema = z.strictObject({
   conversionMapping: conversionMappingSchema.optional(),
   businessCard: businessCardSchema.optional(),
   relatedListColumns: relatedListColumnsSchema.optional(),
+  relatedListSorts: relatedListSortsSchema.optional(),
   validationRules: z.array(validationRuleSchema).optional(),
   layoutRules: z.array(layoutRuleSchema).optional(),
   fieldDependencies: z.array(fieldDependencySchema).optional(),

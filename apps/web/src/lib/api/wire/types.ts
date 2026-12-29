@@ -5,6 +5,7 @@ import type {
   FieldValue,
   LinkedList,
   RelatedListColumns,
+  RelatedListSorts,
   RollupFunction,
   SavedListFilter,
   SortSpec,
@@ -93,6 +94,7 @@ export type WireModule = {
   /** Only for a customized card. */
   show_business_card?: boolean;
   related_list_columns?: RelatedListColumns;
+  related_list_sorts?: RelatedListSorts;
   /** Lists that multi-select lookups of other modules add to a record page. */
   linked_lists?: readonly LinkedList[];
   linked_list_default_columns?: Readonly<Record<string, readonly string[]>>;
