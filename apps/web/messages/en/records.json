@@ -1041,7 +1041,6 @@
     "deleteMessage": "This activity repeats. Which ones do you want to delete?",
     "onlyThis": "Only this one",
     "thisAndLater": "This and the later ones",
-    "partial": "This one was saved, but none of the later ones was changed.",
     "unknown": "Nothing was saved: it could not be checked whether this activity repeats. Please try again.",
     "unknownChange": "Nothing was changed: it could not be checked whether this activity repeats. Please try again."
   },

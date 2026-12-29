@@ -239,6 +239,7 @@ import type {
   RecordSet,
   RecordWriteEvent,
   RecordWriteObserver,
+  StoredCompanion,
   WriterRights,
 } from "../write-observer";
 import { ABM_KEY, abmSummary, projectedAbm } from "./abm";
@@ -1263,6 +1264,9 @@ export function createFixtureRecordService(
       return target;
     },
   };
+
+  /** Stores what goes with a write, once the write is made and before anybody hears of it. */
+  type CompanionStore<T> = (result: T) => Promise<void>;
 
   const moduleExists = (module: string) => {
     if (!historyDefinition(module)) moduleBundle(module);
@@ -2715,8 +2719,8 @@ export function createFixtureRecordService(
     writeOptions?: RecordWriteOptions,
     moved: () => RecordMoves = () => ({ deleted: [], restored: [] }),
   ): Promise<T> => {
-    const once = (withCompanion = false) =>
-      observedWrite(operation, write, observed, writeOptions, moved, withCompanion);
+    const once = (companion?: CompanionStore<T>) =>
+      observedWrite(operation, write, observed, writeOptions, moved, companion);
     try {
       return await once();
     } catch (error) {
@@ -2725,18 +2729,30 @@ export function createFixtureRecordService(
     // Once more as one unit with what goes along: every way of writing a record ends up here, so
     // none of them gets past the writer's rights to the other records.
     return atomically(async () => {
+      const forget = state.trial();
       try {
         // The records may have changed until this unit began.
         return await once();
       } catch (error) {
         if (!(error instanceof ReachingWrite) || !observer?.companion) throw error;
-        const { remove, alongside } = await observer.companion(error.writes, writerRights);
-        const result = await once(true);
-        for (const { module, ids } of remove)
-          for (const id of ids)
-            if (moduleStore(module).records.has(id)) await service.delete(module, [id]);
-        if (alongside && state.persistence) state.alsoInCommit(alongside);
-        return result;
+        forget();
+        const { remove, store } = await observer.companion(error.writes, writerRights);
+        let stored: StoredCompanion | undefined;
+        try {
+          const result = await once(async (written) => {
+            const found = store?.(observed(written));
+            if (found && state.persistence) state.alsoInCommit(found.alongside, found.undo);
+            else await found?.alone();
+            stored = found;
+          });
+          for (const { module, ids } of remove)
+            for (const id of ids)
+              if (moduleStore(module).records.has(id)) await service.delete(module, [id]);
+          return result;
+        } catch (error) {
+          if (!state.persistence) await stored?.alone(true);
+          throw error;
+        }
       }
     });
   };
@@ -2746,7 +2762,7 @@ export function createFixtureRecordService(
     observed: (result: T) => readonly ObservedWrite[],
     writeOptions: RecordWriteOptions | undefined,
     moved: () => RecordMoves,
-    withCompanion: boolean,
+    companion: CompanionStore<T> | undefined,
   ): Promise<T> => {
     const listener = observes(writeOptions);
     const checkCall =
@@ -2756,8 +2772,9 @@ export function createFixtureRecordService(
       const result = write();
       for (const written of checkCall ? observed(result) : [])
         if (written.module === "Calls") checkCall?.(written);
-      if (!withCompanion && listener?.reaches) {
-        const reaching = observed(result).filter((written) => listener.reaches?.(written));
+      // Asked for the writes of an import too, which are told to nobody afterwards.
+      if (!companion && observer?.reaches) {
+        const reaching = observed(result).filter((written) => observer.reaches?.(written));
         if (reaching.length) throw new ReachingWrite(reaching);
       }
       return result;
@@ -2805,6 +2822,8 @@ export function createFixtureRecordService(
         commit: { before, after: snapshot() },
       };
     });
+    // Stored before anybody hears of the write.
+    await companion?.(result);
     if (!listener || !moves) return result;
     try {
       await listener.submit?.(events, moves);
@@ -5664,9 +5683,9 @@ export function createFixtureRecordService(
     atomically,
     markUnit,
     othersWait: () => state.othersWait,
-    storeWithUnit(work) {
+    storeWithUnit(work, undo) {
       if (!state.persistence || !state.inUnit) return false;
-      state.alsoInCommit(work);
+      state.alsoInCommit(work, undo);
       return true;
     },
     async unitStored(key) {

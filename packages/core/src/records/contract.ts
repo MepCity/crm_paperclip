@@ -852,9 +852,13 @@ export interface RecordService {
   othersWait?(): boolean;
   /**
    * Runs `work` in the transaction that stores the running unit: both are stored or neither is.
-   * False where units are not stored; `work` does not run then.
+   * False where units are not stored; `work` does not run then. `undo` takes it back when the
+   * unit is refused after it was stored.
    */
-  storeWithUnit?(work: (tx: OrgTransaction) => Promise<void>): boolean;
+  storeWithUnit?(
+    work: (tx: OrgTransaction) => Promise<void>,
+    undo?: (tx: OrgTransaction) => Promise<void>,
+  ): boolean;
   unitStored?(key: string): Promise<boolean>;
   /** The points each scoring rule gave the record, for a reader who may see its score. */
   ruleScores?(module: ModuleApiName, id: RecordId): Promise<readonly RecordRuleScore[]>;

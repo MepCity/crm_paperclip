@@ -133,6 +133,8 @@ export interface RecordUnit {
   activityTouches?: Map<string, ActivityTouch>;
   /** Runs inside the transaction that stores the unit; a failure stores nothing of either. */
   also?: CommitWork;
+  /** Takes `also` back, in the transaction that undoes the unit. */
+  alsoUndone?: CommitWork;
   /** Set for a reader: it keeps `state` until this process commits, or (`always`) to its end. */
   reads?: number | "always";
 }
@@ -644,7 +646,7 @@ export class FixtureStore {
    * Adds writes to other tables to the running unit: they are stored with it or not at all. Only
    * for the unit's own work, in the order in which they were added.
    */
-  alsoInCommit(work: CommitWork): void {
+  alsoInCommit(work: CommitWork, undo?: CommitWork): void {
     const unit = this.unit();
     if (!unit || !this.persistence)
       throw new Error("Only a unit of a stored organization takes other writes along.");
@@ -655,6 +657,23 @@ export class FixtureStore {
           await work(tx);
         }
       : work;
+    const later = unit.alsoUndone;
+    if (undo)
+      unit.alsoUndone = later
+        ? async (tx) => {
+            await undo(tx);
+            await later(tx);
+          }
+        : undo;
+  }
+
+  /** Forgets what a write that was only tried has added; returned before the trial. */
+  trial(): () => void {
+    const unit = this.unit();
+    const { also, alsoUndone } = unit ?? {};
+    return () => {
+      if (unit) Object.assign(unit, { also, alsoUndone });
+    };
   }
 
   /** Source values replace earlier activity touches in the same import unit. */
@@ -926,7 +945,8 @@ export class FixtureStore {
       throw error;
     }
     if (notice) this.delivering.add(notice.entry.id);
-    if (notice && !notice.entry.submitted) await this.submit(before, state, notice);
+    if (notice && !notice.entry.submitted)
+      await this.submit(before, state, notice, unit.alsoUndone);
     else this.publish(state);
     return { result, notice };
   }
@@ -936,6 +956,7 @@ export class FixtureStore {
     before: RecordState,
     after: RecordState,
     { observer, entry }: Notice,
+    undo: CommitWork | undefined,
   ): Promise<void> {
     const { persistence } = this;
     if (!persistence) return;
@@ -947,7 +968,7 @@ export class FixtureStore {
     } catch (refusal) {
       const next = undone(before, after);
       try {
-        await this.store(after, next);
+        await this.store(after, next, undo);
         this.publish(next);
       } catch (error) {
         console.error("A refused record write was not undone", error);

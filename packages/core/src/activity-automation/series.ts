@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { schema } from "@crm/db";
+import type { OrgTransaction } from "@crm/db/tenancy";
 import { and, eq, gt, inArray, type SQL, sql } from "drizzle-orm";
 import { PgDialect } from "drizzle-orm/pg-core";
 import { expandRecurrence, UnsupportedRecurrenceError } from "../calendar/recurrence";
@@ -14,7 +15,12 @@ import { type JobHandler, jobKey } from "../jobs";
 import { isClosed } from "../masking/model";
 import type { FieldValue, ModuleMetadata, RecordData, RecordService } from "../records";
 import { activityState } from "../records/activities";
-import type { WriteCompanion, WriterRights, WrittenRecord } from "../records/write-observer";
+import type {
+  StoredCompanion,
+  WriteCompanion,
+  WriterRights,
+  WrittenRecord,
+} from "../records/write-observer";
 import {
   getOrganizationTimeZone,
   organizationSystemContext,
@@ -161,40 +167,6 @@ const enqueueSeries = (
     },
   );
 
-async function startSeries(
-  tx: Transaction,
-  deps: ActivityAutomationDeps,
-  orgId: string,
-  module: SeriesModule,
-  record: RecordData,
-  rule: string,
-): Promise<void> {
-  const timeZone = await getOrganizationTimeZone(orgId);
-  const wall = activityWallStart(module, record.fields, timeZone);
-  // Without a date there is nothing to repeat; the form asks for it, imports may lack it.
-  if (!wall) return;
-  const records = deps.recordServiceFor(await organizationSystemContext(orgId));
-  const [series] = await tx
-    .insert(schema.activitySeries)
-    .values({
-      organizationId: orgId,
-      recordModule: module,
-      rule,
-      startsAtWall: wall,
-      template: templateOf(await records.getModule(module), record.fields, timeZone),
-    })
-    .returning();
-  if (!series) return;
-  await tx.insert(schema.activityOccurrences).values({
-    organizationId: orgId,
-    seriesId: series.id,
-    recordModule: module,
-    occursAtWall: wall,
-    recordId: record.id,
-  });
-  await enqueueSeries(deps, orgId, series.id, "start", clock(deps));
-}
-
 async function anyExists(
   records: RecordService,
   rows: readonly { recordModule: string; recordId: string }[],
@@ -210,21 +182,45 @@ async function anyExists(
   return false;
 }
 
-/**
- * Stores a change of a series with the records of the running unit, in one transaction. Where
- * records are only kept in memory it is stored at the end of the unit, before anybody sees them.
- */
-async function storeWithRecords(records: RecordService, orgId: string, change: SQL) {
-  const query = new PgDialect().sqlToQuery(change);
-  const check = (rows: number | null) => {
-    // Somebody was faster: the unit starts again from what is stored now.
-    if (rows !== 1) throw new RecordsChangedError();
+interface SeriesStep {
+  change: SQL;
+  /** Takes the change back when the write it belongs to is refused after it was stored. */
+  undo: SQL;
+  /** The change counts only when it finds what it was worked out from. */
+  must?: true;
+}
+/** Somebody was faster: the write starts again from what is stored now. */
+const checked = ({ must }: SeriesStep, rows: number | null) => {
+  if (must && rows !== 1) throw new RecordsChangedError();
+};
+/** Changes of series that are stored with records: in their transaction, or alone in memory. */
+function storedSteps(orgId: string, steps: readonly SeriesStep[]): StoredCompanion {
+  const run = (tx: OrgTransaction, change: SQL) => {
+    const { sql: text, params } = new PgDialect().sqlToQuery(change);
+    return tx.query(text, params);
   };
-  if (
-    records.storeWithUnit?.(async (tx) => check((await tx.query(query.sql, query.params)).rowCount))
-  )
-    return;
-  check((await withOrg(systemOrgContext(orgId), (tx) => tx.execute(change))).rowCount);
+  return {
+    async alongside(tx) {
+      for (const step of steps) checked(step, (await run(tx, step.change)).rowCount);
+    },
+    async undo(tx) {
+      for (const { undo } of [...steps].reverse()) await run(tx, undo);
+    },
+    alone: (undone = false) =>
+      withOrg(systemOrgContext(orgId), async (tx) => {
+        if (undone) for (const { undo } of [...steps].reverse()) await tx.execute(undo);
+        else for (const step of steps) checked(step, (await tx.execute(step.change)).rowCount);
+      }),
+  };
+}
+/** Stores a change of a series with the records of the running unit. */
+async function storeWithRecords(
+  records: RecordService,
+  orgId: string,
+  steps: readonly SeriesStep[],
+) {
+  const stored = storedSteps(orgId, steps);
+  if (!records.storeWithUnit?.(stored.alongside, stored.undo)) await stored.alone();
 }
 
 /** That the series is still the one that was read. */
@@ -435,21 +431,92 @@ async function withRightsOnLater<T>(work: () => Promise<T>): Promise<T> {
   }
 }
 
-/** Whether a write turns Repeat off or changes its rule. */
-export const changesRule = ({ module, kind, record, previous }: WrittenRecord): boolean =>
-  kind === "edit" &&
-  isSeriesModule(module) &&
-  repeatRule(record.fields.Recurring_Activity) !== repeatRule(previous?.fields.Recurring_Activity);
+/** The rule by which a record asks for later ones: without a date there is nothing to repeat. */
+function askedRule(module: string, fields: Readonly<Fields>): string | null {
+  const rule = repeatRule(fields.Recurring_Activity);
+  return rule && activityWallStart(module, fields, "UTC") ? rule : null;
+}
 
-const endOf = (series: Series, now: Date) => sql`UPDATE activity_series
-  SET status = 'ended', updated_at = ${now.toISOString()}::timestamptz
-  WHERE organization_id = ${series.organizationId}::uuid AND id = ${series.id}::uuid
-    AND status = 'active'`;
+/** Whether a write starts, changes or ends a series; anything else leaves its series alone. */
+export function changesSeries({ module, kind, record, previous }: WrittenRecord): boolean {
+  if (!isSeriesModule(module)) return false;
+  const asked = askedRule(module, record.fields);
+  if (kind === "create") return asked !== null;
+  const before = previous?.fields ?? {};
+  return (
+    repeatRule(record.fields.Recurring_Activity) !== repeatRule(before.Recurring_Activity) ||
+    (asked !== null && askedRule(module, before) === null)
+  );
+}
+
+type Found = NonNullable<Awaited<ReturnType<typeof occurrenceOf>>>;
+const seriesRow = ({ organizationId, id }: Pick<Series, "organizationId" | "id">) =>
+  sql`organization_id = ${organizationId}::uuid AND id = ${id}::uuid`;
+
+/** Ends an active series; undone, it is active again. */
+const endOf = (series: Series, now: Date): SeriesStep => ({
+  change: sql`UPDATE activity_series SET status = 'ended',
+    updated_at = ${now.toISOString()}::timestamptz
+    WHERE ${seriesRow(series)} AND status = 'active'`,
+  undo:
+    series.status === "active"
+      ? sql`UPDATE activity_series SET status = 'active' WHERE ${seriesRow(series)}
+          AND status = 'ended'`
+      : sql`SELECT 1`,
+});
+
+/** Takes a record out of its series, which ends. */
+const leaveOf = ({ series, occurrence }: Found, now: Date): SeriesStep[] => [
+  endOf(series, now),
+  {
+    change: sql`DELETE FROM activity_occurrences WHERE ${seriesRow(occurrence)}`,
+    undo: sql`INSERT INTO activity_occurrences
+      (organization_id, id, series_id, record_module, occurs_at_wall, record_id, created_at)
+      VALUES (${occurrence.organizationId}::uuid, ${occurrence.id}::uuid,
+        ${occurrence.seriesId}::uuid, ${occurrence.recordModule}, ${occurrence.occursAtWall},
+        ${occurrence.recordId}, ${occurrence.createdAt.toISOString()}::timestamptz)
+      ON CONFLICT DO NOTHING`,
+  },
+];
+
+/** What starts a series at a record that is in none; nothing for one that asks for none. */
+function startOf(
+  orgId: string,
+  module: SeriesModule,
+  record: RecordData,
+  { metadata, timeZone, now }: { metadata: ModuleMetadata; timeZone: string; now: Date },
+): SeriesStep[] {
+  const rule = askedRule(module, record.fields);
+  const wall = activityWallStart(module, record.fields, timeZone);
+  if (!rule || !wall) return [];
+  const own = { organizationId: orgId, id: randomUUID() };
+  const at = now.toISOString();
+  return [
+    {
+      change: sql`INSERT INTO activity_series
+        (organization_id, id, record_module, rule, starts_at_wall, template, created_at, updated_at)
+        VALUES (${orgId}::uuid, ${own.id}::uuid, ${module}, ${rule}, ${wall},
+          ${JSON.stringify(templateOf(metadata, record.fields, timeZone))}::jsonb,
+          ${at}::timestamptz, ${at}::timestamptz)`,
+      undo: sql`DELETE FROM activity_series WHERE ${seriesRow(own)}`,
+    },
+    {
+      change: sql`INSERT INTO activity_occurrences
+        (organization_id, id, series_id, record_module, occurs_at_wall, record_id, created_at)
+        VALUES (${orgId}::uuid, ${randomUUID()}::uuid, ${own.id}::uuid, ${module}, ${wall},
+          ${record.id}, ${at}::timestamptz)
+        ON CONFLICT DO NOTHING`,
+      undo: sql`SELECT 1`,
+      must: true,
+    },
+  ];
+}
 
 /**
- * A changed repeat rule removes the open later occurrences; the background makes new ones. Both
- * need the rights of whoever changes the rule. The old series ends in the same transaction, so
- * that nothing is made from it any more.
+ * What a write does to series besides its record. A new rule, or a date for a rule that waited for
+ * one, starts a series; a changed rule ends the old one and removes its open later occurrences.
+ * All of it needs the rights of the person who writes and is stored with the record. This is the
+ * only place where a write starts or ends a series: nothing that runs after it does.
  */
 export async function seriesCompanion(
   deps: ActivityAutomationDeps,
@@ -458,73 +525,120 @@ export async function seriesCompanion(
   rights: WriterRights,
 ): Promise<WriteCompanion> {
   const remove: { module: string; ids: string[] }[] = [];
-  const changes: SQL[] = [];
-  for (const { module, record } of events) {
-    const rule = repeatRule(record.fields.Recurring_Activity);
+  const left = new Map<string, Found | "same">();
+  const keyOf = ({ module, record }: WrittenRecord) => `${module}:${record.id}`;
+  const system = deps.recordServiceFor(await organizationSystemContext(orgId));
+  const modules = new Map<string, ModuleMetadata>();
+  const now = clock(deps);
+  const timeZone = await getOrganizationTimeZone(orgId);
+  for (const event of events) {
+    const { module, record, kind } = event;
+    if (!modules.has(module)) modules.set(module, await system.getModule(module));
     const { found, later } = await withOrg(systemOrgContext(orgId), async (tx) => {
-      const found = await occurrenceOf(tx, orgId, module, record.id);
-      if (found?.series.rule === rule) return { found: undefined, later: [] };
+      const found =
+        kind === "create" ? undefined : await occurrenceOf(tx, orgId, module, record.id);
+      const stays = found?.series.rule === repeatRule(record.fields.Recurring_Activity);
       const later =
-        found?.series.status === "active"
+        found?.series.status === "active" && !stays
           ? await openLater(deps, tx, orgId, found.series.id, found.occurrence.occursAtWall)
           : [];
-      return { found, later };
+      if (found) left.set(keyOf(event), stays ? "same" : found);
+      return { found: stays ? undefined : found, later };
     });
     const ids = later.map(({ id }) => id);
     await withRightsOnLater(async () => {
       await rights.assertDeletable(module, ids);
-      if (rule) await rights.assertCreatable(module);
+      if (askedRule(module, record.fields) && left.get(keyOf(event)) !== "same")
+        await rights.assertCreatable(module);
     });
-    if (!found) continue;
-    remove.push({ module, ids });
-    changes.push(
-      endOf(found.series, clock(deps)),
-      sql`DELETE FROM activity_occurrences WHERE organization_id = ${orgId}::uuid
-        AND id = ${found.occurrence.id}::uuid`,
-    );
+    if (found) remove.push({ module, ids });
   }
   return {
     remove,
-    async alongside(tx) {
-      for (const change of changes) {
-        const { sql: text, params } = new PgDialect().sqlToQuery(change);
-        await tx.query(text, params);
-      }
-    },
+    store: (written) =>
+      storedSteps(
+        orgId,
+        written.flatMap((event) => {
+          const { module, record } = event;
+          const metadata = modules.get(module);
+          const found = left.get(keyOf(event));
+          if (!metadata || !isSeriesModule(module) || found === "same") return [];
+          return [
+            ...(found ? leaveOf(found, now) : []),
+            ...startOf(orgId, module, record, { metadata, timeZone, now }),
+          ];
+        }),
+      ),
   };
 }
 
 /**
- * Follows a saved activity: starts its series, or ends the one it left. What had to go with the
- * old one went with the write; nothing is removed here, where nobody's rights are known.
+ * After a write: has the later ones made of a series that began with this record. It reads what is
+ * stored now, so work that comes late or twice starts nothing.
  */
-export async function syncSeries(
+export async function followSeries(
   deps: ActivityAutomationDeps,
   orgId: string,
   module: SeriesModule,
-  record: RecordData,
-  kind: "create" | "edit",
+  recordId: string,
 ): Promise<void> {
-  const rule = repeatRule(record.fields.Recurring_Activity);
-  if (!rule && kind === "create") return;
-  await withOrg(systemOrgContext(orgId), async (tx) => {
-    const found = await occurrenceOf(tx, orgId, module, record.id);
-    if (!found) {
-      if (rule) await startSeries(tx, deps, orgId, module, record, rule);
-      return;
-    }
-    if (found.series.rule === rule) return;
-    await tx.execute(endOf(found.series, clock(deps)));
-    await tx
-      .delete(schema.activityOccurrences)
+  const found = await withOrg(systemOrgContext(orgId), (tx) =>
+    occurrenceOf(tx, orgId, module, recordId),
+  );
+  if (found?.series.status !== "active") return;
+  if (found.series.startsAtWall !== found.occurrence.occursAtWall) return;
+  await enqueueSeries(deps, orgId, found.series.id, "start", clock(deps));
+}
+
+/**
+ * Starts the series of a record that no write path saw, such as demo data or records of an older
+ * version, if the record still asks for one and never had any.
+ */
+export async function startMissedSeries(
+  deps: ActivityAutomationDeps,
+  orgId: string,
+  module: SeriesModule,
+  recordId: string,
+): Promise<void> {
+  const records = deps.recordServiceFor(await organizationSystemContext(orgId));
+  const metadata = await records.getModule(module);
+  const timeZone = await getOrganizationTimeZone(orgId);
+  const work = async () => {
+    const record = await records.get(module, recordId).catch((error: unknown) => {
+      if (error instanceof NotFoundError) return null;
+      throw error;
+    });
+    if (!record || (await knownOccurrences(orgId, module, [recordId])).size) return;
+    const steps = startOf(orgId, module, record, { metadata, timeZone, now: clock(deps) });
+    if (steps.length) await storeWithRecords(records, orgId, steps);
+  };
+  await (records.atomically ? records.atomically(work) : work());
+  await followSeries(deps, orgId, module, recordId);
+}
+
+/** Has the later ones made of series whose first job was lost, or that an import started. */
+export async function followNewSeries(deps: ActivityAutomationDeps, orgId: string): Promise<void> {
+  const rows = await withOrg(systemOrgContext(orgId), (tx) =>
+    tx
+      .select({ id: schema.activitySeries.id })
+      .from(schema.activitySeries)
+      .innerJoin(
+        schema.activityOccurrences,
+        and(
+          eq(schema.activityOccurrences.organizationId, schema.activitySeries.organizationId),
+          eq(schema.activityOccurrences.seriesId, schema.activitySeries.id),
+        ),
+      )
       .where(
         and(
-          eq(schema.activityOccurrences.organizationId, orgId),
-          eq(schema.activityOccurrences.id, found.occurrence.id),
+          eq(schema.activitySeries.organizationId, orgId),
+          eq(schema.activitySeries.status, "active"),
         ),
-      );
-    if (rule) await startSeries(tx, deps, orgId, module, record, rule);
-  });
+      )
+      .groupBy(schema.activitySeries.id)
+      .having(sql`count(*) = 1`),
+  );
+  for (const { id } of rows) await enqueueSeries(deps, orgId, id, "start", clock(deps));
 }
 
 export async function seriesInfo(
@@ -564,41 +678,42 @@ export async function applyToUpcoming(
   recordId: string,
   fieldNames: readonly string[],
 ): Promise<number> {
-  const record = await records.get(module, recordId);
-  const metadata = await records.getModule(module);
-  const writable = new Set(
-    metadata.fields
-      // Somebody who only sees the mask of a value has nothing of it to pass on.
-      .filter((field) => field.views.edit && !field.readOnly && !isClosed(field))
-      .map((f) => f.apiName),
-  );
-  const names = fieldNames.filter((name) => writable.has(name) && !OWN_FIELDS.has(name));
-  const moved =
-    module === "Events" &&
-    fieldNames.some(
-      (name) => ["Start_DateTime", "End_DateTime", "All_day"].includes(name) && writable.has(name),
-    );
-  const timeZone = await getOrganizationTimeZone(orgId);
-  const changes: Fields = Object.fromEntries(
-    names.map((name) => [
-      name,
-      name === "Remind_At" && module === "Tasks"
-        ? relativeReminder(record.fields, timeZone)
-        : (record.fields[name] ?? null),
-    ]),
-  );
-  const time = activityWallStart(module, record.fields, timeZone)?.slice(10) ?? "T00:00";
-  const times: Fields = moved
-    ? Object.fromEntries(
-        ["Start_DateTime", "End_DateTime", "All_day"].map((name) => [
-          name,
-          record.fields[name] ?? null,
-        ]),
-      )
-    : {};
   // Records and template are stored in one transaction. When somebody else changed one of them
   // meanwhile, all of it starts again from what is stored then.
   const work = async () => {
+    const record = await records.get(module, recordId);
+    const metadata = await records.getModule(module);
+    const writable = new Set(
+      metadata.fields
+        // Somebody who only sees the mask of a value has nothing of it to pass on.
+        .filter((field) => field.views.edit && !field.readOnly && !isClosed(field))
+        .map((f) => f.apiName),
+    );
+    const names = fieldNames.filter((name) => writable.has(name) && !OWN_FIELDS.has(name));
+    const moved =
+      module === "Events" &&
+      fieldNames.some(
+        (name) =>
+          ["Start_DateTime", "End_DateTime", "All_day"].includes(name) && writable.has(name),
+      );
+    const timeZone = await getOrganizationTimeZone(orgId);
+    const changes: Fields = Object.fromEntries(
+      names.map((name) => [
+        name,
+        name === "Remind_At" && module === "Tasks"
+          ? relativeReminder(record.fields, timeZone)
+          : (record.fields[name] ?? null),
+      ]),
+    );
+    const time = activityWallStart(module, record.fields, timeZone)?.slice(10) ?? "T00:00";
+    const times: Fields = moved
+      ? Object.fromEntries(
+          ["Start_DateTime", "End_DateTime", "All_day"].map((name) => [
+            name,
+            record.fields[name] ?? null,
+          ]),
+        )
+      : {};
     const { series, later } = await withOrg(systemOrgContext(orgId), async (tx) => {
       const found = await occurrenceOf(tx, orgId, module, recordId);
       if (found?.series.status !== "active") throw new NotFoundError("Series not found");
@@ -631,13 +746,17 @@ export async function applyToUpcoming(
     });
     const kept = Object.entries(template).filter(([, value]) => value !== null);
     const start = moved ? `${series.startsAtWall.slice(0, 10)}${time}` : series.startsAtWall;
-    await storeWithRecords(
-      records,
-      orgId,
-      sql`UPDATE activity_series SET template = ${JSON.stringify(Object.fromEntries(kept))}::jsonb,
-        starts_at_wall = ${start}, updated_at = ${clock(deps).toISOString()}::timestamptz
-        WHERE ${sameSeries(series)}`,
-    );
+    await storeWithRecords(records, orgId, [
+      {
+        change: sql`UPDATE activity_series
+            SET template = ${JSON.stringify(Object.fromEntries(kept))}::jsonb,
+              starts_at_wall = ${start}, updated_at = ${clock(deps).toISOString()}::timestamptz
+            WHERE ${sameSeries(series)}`,
+        undo: sql`UPDATE activity_series SET template = ${JSON.stringify(series.template)}::jsonb,
+            starts_at_wall = ${series.startsAtWall} WHERE ${seriesRow(series)}`,
+        must: true,
+      },
+    ]);
     return later.length;
   };
   return records.atomically ? records.atomically(work) : work();
@@ -664,7 +783,7 @@ export async function deleteFromHere(
     await withRightsOnLater(async () => {
       for (const id of ids) await records.delete(module, [id]);
     });
-    await storeWithRecords(records, orgId, endOf(series, clock(deps)));
+    await storeWithRecords(records, orgId, [{ ...endOf(series, clock(deps)), must: true }]);
     return ids.length;
   };
   return records.atomically ? records.atomically(work) : work();
@@ -691,6 +810,7 @@ export function createSeriesHandler(deps: ActivityAutomationDeps): JobHandler {
             and(
               eq(schema.activitySeries.organizationId, job.organizationId),
               eq(schema.activitySeries.id, seriesId),
+              eq(schema.activitySeries.status, "active"),
             ),
           ),
       );

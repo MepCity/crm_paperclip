@@ -592,8 +592,26 @@ export function useUpdateRecord(module: ModuleApiName) {
   const service = useClientRecordService();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, input, seen }: { id: RecordId; input: RecordInput; seen?: RecordInput }) =>
-      seen ? service.update(module, id, input, { seen }) : service.update(module, id, input),
+    mutationFn: async ({
+      id,
+      input,
+      seen,
+      later,
+    }: {
+      id: RecordId;
+      input: RecordInput;
+      seen?: RecordInput;
+      /** Fields that the later occurrences of the series get in the same write. */
+      later?: readonly string[];
+    }) => {
+      if (later?.length) {
+        const { saveWithLater } = await import("@/components/records/series/use-series");
+        const metadata = await service.getModule(module);
+        await saveWithLater(orgSlug, metadata, id, { input, seen: seen ?? {}, fields: later });
+        return service.get(module, id);
+      }
+      return seen ? service.update(module, id, input, { seen }) : service.update(module, id, input);
+    },
     onSuccess: async (record) => {
       await queryClient.cancelQueries({ queryKey: apiKeys.record(orgSlug, module, record.id) });
       queryClient.setQueryData(apiKeys.record(orgSlug, module, record.id), record);

@@ -56,8 +56,16 @@ export interface WriterRights {
 export interface WriteCompanion {
   /** Records that go with the write. The writer's right to delete them has been checked. */
   remove: readonly { module: string; ids: readonly string[] }[];
-  /** Stored with the records in one transaction; not called where records are not stored. */
-  alongside?: (tx: OrgTransaction) => Promise<void>;
+  /** What is stored with the records, worked out from the records as they were written. */
+  store?: (written: readonly WrittenRecord[]) => StoredCompanion;
+}
+export interface StoredCompanion {
+  /** Runs in the transaction that stores the records; both are stored or neither is. */
+  alongside(tx: OrgTransaction): Promise<void>;
+  /** Takes it back, with the records of a write that is refused after it was stored. */
+  undo(tx: OrgTransaction): Promise<void>;
+  /** The same in a transaction of its own, where records are only kept in memory. */
+  alone(undo?: boolean): Promise<void>;
 }
 
 export type WrittenRecord = Pick<RecordWriteEvent, "module" | "kind" | "record" | "previous">;
@@ -149,18 +157,31 @@ export function combineWriteObservers(
     reaches: (event) => active.some((o) => o.reaches?.(event)),
     async companion(events, rights) {
       const remove: WriteCompanion["remove"][number][] = [];
-      const stored: NonNullable<WriteCompanion["alongside"]>[] = [];
+      const stores: { of: RecordWriteObserver; store: NonNullable<WriteCompanion["store"]> }[] = [];
       for (const o of active) {
         const own = events.filter((event) => o.reaches?.(event));
         const found = own.length ? await o.companion?.(own, rights) : undefined;
         if (!found) continue;
         remove.push(...found.remove);
-        if (found.alongside) stored.push(found.alongside);
+        if (found.store) stores.push({ of: o, store: found.store });
       }
       return {
         remove,
-        async alongside(tx) {
-          for (const work of stored) await work(tx);
+        store(written) {
+          const parts = stores.map(({ of, store }) =>
+            store(written.filter((event) => of.reaches?.(event))),
+          );
+          return {
+            async alongside(tx) {
+              for (const part of parts) await part.alongside(tx);
+            },
+            async undo(tx) {
+              for (const part of [...parts].reverse()) await part.undo(tx);
+            },
+            async alone(undo) {
+              for (const part of undo ? [...parts].reverse() : parts) await part.alone(undo);
+            },
+          };
         },
       };
     },

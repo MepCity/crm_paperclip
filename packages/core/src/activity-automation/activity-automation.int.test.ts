@@ -12,6 +12,7 @@ import {
   updateProfile,
 } from "../access";
 import { addTestFields, fieldBase } from "../customization/test-fields";
+import { RecordLockedError } from "../errors";
 import { fence, InMemoryJobQueue, JobCatalog, type JobHandler, PostgresJobQueue } from "../jobs";
 import { runDueJobs } from "../jobs/testing";
 import { createMailJobCatalog } from "../mail/outbox";
@@ -868,6 +869,131 @@ describe("activity automation", () => {
       },
     );
 
+    it.each([false, true])(
+      "asks for the right to make tasks when a date starts a waiting rule, stored: %s",
+      async (stored) => {
+        if (stored) await storeRecords();
+        const { userId, records: own } = await member(["view", "edit", "delete"]);
+        const saved = await task({ Recurring_Activity: DAILY, Due_Date: null, Owner: userId });
+        await run();
+        await expect(
+          own.update("Tasks", saved.id, { Due_Date: "2026-12-10" }),
+        ).rejects.toMatchObject(refused);
+        await run();
+        await reconcileActivities(deps, ctx.orgId);
+        await run();
+        expect(await days()).toEqual([null]);
+        // Whatever starts nothing needs no such right.
+        await own.update("Tasks", saved.id, { Priority: "Low" });
+        const all = await member(["view", "create", "edit", "delete"]);
+        await records.update("Tasks", saved.id, { Owner: all.userId });
+        await all.records.update("Tasks", saved.id, { Due_Date: "2026-12-10" });
+        await run();
+        expect(await days()).toHaveLength(6);
+      },
+    );
+
+    it("starts nothing from a write that is told late, after somebody turned Repeat off", async () => {
+      await storeRecords();
+      const saved = await task({ Recurring_Activity: DAILY });
+      await run();
+      const [record] = await titled("Tasks", "Write offer");
+      if (!record) throw new Error("expected the task");
+      await records.update("Tasks", saved.id, { Recurring_Activity: null });
+      await activityWriteObserver(ctx, deps).afterWrite({
+        ...{ id: "late", module: "Tasks", kind: "edit", record, previous: record },
+      } as never);
+      await run();
+      await reconcileActivities(deps, ctx.orgId);
+      await run();
+      expect(await days()).toEqual(["2026-12-10"]);
+      expect(await seriesInfo(deps, ctx.orgId, "Tasks", saved.id)).toBeNull();
+    });
+
+    it("leaves record, series and later ones as they were when the approval is refused", async () => {
+      await storeRecords();
+      const saved = await task({ Recurring_Activity: DAILY, Priority: "High" });
+      await run();
+      const before = await titled("Tasks", "Write offer");
+      const tables = async () =>
+        withOrg(ctx, async (tx) => ({
+          series: await tx
+            .select({
+              id: schema.activitySeries.id,
+              status: schema.activitySeries.status,
+              rule: schema.activitySeries.rule,
+              template: schema.activitySeries.template,
+            })
+            .from(schema.activitySeries)
+            .where(eq(schema.activitySeries.organizationId, ctx.orgId)),
+          occurrences: await tx
+            .select()
+            .from(schema.activityOccurrences)
+            .where(eq(schema.activityOccurrences.organizationId, ctx.orgId))
+            .orderBy(schema.activityOccurrences.occursAtWall),
+        }));
+      const kept = await tables();
+      const own = recordsWith({
+        writeObserver: {
+          ...activityWriteObserver(ctx, deps),
+          submit: async () => {
+            throw new Error("no approval request");
+          },
+        },
+      });
+      const third = before[2]?.id ?? "";
+      const tries = [
+        () => own.update("Tasks", third, { Recurring_Activity: null }),
+        () => own.update("Tasks", third, { Recurring_Activity: WEEKLY }),
+        () =>
+          own.create("Tasks", {
+            Subject: "New",
+            Due_Date: "2026-12-10",
+            Recurring_Activity: DAILY,
+          }),
+        () => applyToUpcoming(deps, ctx.orgId, own, "Tasks", third, ["Description"]),
+        () => deleteFromHere(deps, ctx.orgId, own, "Tasks", third),
+      ];
+      await records.update("Tasks", third, { Description: "Mine" });
+      const now = await titled("Tasks", "Write offer");
+      for (const attempt of tries) {
+        await expect(attempt()).rejects.toThrow("no approval request");
+        expect(await tables()).toEqual(kept);
+        expect(await titled("Tasks", "Write offer")).toEqual(now);
+      }
+    });
+
+    it.each([false, true])(
+      "changes this and the later ones together or not at all, stored: %s",
+      async (stored) => {
+        if (stored) await storeRecords();
+        const saved = await task({ Recurring_Activity: DAILY, Description: "Old" });
+        await run();
+        const later = (await titled("Tasks", "Write offer")).at(-1);
+        const both = (text: string) =>
+          own.atomically?.(async () => {
+            await own.update("Tasks", saved.id, { Description: text });
+            return applyToUpcoming(deps, ctx.orgId, own, "Tasks", saved.id, ["Description"]);
+          });
+        const texts = async () =>
+          (await titled("Tasks", "Write offer")).map(({ fields }) => fields.Description);
+        let locked: string | undefined = later?.id;
+        const own = recordsWith({
+          writeObserver: {
+            ...activityWriteObserver(ctx, deps),
+            assertEditable: async ({ ids }: { ids: readonly string[] }) => {
+              if (locked && ids.includes(locked)) throw new RecordLockedError("Locked");
+            },
+          },
+        });
+        await expect(both("New")).rejects.toMatchObject(refused);
+        expect(new Set(await texts())).toEqual(new Set(["Old"]));
+        locked = undefined;
+        expect(await both("New")).toBe(5);
+        expect(new Set(await texts())).toEqual(new Set(["New"]));
+      },
+    );
+
     it("lets nobody take a later one over between the check and the removal", async () => {
       await storeRecords();
       await putModuleDefaults(ctx, { defaults: [{ module: "Tasks", level: "private" }] });
@@ -1105,5 +1231,171 @@ describe("activity automation", () => {
         day === 15 ? "2027-02-15" : "2027-02-28",
       ]);
     });
+
+    it.each([1, 2, 3, 4])(
+      "keeps rights, records and series together through random work %i",
+      async (seed) => {
+        await storeRecords();
+        let state = seed;
+        const random = (below: number) => {
+          state = (Math.imul(state, 1_664_525) + 1_013_904_223) >>> 0;
+          return Math.floor((state / 4_294_967_296) * below);
+        };
+        const one = <T>(values: readonly T[]): T => values[random(values.length)] as T;
+        await putModuleDefaults(ctx, {
+          defaults: [{ module: "Tasks", level: "public_read_write_delete" }],
+        });
+        let fails = false;
+        const told: Parameters<RecordWriteObserver["afterWrite"]>[0][] = [];
+        const plain = activityWriteObserver(ctx, deps);
+        const observer: RecordWriteObserver = {
+          ...plain,
+          async submit() {
+            if (fails) throw new Error("no approval request");
+          },
+          async afterWrite(event) {
+            told.push(event);
+            // Some of what is due after a write is lost, or comes only later.
+            if (random(3)) await plain.afterWrite(event);
+          },
+        };
+        const full = await member(["view", "create", "edit", "delete"], observer);
+        const editor = await member(["view", "edit"], observer);
+        const rules = [null, DAILY, WEEKLY, { RRULE: "FREQ=DAILY;INTERVAL=2;COUNT=4" }];
+        const dates = [null, "2026-12-10", "2026-12-12", "2026-12-20"];
+        const look = async () => {
+          const stored = await withOrg(ctx, async (tx) => ({
+            series: await tx
+              .select({
+                id: schema.activitySeries.id,
+                status: schema.activitySeries.status,
+                rule: schema.activitySeries.rule,
+                start: schema.activitySeries.startsAtWall,
+                template: schema.activitySeries.template,
+              })
+              .from(schema.activitySeries)
+              .where(eq(schema.activitySeries.organizationId, ctx.orgId))
+              .orderBy(schema.activitySeries.id),
+            rows: await tx
+              .select({
+                series: schema.activityOccurrences.seriesId,
+                record: schema.activityOccurrences.recordId,
+                wall: schema.activityOccurrences.occursAtWall,
+              })
+              .from(schema.activityOccurrences)
+              .where(eq(schema.activityOccurrences.organizationId, ctx.orgId))
+              .orderBy(schema.activityOccurrences.recordId),
+          }));
+          const records = (await titled("Tasks", "Write offer"))
+            .map(({ id, fields }) => ({
+              ...{ id, rule: fields.Recurring_Activity, day: fields.Due_Date },
+              ...{ priority: fields.Priority, text: fields.Description },
+            }))
+            .sort((a, b) => a.id.localeCompare(b.id));
+          return { ...stored, records };
+        };
+        type Seen = Awaited<ReturnType<typeof look>>;
+        const active = ({ series }: Seen) =>
+          series.filter(({ status }) => status === "active").map(({ id }) => id);
+        const closed = new Set<string>();
+        const agree = (now: Seen) => {
+          for (const { id, status } of now.series) {
+            if (status !== "active") closed.add(id);
+            else expect(closed.has(id)).toBe(false);
+          }
+          const seriesOf = new Map(now.rows.map((row) => [row.record, row.series]));
+          const byId = new Map(now.series.map((series) => [series.id, series]));
+          for (const { id, rule, day } of now.records) {
+            const text = (rule as { RRULE?: string } | null)?.RRULE?.replace(/^RRULE:/, "") ?? null;
+            const series = byId.get(seriesOf.get(id) ?? "");
+            if (series) expect(series.rule).toBe(text);
+            else expect(text && day).toBeFalsy();
+          }
+        };
+        let before = await look();
+        let refusals = 0;
+        let done = 0;
+        for (let step = 0; step < 90; step++) {
+          const drawn = random(10);
+          const limited = random(2) === 0;
+          // The routes ask for the right to make or delete tasks before these calls.
+          const work = limited && [3, 7, 8].includes(drawn) ? 4 : drawn;
+          if (work < 3) {
+            // Late or repeated work, by nobody in particular.
+            const event = told.length ? one(told) : undefined;
+            if (work === 0 && event) await plain.afterWrite(event);
+            else if (work === 1) await reconcileActivities(deps, ctx.orgId);
+            else at(new Date(now.getTime() + random(20) * 3_600_000).toISOString());
+            if (random(2)) await run();
+            const after = await look();
+            agree(after);
+            const running = new Set(active(before));
+            const known = new Set(before.records.map(({ id }) => id));
+            const seriesOf = new Map(after.rows.map((row) => [row.record, row.series]));
+            for (const { id } of after.records)
+              if (!known.has(id)) expect(running).toContain(seriesOf.get(id));
+            expect(after.records.length).toBeGreaterThanOrEqual(before.records.length);
+            expect(active(after).filter((id) => !running.has(id))).toEqual([]);
+            before = after;
+            continue;
+          }
+          const own = (limited ? editor : full).records;
+          if (limited && !before.records.length) continue;
+          const id = before.records.length ? one(before.records).id : "";
+          fails = random(5) === 0;
+          const change: Record<string, FieldValue> = {
+            ...(random(2) ? { Recurring_Activity: one(rules) } : {}),
+            ...(random(2) ? { Due_Date: one(dates) } : {}),
+            Description: `Step ${step}`,
+          };
+          const act =
+            work === 3 || !id
+              ? () =>
+                  own.create("Tasks", {
+                    ...{ Subject: "Write offer", Owner: ctx.userId, Due_Date: "2026-12-10" },
+                    ...change,
+                  })
+              : work < 7
+                ? () => own.update("Tasks", id, change)
+                : work === 7
+                  ? () => own.delete("Tasks", [id])
+                  : work === 8
+                    ? () => deleteFromHere(deps, ctx.orgId, own, "Tasks", id)
+                    : () =>
+                        own.atomically?.(async () => {
+                          await own.update("Tasks", id, { Description: `Step ${step}` });
+                          await applyToUpcoming(deps, ctx.orgId, own, "Tasks", id, ["Description"]);
+                        });
+          let refused = false;
+          try {
+            await act();
+            done++;
+          } catch (error) {
+            refused = true;
+            refusals++;
+            const { code, message } = error as { code?: string; message: string };
+            expect(
+              ["permission_denied", "forbidden", "not_found"].includes(code ?? "") ||
+                message === "no approval request",
+              message,
+            ).toBe(true);
+          }
+          fails = false;
+          const after = await look();
+          if (refused) expect(after).toEqual(before);
+          if (limited) {
+            expect(after.records.map((record) => record.id)).toEqual(
+              before.records.map((record) => record.id),
+            );
+            expect(active(after).filter((id) => !active(before).includes(id))).toEqual([]);
+          }
+          agree(after);
+          before = after;
+        }
+        expect(done).toBeGreaterThan(10);
+        expect(refusals).toBeGreaterThan(10);
+      },
+      120_000,
+    );
   });
 });

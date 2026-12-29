@@ -1,7 +1,10 @@
 import { applyToUpcoming, deleteFromHere, seriesInfo } from "@crm/core/activity-automation";
 import { z } from "zod";
+import { operationDeps, runOperation } from "@/lib/api/operation-route";
 import { apiRoute } from "@/lib/api/server";
-import { parseBody } from "@/lib/api/wire/chat";
+import { invalid } from "@/lib/api/wire/codec";
+import { operations } from "@/lib/api/wire/operations";
+import { bodyOf } from "@/lib/api/wire/request-body";
 import { getRecordService } from "@/lib/records";
 import { requireRecordRead } from "@/server/access/record-guard";
 import { activityAutomation } from "@/server/automation/records";
@@ -21,21 +24,33 @@ export const GET = apiRoute<Params>(
   { permission: { module: "$module", action: "view" } },
 );
 
-const applySchema = z.object({ fields: z.array(z.string().min(1)).min(1).max(100) });
+const applySchema = z.object({
+  fields: z.array(z.string().min(1)).min(1).max(100),
+  data: z.array(z.unknown()).length(1).optional(),
+  seen: z.unknown().optional(),
+});
 
-/** Copies the named saved fields of this occurrence to the later ones. */
+/**
+ * Copies the named fields of this occurrence to the later ones. With `data` this one is saved in
+ * the same request, as its own update would save it: all of them change or none does.
+ */
 export const POST = apiRoute<Params>(
   async ({ ctx, params, request }) => {
-    const { fields } = await parseBody(request, applySchema);
-    const updated = await applyToUpcoming(
-      activityAutomation,
-      ctx.orgId,
-      getRecordService(ctx),
-      params.module,
-      params.recordId,
-      fields,
-    );
-    return { updated };
+    const parsed = applySchema.safeParse(await bodyOf({ params, query: {}, request }));
+    if (!parsed.success) return invalid("fields");
+    const { fields, data, seen } = parsed.data;
+    const { module, recordId } = params;
+    const records = getRecordService(ctx);
+    const work = async () => {
+      if (data)
+        await runOperation(operations.update, () => operationDeps(ctx), {
+          params,
+          query: {},
+          body: { data, ...(seen === undefined ? {} : { seen }) },
+        });
+      return applyToUpcoming(activityAutomation, ctx.orgId, records, module, recordId, fields);
+    };
+    return { updated: await (records.atomically ? records.atomically(work) : work()) };
   },
   { permission: { module: "$module", action: "edit" } },
 );
