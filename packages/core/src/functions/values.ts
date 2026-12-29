@@ -1,5 +1,6 @@
 import type { ArgumentType, FunctionArgument } from "./model";
 import { fitsArgument, HIDDEN, isSecretName } from "./model";
+import { secretHider } from "./secret-text";
 
 const MAX_DEPTH = 50;
 /** The character NUL and halves of a surrogate pair: the database stores neither. */
@@ -34,29 +35,6 @@ export function clean(
   return visit(value, 0);
 }
 
-/** Texts shorter than this are found in any other text by chance. */
-const FOUND_BY_CHANCE = 3;
-const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
-/** The text itself and as it stands in JSON, also in JSON that is a text of other JSON. */
-const written = (text: string) =>
-  [...text]
-    .map((sign) => {
-      const escaped = JSON.stringify(sign).slice(1, -1);
-      if (sign === "\\") return "\\\\+";
-      if (sign === '"' || sign === "/") return `\\\\*${literal(sign)}`;
-      return escaped === sign ? literal(sign) : `(?:${sign}|\\\\+${literal(escaped.slice(1))})`;
-    })
-    .join("");
-/** A short secret counts where it stands on its own: 7 is not a part of 17, nor "le" of "table". */
-function secretPattern(secret: string): string {
-  if (secret.length >= FOUND_BY_CHANCE) return written(secret);
-  const kind = (sign = "") =>
-    /\p{L}/u.test(sign) ? "\\p{L}" : /\d/.test(sign) ? "\\d" : undefined;
-  const before = kind([...secret][0]);
-  const after = kind([...secret].at(-1));
-  return `${before ? `(?<!${before})` : ""}${written(secret)}${after ? `(?!${after})` : ""}`;
-}
-
 /**
  * Takes the values of secret arguments out of everything a run leaves behind: as text, as number
  * and as they are written in JSON. Yes and no are no secrets: hiding every one of them would tell the value.
@@ -64,35 +42,30 @@ function secretPattern(secret: string): string {
 export function secretMask(values: Readonly<Record<string, unknown>>) {
   const secrets = new Set<string>();
   const numbers = new Set<number>();
-  let pattern: RegExp | null = null;
+  let hide: ((source: string) => string) | null = null;
   const collect = (value: unknown, secret: boolean) => {
     if (typeof value === "object" && value !== null)
       for (const [key, item] of Object.entries(value))
         collect(item, secret || (!Array.isArray(value) && isSecretName(key)));
     else if (secret && (typeof value === "string" || typeof value === "number")) {
-      const word = String(value).replace(UNSTORABLE, "");
-      if (!word.trim() || secrets.has(word)) return;
-      secrets.add(word);
-      const number = Number(word);
+      const word = String(value);
+      const stored = word.replace(UNSTORABLE, "");
+      if (!stored.trim() || secrets.has(word)) return;
+      // As it was given, which is how JSON writes it, and as the texts that are kept hold it.
+      secrets.add(word).add(stored);
+      const number = Number(stored);
       if (Number.isFinite(number)) {
         numbers.add(number);
         // "0123" can come back as 123, and that as a text.
         secrets.add(String(number));
       }
-      pattern = null;
+      hide = null;
     }
   };
   collect(values, false);
   const text = (source: string) => {
-    if (secrets.size === 0) return source;
-    pattern ??= new RegExp(
-      [...secrets]
-        .sort((a, b) => b.length - a.length)
-        .map(secretPattern)
-        .join("|"),
-      "gu",
-    );
-    return source.replace(pattern, HIDDEN);
+    hide ??= secretHider(secrets);
+    return hide(source);
   };
   const number = (source: number) => (numbers.has(source) ? HIDDEN : source);
   const shown = (value: unknown): unknown => {

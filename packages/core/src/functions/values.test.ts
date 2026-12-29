@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { CUT } from "./secret-text";
 import { secretMask } from "./values";
 
 it.each([
@@ -31,7 +32,18 @@ it("hides a secret in every form that it can be written in", () => {
       return [`so ${word} it is`, once, twice, JSON.stringify([twice])];
     });
   };
-  for (const secret of ["0123", "1.50", 123.45, 'a"b', "C:\\new\\", "one\ntwo\t3", "x\u0001y/z"]) {
+  for (const secret of [
+    "0123",
+    "1.50",
+    123.45,
+    'a"b',
+    "C:\\new\\",
+    "one\ntwo\t3",
+    "x\u0001y/z",
+    "\\\\\\\\",
+    "\u0007ab\\",
+    "ab\ud800cd",
+  ]) {
     const mask = secretMask({ password: secret });
     for (const written of forms(secret)) {
       const shown = String(mask.value(written));
@@ -53,4 +65,36 @@ it("keeps everything else, also with an empty or missing secret", () => {
     expect(secretMask({ password }).value(value)).toEqual(value);
   expect(secretMask({ password: "le" }).value("a table, le")).toBe("a table, •••");
   expect(secretMask({ password: "•" }).value("• and •")).toBe("••• and •••");
+});
+
+it("hides a secret with characters that cannot be stored", () => {
+  const password = "hor\u0000se\u0000battery";
+  const mask = secretMask({ password });
+  for (const written of [password, JSON.stringify({ password }), JSON.stringify([password])]) {
+    const shown = String(mask.value(`a ${written} b`));
+    expect(shown).toContain("•••");
+    expect(shown).not.toMatch(/hor|se|battery/);
+  }
+});
+
+it("hides what a cut has left of a secret, however it is written", () => {
+  const password = 'correct"horse\nbattery';
+  const mask = secretMask({ password });
+  for (const written of [password, JSON.stringify(password).slice(1, -1)])
+    for (let length = 1; length < written.length; length++)
+      expect(mask.value(`xyz ${written.slice(0, length)}${CUT}: again`)).toBe("xyz …: again");
+  expect(mask.value(`xyz ${password}${CUT}`)).toBe("xyz •••…");
+  expect(mask.value(`nothing${CUT}`)).toBe("nothing…");
+  expect(secretMask({}).value(`nothing${CUT}`)).toBe("nothing…");
+});
+
+it("hides very long secrets, and many of them, without delay", () => {
+  const long = Array.from({ length: 40_000 }, (_, i) => (i * 7919).toString(36)).join("");
+  const same = "a".repeat(40_000);
+  const mask = secretMask({ password: long, token: same, secret: `${same}b` });
+  const started = performance.now();
+  expect(mask.value(`x ${long} y ${JSON.stringify(long)}`)).toBe('x ••• y "•••"');
+  expect(mask.value(`x ${same}b ${"a".repeat(39_000)}${CUT}`)).toBe("x ••• …");
+  expect(mask.arguments()).toEqual({ password: "•••", token: "•••", secret: "•••" });
+  expect(performance.now() - started).toBeLessThan(2_000);
 });
