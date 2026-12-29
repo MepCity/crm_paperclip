@@ -71,8 +71,10 @@ repository transaction. The handler takes an item with `moveOutboxItem` from `qu
 `sending` before it calls the `MailSender`; of several workers one gets it. An outcome
 nobody can prove ends as `failed` with `delivery_unknown` and is never sent again by
 itself. `onFailed` settles jobs whose process died: `sending` is held, `queued` gets a
-new job. `recipientGuard` refuses recipients the organization may not write to
-(`recipient-policy.ts`); a repository that knows no setting means closed. A sender finds
+new job. `recipientGuard` refuses recipients the organization may not write to, and mail that was
+asked for (`requestedAt`) before the present permission began (`recipient-policy.ts`, `sending.ts`,
+ADR 0009); a repository that knows no setting means closed. Automatic work passes the time its step
+came due. A sender finds
 the bytes of an attachment through `mail_attachments.blob_id`.
 
 ## Unsubscribing (`unsubscribe.ts`, `unsubscribe-links.ts`, `opt-out.ts`)

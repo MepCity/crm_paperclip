@@ -56,21 +56,29 @@ accepted from the server only (mass e-mail), never from a request.
 ## Permission to send
 
 `sending.ts` holds the setting on the Organization Emails tab: closed, one test address, or
-everybody. Without a stored choice, or when it cannot be read, nothing is sent. The guard runs
-when a message is written, when a planned time is changed, when the job starts and right before
-Gmail gets the message. A refusal is a 409 `mail_sending_closed` or `recipient_not_allowed` for a
-person, and the same code is the stored reason in the outbox and the histories of automatic work.
+everybody. Without a stored choice, or when it cannot be read, nothing is sent. ADR 0009 has the
+rule. The guard runs when a message is written and stored, when a planned time is changed, when the
+job takes the message and before every request to Gmail. A refusal is a 409 `mail_sending_closed`,
+`recipient_not_allowed` or `mail_sending_changed` for a person, and the same code is the stored
+reason in the outbox and the histories of automatic work. Work that sends later must pass on when it
+was asked for or came due (`requestedAt`); without it nothing is sent.
 
-Closing fails every waiting message with that reason and stops planned and running mass e-mails;
-so does leaving the closed state, for whatever was left. Nothing old leaves by itself afterwards:
-the writer moves a message to Drafts, or the creator starts the mass e-mail again.
+Nothing old leaves by itself after a change: the writer moves a message to Drafts, or the creator
+starts the mass e-mail again. A repeated request that finds a failed message answers 409
+`mail_not_sent`, or `mail_delivery_unknown` when it may have left; the draft stays.
+
+`permission.ts` asks the profile's right to send e-mail from the module, on every way in which a
+person writes; mail without a record needs that right for any module.
 
 `MAIL_TEST_RECIPIENT` is an additional brake of the server and never opens anything. When set, only
 that address can be written to, whatever the setting says; when empty, the setting decides. Never
 commit a real address. Outside production nobody can be written to unless the variable is set or
-`GMAIL_TEST_ORIGIN` names a fake, so that development and tests reach no real mail server.
+`GMAIL_TEST_ORIGIN` names a local fake, so that development and tests reach no real mail server.
+A value that names no local origin lets nobody be written to.
 
 Password reset, invitations and two-factor sign-in do not use this outbox and do not depend on it.
+The invitations and reset links that an administrator sends to portal users have a queue of their
+own, but ask the same permission: a refusal is told and the earlier link stays valid.
 
 ## Mass e-mail
 

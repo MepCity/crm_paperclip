@@ -438,9 +438,28 @@ definitions and delivery grants.
 
 Migration 0380 adds a switch the reference does not have, so that sending can be opened without a
 new release: closed, only to one test address, or to everybody. Every organization starts closed.
-Only administrators of the email settings change it; the audit log keeps each change. Closing ends
-what waits instead of holding it, because old messages must not surprise customers when sending is
-opened again. `MAIL_TEST_RECIPIENT` on the server can only narrow the setting.
+Only administrators of the email settings change it; the change and its entry in the audit log are
+one transaction. `MAIL_TEST_RECIPIENT` on the server can only narrow the setting.
+
+While sending is closed nothing leaves, and nothing from before leaves by itself after it is opened
+again, because old messages must not surprise customers. One rule does this for every kind of mail:
+
+- `sending_since` is when the present permission began, on the clock of the database. Every change of
+  the setting moves it.
+- All mail carries when it was asked for. A person asks when they send, plan or start something; an
+  automation asks when its step comes due. A step that comes due after sending was opened is sent, one
+  that came due before is not, whenever a worker gets to it.
+- Mail may be stored, taken by a worker and handed to the provider only while its time is not before
+  `sending_since`. Storing and taking hold the setting, so a change waits for them and then ends what
+  they stored. The provider is asked only after one more check before each single request, also one
+  that repeats a request with a new token.
+- On a change, a waiting message that was allowed and still is goes on. Every other waiting message
+  ends with its reason, and every planned or running mass e-mail stops until its creator starts it.
+- A message whose delivery is in doubt stays in doubt and is never sent again by itself. A request
+  that is with the provider at the moment of the change cannot be called back.
+
+Functions, widgets and webhooks call addresses of their own. When one of them asks another mail
+service to write to somebody, this setting does not know of it.
 
 ## Alternatives not chosen now
 
