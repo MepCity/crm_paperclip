@@ -150,6 +150,45 @@ it("tells why an answer failed, and does not run in circles", async () => {
   });
 });
 
+it("always comes to rest, whichever queries build on each other", async () => {
+  let seed = 7;
+  const random = (below: number) => {
+    seed = (Math.imul(seed, 1103515245) + 12345) >>> 0;
+    return (seed >>> 8) % below;
+  };
+  const names = ["one", "two", "three", "four"];
+  for (let round = 0; round < 400; round++) {
+    const queries = names.slice(0, 2 + random(3)).map((name, _index, all) =>
+      query(name, {
+        run: random(2) ? "auto" : "event",
+        onLoad: random(3) > 0,
+        params: Object.fromEntries(
+          all.filter(() => !random(3)).map((other) => [other, `{{ ${other}.count }}`]),
+        ),
+      }),
+    );
+    let count = 0;
+    const ask = vi.fn(async () => answer(...Array.from({ length: ++count }, String)));
+    const run = new ComponentRun(component(queries), {}, ask);
+    const rests = async (what: string) => {
+      ask.mockClear();
+      await vi.advanceTimersByTimeAsync(100);
+      const waiting = Object.values(run.snapshot().answers).filter(({ loading }) => loading);
+      expect(waiting, `${what} ${JSON.stringify(queries)}`).toEqual([]);
+      expect(ask.mock.calls.length, `${what} ${JSON.stringify(queries)}`).toBeLessThan(20);
+    };
+    run.start();
+    await rests("start");
+    for (const { name } of queries) {
+      void run.run(name);
+      await rests(name);
+    }
+    run.refresh();
+    await rests("refresh");
+    run.stop();
+  }
+});
+
 it("rests after it is stopped and can start anew", async () => {
   const { ask, asked } = server();
   const run = new ComponentRun(component([query("one")]), {}, ask);
