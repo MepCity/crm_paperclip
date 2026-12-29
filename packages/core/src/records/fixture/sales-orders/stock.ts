@@ -1,3 +1,4 @@
+import { sumAmounts } from "../../decimal";
 import type { FixtureModuleHooks } from "../hooks";
 
 /**
@@ -17,18 +18,18 @@ export const orderDemand: NonNullable<FixtureModuleHooks["afterWrite"]> = (
     Quantity?: number;
   }[]) {
     const id = line.Product_Name?.id;
-    if (id) wanted.set(id, (wanted.get(id) ?? 0) + (line.Quantity ?? 0));
+    if (id) wanted.set(id, sumAmounts([wanted.get(id) ?? 0, line.Quantity ?? 0]));
   }
   const products = ctx.moduleStore("Products").records;
   for (const [id, quantity] of wanted) {
     const product = products.get(id);
     if (!product) continue;
-    const demand = Number(product.fields.Qty_in_Demand ?? 0) + quantity;
+    const demand = sumAmounts([Number(product.fields.Qty_in_Demand ?? 0), quantity], 2);
     products.set(id, {
       ...product,
       fields: {
         ...product.fields,
-        Qty_in_Demand: Math.round(demand * 100) / 100,
+        Qty_in_Demand: demand,
         Modified_Time: record.fields.Modified_Time ?? null,
         Modified_By: record.fields.Modified_By ?? null,
       },

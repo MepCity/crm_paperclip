@@ -1,6 +1,7 @@
 import type { ReportChart, ReportMeasure } from "@crm/core/definitions";
 import { recordCountModule } from "@crm/core/definitions/report-relations";
 import type { FiscalYearSettings } from "@crm/core/format";
+import { sumAmounts } from "@crm/core/records/decimal";
 import { nextPeriodStart } from "./engine";
 import type { ChartPoint, ReportGroupNode, ReportResult } from "./port";
 import { countToShow } from "./report-count";
@@ -18,8 +19,7 @@ export const amountOf = (
 ): number | null => (measure.function === "count" ? count : (aggregates[0] ?? null));
 
 /** Sums of money stay free of binary noise such as 0.30000000000000004. */
-export const rounded = (values: readonly number[]) =>
-  Number(values.reduce((sum, value) => sum + value, 0).toFixed(6));
+export const rounded = (values: readonly number[]) => sumAmounts(values, 6);
 
 const MAX_FILLED = 400;
 /** Days, weeks or months without records belong on a time axis too. */

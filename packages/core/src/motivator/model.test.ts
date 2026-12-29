@@ -1,7 +1,8 @@
 import { expect, it } from "vitest";
 import { CALENDAR_FISCAL_YEAR } from "../format";
+import { sumAmounts } from "../records/decimal";
 import { gameState, periodOf, ranked, roundsFit, roundsOf, targetState } from "./model";
-import { addUp, pointsOf, tallyOf } from "./tally";
+import { pointsOf, tallyOf } from "./tally";
 
 it("cuts periods like the groups of a report", () => {
   const year = { ...CALENDAR_FISCAL_YEAR };
@@ -76,5 +77,5 @@ it("adds up by the organization's day without the dust of fractions", () => {
   expect(pointsOf(tally, ["u"], { from: "2026-06-01", to: "2026-06-01" })).toBe(0.3);
   expect(pointsOf(tally, ["u", "nobody"], { from: "2026-06-01", to: "2026-06-02" })).toBe(405.85);
   expect(pointsOf(tally, ["u"], { from: "2026-06-03", to: "2026-06-03" })).toBe(1000);
-  expect(addUp([0.1, 0.2])).toBe(0.3);
+  expect(sumAmounts([0.1, 0.2])).toBe(0.3);
 });

@@ -203,7 +203,6 @@ import { RESTRICTED_NAME } from "../restricted";
 import { restrictedName } from "../restricted-name";
 import { recordRestrictions } from "../restrictions";
 import { canRollUp, rollupSource, rollupValue } from "../rollup";
-import { roundMoneyTwoDecimals } from "../rounding";
 import { sameValue } from "../same-value";
 import { SEGMENT_FIELDS } from "../segmentation";
 import { sharerAccess } from "../sharer-access";
@@ -6677,6 +6676,7 @@ export function createFixtureRecordService(
                 const stored = row.fields[sumField.apiName];
                 if (stored === null || stored === undefined || stored === "") return [];
                 const number = Number(stored);
+                if (!Number.isFinite(number)) return [];
                 return [sumField.dataType === "currency" ? homeAmount(row.fields, number) : number];
               }),
               aggregate,
@@ -6684,7 +6684,7 @@ export function createFixtureRecordService(
         return {
           value,
           count: members.length,
-          sum: amount === null ? null : roundMoneyTwoDecimals(amount),
+          sum: amount,
         };
       });
     },

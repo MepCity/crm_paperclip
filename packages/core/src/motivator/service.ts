@@ -19,6 +19,7 @@ import {
 import { CALENDAR_FISCAL_YEAR, type FiscalYearSettings, zonedDay } from "../format";
 import type { FieldDefinition } from "../records/contract";
 import { CURRENCY_FIELD, EXCHANGE_RATE_FIELD } from "../records/currencies";
+import { sumAmounts } from "../records/decimal";
 import { createFixtureRecordService } from "../records/fixture";
 import { bundleOf } from "../records/fixture/made/store";
 import { fixtureSchemaCoordinator } from "../records/fixture/metadata-projection";
@@ -60,7 +61,7 @@ import {
   targetState,
   teamInputSchema,
 } from "./model";
-import { addUp, kpiFields, pointsOf, type Tally, tallyOf } from "./tally";
+import { kpiFields, pointsOf, type Tally, tallyOf } from "./tally";
 
 export type NodeKind = "company" | "role" | "team" | "user";
 
@@ -780,20 +781,22 @@ export function createMotivatorService({ now = () => new Date() }: { now?: () =>
     sight: Eyes,
   ): Standing[] {
     const open = data.kpis.every(sight.seesFields);
-    return ranked(data.rows.map((row) => ({ ...row, points: addUp(row.byKpi) }))).map((row) => {
-      const own = row.lead === userId || row.members.includes(userId);
-      return {
-        id: row.id,
-        name: row.name,
-        rank: row.rank,
-        points: open ? row.points : null,
-        byKpi:
-          open && (own || data.kpis.every((kpi) => sight.seesPeople(kpi, row.members)))
-            ? row.byKpi
-            : null,
-        own,
-      };
-    });
+    return ranked(data.rows.map((row) => ({ ...row, points: sumAmounts(row.byKpi) }))).map(
+      (row) => {
+        const own = row.lead === userId || row.members.includes(userId);
+        return {
+          id: row.id,
+          name: row.name,
+          rank: row.rank,
+          points: open ? row.points : null,
+          byKpi:
+            open && (own || data.kpis.every((kpi) => sight.seesPeople(kpi, row.members)))
+              ? row.byKpi
+              : null,
+          own,
+        };
+      },
+    );
   }
 
   /** One game with the standings of every round that has started. */
@@ -846,7 +849,7 @@ export function createMotivatorService({ now = () => new Date() }: { now?: () =>
       rows: last.rows.map((row) => ({
         ...row,
         byKpi: kpis.map((kpi) =>
-          addUp(
+          sumAmounts(
             rounds.map(({ data }) => {
               const place = data.kpis.findIndex((one) => one.id === kpi.id);
               return data.rows.find((one) => one.id === row.id)?.byKpi[place] ?? 0;
@@ -904,7 +907,7 @@ export function createMotivatorService({ now = () => new Date() }: { now?: () =>
       );
       if (!(manager || took || result.viewers.includes(ctx.userId))) return [];
       return standings(result, ctx.userId, sight).flatMap((row, index) => {
-        const points = addUp(result.rows.find((one) => one.id === row.id)?.byKpi ?? []);
+        const points = sumAmounts(result.rows.find((one) => one.id === row.id)?.byKpi ?? []);
         // A round without points has no winner.
         if (row.rank !== 1 || points <= 0 || index >= result.rows.length) return [];
         return [

@@ -17,6 +17,7 @@ import {
 import { APPOINTMENTS } from "../booking";
 import type { FieldDefinition, FieldValue, RecordData } from "../contract";
 import { homeAmount } from "../currencies";
+import { AmountSum } from "../decimal";
 import { isJsonObject } from "../json";
 import { labelOf } from "../segmentation";
 import type { FixtureModuleStore } from "./hooks";
@@ -162,11 +163,12 @@ async function entered(
   );
   const totals: [string, number][] = [];
   for (const id of targets.keys()) {
-    let total = 0;
+    const sum = new AmountSum();
     for (const row of byAccount.get(id) ?? []) {
       const amount = row.fields[deals.amount];
-      if (isWon(row) && typeof amount === "number") total += homeAmount(row.fields, amount);
+      if (isWon(row) && typeof amount === "number") sum.add(homeAmount(row.fields, amount));
     }
+    const total = sum.total().round(2);
     if (total > 0) totals.push([id, total]);
     const wait = turn();
     if (wait) await wait;

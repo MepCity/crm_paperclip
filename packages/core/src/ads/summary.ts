@@ -1,3 +1,5 @@
+import { sumAmounts } from "../records/decimal";
+
 /** Pure aggregation for the ads summary report (ADR 0019 §7, spec §5 A2). */
 
 export interface SummaryAttributionRow {
@@ -100,9 +102,9 @@ export function aggregateAdsSummary(
     } else {
       const amount = dealAmounts.get(row.recordId) ?? 0;
       bucket.deals += 1;
-      bucket.dealAmount += amount;
+      bucket.dealAmount = sumAmounts([bucket.dealAmount, amount]);
       totals.deals += 1;
-      totals.dealAmount += amount;
+      totals.dealAmount = sumAmounts([totals.dealAmount, amount]);
     }
   }
 

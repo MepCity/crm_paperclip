@@ -6,7 +6,7 @@ import {
   zonedDateTime,
 } from "../../format";
 import { foldCase } from "../../text";
-import { Fraction, quick } from "../decimal";
+import { Fraction, quick, roundAmountUp } from "../decimal";
 
 /** A day is a `YYYY-MM-DD` text and a moment a number of milliseconds while a formula runs. */
 export type FormulaType = "number" | "string" | "boolean" | "date" | "datetime";
@@ -78,7 +78,7 @@ function shifted(
 ): FormulaValue | null {
   const [at, amount, unitText] = values;
   const unit = str(unitText).toUpperCase();
-  const count = Math.trunc(num(amount)) * direction;
+  const count = whole(amount) * direction;
   if (Math.abs(count) > 1e9) return null;
   const wall = wallClockAsUtc(num(at), scope.timeZone);
   const months = MONTHS[unit];
@@ -145,27 +145,7 @@ function nth(text: string, part: string, count: number): number {
   return at + 1;
 }
 
-function rounded(value: number, digits: number): number | null {
-  if (!Number.isInteger(digits) || digits < 0 || digits > 9) return null;
-  return roundTo(value, digits);
-}
-
-/** The function rounds halves up, as in the reference: `Round(-3.5)` is -3. */
-function roundTo(value: number, digits: number): number {
-  if (!Number.isFinite(value) || Math.abs(value) >= 1e15) return value;
-  // Moving the point in the text keeps 1.005 from becoming 1.00.
-  const [mantissa, exponent = "0"] = String(value).split("e");
-  const [head, tail = "0"] = String(
-    Math.round(Number(`${mantissa}e${Number(exponent) + digits}`)),
-  ).split("e");
-  return Number(`${head}e${Number(tail) - digits}`) || 0;
-}
-
 type Run = FormulaFunction["run"];
-const math =
-  (work: (...numbers: number[]) => number | null): Run =>
-  (values) =>
-    work(...values.map(num));
 const text =
   (work: (...texts: string[]) => FormulaValue | null): Run =>
   (values) =>
@@ -175,6 +155,28 @@ const part =
   (values, scope) =>
     work(wallOf(values[0], scope));
 const exact = (value: FormulaValue | undefined) => value as number | Fraction;
+/** Below zero, zero or above it; the nearest plain number of a tiny one could be zero. */
+const signOf = (value: FormulaValue | undefined) =>
+  value instanceof Fraction ? value.compare(0) : num(value);
+const negated = (value: number | Fraction) =>
+  value instanceof Fraction ? value.times(-1) : -value || 0;
+const floor = (value: number | Fraction) =>
+  value instanceof Fraction ? value.floor() : Math.floor(value);
+const ceil = (value: number | Fraction) => negated(floor(negated(value)));
+/** Towards zero, for places and counts that are whole. */
+const whole = (value: FormulaValue | undefined) =>
+  num((signOf(value) < 0 ? ceil : floor)(exact(value)));
+/** The one of all values that comes first in `direction`; it stays as exact as it was. */
+const furthest =
+  (direction: 1 | -1): Run =>
+  (values) =>
+    values.map(exact).reduce((best, value) => {
+      const order =
+        best instanceof Fraction || value instanceof Fraction
+          ? Fraction.of(value).compare(best)
+          : value - best;
+      return order * direction > 0 ? value : best;
+    });
 /** A calculation of two numbers: plain where that is exact. */
 const exactly =
   (
@@ -201,42 +203,49 @@ const compared =
 const list: FormulaFunction[] = [
   ...(
     [
-      ["Abs", Math.abs],
-      ["Ceil", Math.ceil],
-      ["Floor", Math.floor],
-      ["Naturallog", Math.log],
-      ["Base10log", Math.log10],
-      ["Sqrt", Math.sqrt],
-    ] as const
+      ["Abs", ([value]) => (signOf(value) < 0 ? negated(exact(value)) : exact(value))],
+      ["Ceil", ([value]) => ceil(exact(value))],
+      ["Floor", ([value]) => floor(exact(value))],
+      // These have no last decimal, whatever they are given.
+      ["Naturallog", ([value]) => Math.log(num(value))],
+      ["Base10log", ([value]) => Math.log10(num(value))],
+      ["Sqrt", ([value]) => Math.sqrt(num(value))],
+    ] as [string, Run][]
   ).map(
-    ([name, work]): FormulaFunction => ({
+    ([name, run]): FormulaFunction => ({
       ...{ name, usage: `${name}(number)`, takes: ["number"], gives: "number" },
-      run: math(work),
+      run,
     }),
   ),
   {
     ...{ name: "Max", usage: "Max(number, number, ...)", takes: ["number"], more: true },
-    ...{ gives: "number", run: math((...all) => Math.max(...all)) },
+    ...{ gives: "number", run: furthest(1) },
   },
   {
     ...{ name: "Min", usage: "Min(number, number, ...)", takes: ["number"], more: true },
-    ...{ gives: "number", run: math((...all) => Math.min(...all)) },
+    ...{ gives: "number", run: furthest(-1) },
   },
   {
     ...{ name: "Round", usage: "Round(number, decimals)", takes: ["number", "number"] },
     ...{
       optional: 1,
       gives: "number",
-      run: math((value = 0, digits = 0) => rounded(value, digits)),
+      // Halves go up, as in the reference: `Round(-3.5)` is -3.
+      run: ([value, digits]) => {
+        const places = digits === undefined ? 0 : num(digits);
+        return Number.isInteger(places) && places >= 0 && places <= 9
+          ? roundAmountUp(exact(value), places)
+          : null;
+      },
     },
   },
   {
     ...{ name: "IsPositive", usage: "IsPositive(number)", takes: ["number"], gives: "boolean" },
-    run: ([value]) => num(value) > 0,
+    run: ([value]) => signOf(value) > 0,
   },
   {
     ...{ name: "IsNegative", usage: "IsNegative(number)", takes: ["number"], gives: "boolean" },
-    run: ([value]) => num(value) < 0,
+    run: ([value]) => signOf(value) < 0,
   },
   {
     ...{ name: "Len", usage: "Len(text)", takes: ["string"], gives: "number" },
@@ -281,8 +290,8 @@ const list: FormulaFunction[] = [
     ...{ name: "Substring", usage: "Substring(text, start, length)", gives: "string" },
     takes: ["string", "number", "number"],
     run: ([value, start, length]) => {
-      const from = Math.max(Math.trunc(num(start)) - 1, 0);
-      return str(value).slice(from, from + Math.max(Math.trunc(num(length)), 0));
+      const from = Math.max(whole(start) - 1, 0);
+      return str(value).slice(from, from + Math.max(whole(length), 0));
     },
   },
   {
@@ -376,7 +385,7 @@ const list: FormulaFunction[] = [
   },
   {
     ...{ name: "FromTimestamp", usage: "FromTimestamp(milliseconds)", takes: ["number"] },
-    ...{ gives: "datetime", run: ([value]) => Math.trunc(num(value)) },
+    ...{ gives: "datetime", run: ([value]) => whole(value) },
   },
   {
     ...{ name: "And", usage: "And(condition, condition, ...)", takes: ["boolean"], more: true },

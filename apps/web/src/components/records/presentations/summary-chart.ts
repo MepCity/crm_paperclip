@@ -10,6 +10,7 @@ import type {
   SummaryAggregate,
   SummaryInterval,
 } from "@crm/core/records";
+import { sumAmounts } from "@crm/core/records/decimal";
 import type { useRecordSummary } from "@/lib/api/client/hooks";
 import type { ComponentResult, DashboardPoint } from "@/modules/analytics/port";
 
@@ -110,5 +111,5 @@ function totalAmount(
   if (aggregate === "avg" || (aggregate && amounts.length === 0)) return null;
   if (aggregate === "min") return Math.min(...amounts);
   if (aggregate === "max") return Math.max(...amounts);
-  return amounts.reduce((total, amount) => total + amount, 0);
+  return sumAmounts(amounts);
 }

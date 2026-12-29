@@ -10,6 +10,7 @@ import {
   zonedDay,
 } from "@crm/core/format";
 import type { FieldDefinition, FieldValue, RecordData } from "@crm/core/records";
+import { averageAmount, sumAmounts } from "@crm/core/records/decimal";
 import { isRestrictedId } from "@crm/core/records/restricted";
 import type { JoinedReportGroup, ReportGrouping, ReportGroupNode, ReportResult } from "./port";
 
@@ -159,10 +160,6 @@ function numberOf(value: FieldValue | undefined): number | null {
   if (typeof value === "string" && /^-?\d{1,15}$/.test(value)) return Number(value);
   return null;
 }
-const decimals = (value: number) => {
-  const text = String(value);
-  return text.includes("e") ? 10 : (text.split(".")[1]?.length ?? 0);
-};
 
 /** Null when no record has a value: "nothing entered" is not zero. */
 export function aggregate(
@@ -185,10 +182,7 @@ export function aggregate(
   if (numbers.length === 0) return null;
   if (method === "min") return numbers.reduce((a, b) => Math.min(a, b));
   if (method === "max") return numbers.reduce((a, b) => Math.max(a, b));
-  // Rounded to the finest value entered, so 0.1 + 0.2 stays 0.3.
-  const places = numbers.reduce((most, value) => Math.max(most, decimals(value)), 0);
-  const sum = Number(numbers.reduce((a, b) => a + b, 0).toFixed(Math.min(places, 10)));
-  return method === "sum" ? sum : sum / numbers.length;
+  return method === "sum" ? sumAmounts(numbers) : averageAmount(numbers);
 }
 
 export function summarizeReport(

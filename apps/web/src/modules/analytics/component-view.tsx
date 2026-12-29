@@ -2,6 +2,7 @@
 
 import type { DashboardComponent } from "@crm/core/dashboards/types";
 import { formatNumber } from "@crm/core/format";
+import { sumAmounts } from "@crm/core/records/decimal";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useFormat } from "@/lib/format-context";
@@ -85,7 +86,7 @@ function AxisChart({
   const bars = items.map((item) => {
     if (type !== "waterfall") return { from: 0, to: item.amount };
     const from = running;
-    running += item.amount ?? 0;
+    running = sumAmounts([running, item.amount ?? 0]);
     return { from, to: item.amount === null ? null : running };
   });
   const ticks = axisTicks([
@@ -980,7 +981,7 @@ function Drawing({
     return (
       <Slices
         items={slices}
-        total={slices.reduce((sum, item) => sum + (item.amount ?? 0), 0)}
+        total={sumAmounts(slices.map((item) => item.amount ?? 0))}
         donut={component.type === "donut"}
         shareText={(item, share) =>
           t("dashboards.share", { value: brief(item.amount), percent: percent(share) })

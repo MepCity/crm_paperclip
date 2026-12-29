@@ -3,6 +3,7 @@ import type { RuleCriteria } from "../../automation/pattern";
 import { zonedDay } from "../../format";
 import type { Criteria, FieldDefinition, FieldValue, RecordData } from "../contract";
 import { homeAmount } from "../currencies";
+import { AmountSum } from "../decimal";
 import { isStored } from "../scoring";
 import {
   boundScore,
@@ -93,7 +94,7 @@ export async function countSegments(
     if ((only.targets && !only.targets.has(target.id)) || !included(target)) continue;
     let lastDay = "";
     let count = 0;
-    let cents = 0;
+    const sum = new AmountSum();
     for (const row of byTarget.get(target.id) ?? []) {
       work++;
       if ((only.rows && !only.rows(row)) || !counts(row)) continue;
@@ -104,11 +105,11 @@ export async function countSegments(
         if (day > lastDay) lastDay = day;
       }
       const amount = row.fields[monetaryField];
-      if (typeof amount === "number") cents += Math.round(homeAmount(row.fields, amount) * 100);
+      if (typeof amount === "number") sum.add(homeAmount(row.fields, amount));
     }
     const frequency = frequencyField ? target.fields[frequencyField] : count;
     if (!lastDay || typeof frequency !== "number") continue;
-    found.push({ lastDay, count, total: cents / 100 });
+    found.push({ lastDay, count, total: sum.total().round(2) });
     ids.push(target.id);
     // A day that is still to come is as good as today.
     days.push(Math.max(0, calendarDays(lastDay, today)));

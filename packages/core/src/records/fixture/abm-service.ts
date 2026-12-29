@@ -39,6 +39,7 @@ import {
 import { createRecordAccessChecker, type RecordAccessChecker } from "../access-policy";
 import type { FieldDefinition, RecordData, RecordScanner } from "../contract";
 import { homeAmount } from "../currencies";
+import { AmountSum } from "../decimal";
 import { isJsonObject } from "../json";
 import { linkRelation } from "../record-links";
 import { sameValue } from "../same-value";
@@ -164,8 +165,8 @@ export interface MemberQuery {
 }
 
 interface DealSums {
-  revenue: number;
-  pipeline: number;
+  revenue: AmountSum;
+  pipeline: AmountSum;
   won: number;
   lost: number;
   open: number;
@@ -637,33 +638,32 @@ export class AbmService {
       if (wait) await wait;
       const ref = row?.fields[deals.link];
       if (!row || !isJsonObject(ref) || typeof ref.id !== "string" || !found.has(ref.id)) continue;
-      const sum = sums.get(ref.id) ?? { revenue: 0, pipeline: 0, won: 0, lost: 0, open: 0 };
+      const sum = sums.get(ref.id) ?? { ...newMoney(), won: 0, lost: 0, open: 0 };
       sums.set(ref.id, sum);
       const amount = row.fields[deals.amount];
       const value = typeof amount === "number" ? homeAmount(row.fields, amount) : 0;
       const end = outcome(row);
       if (end === "Closed Won") {
         sum.won++;
-        sum.revenue += value;
+        sum.revenue.add(value);
       } else if (end === "Closed Lost") sum.lost++;
       else {
         sum.open++;
-        sum.pipeline += value;
+        sum.pipeline.add(value);
       }
       if (end !== "Open")
         rows.push({ account: ref.id, row, won: end === "Closed Won", lost: end === "Closed Lost" });
     }
     const figures = (ids: Iterable<string>): AbmFigures => {
-      const total = { accounts: 0, revenue: 0, pipeline: 0, won: 0, lost: 0, open: 0 };
+      const total = { accounts: 0, ...newMoney(), won: 0, lost: 0, open: 0 };
       for (const id of ids) {
         total.accounts++;
         const sum = sums.get(id);
         if (!sum) continue;
-        for (const key of ["revenue", "pipeline", "won", "lost", "open"] as const)
-          total[key] += sum[key];
+        for (const key of ["revenue", "pipeline"] as const) total[key].add(sum[key].total());
+        for (const key of ["won", "lost", "open"] as const) total[key] += sum[key];
       }
-      const money = (value: number) =>
-        sight.deals && sight.amount ? Math.round(value * 100) / 100 : null;
+      const money = (sum: AmountSum) => (sight.deals && sight.amount ? sum.total().round(2) : null);
       const number = (value: number) => (sight.deals ? value : null);
       return {
         accounts: total.accounts,
@@ -939,6 +939,8 @@ function membersByDay(
   return days;
 }
 
+const newMoney = () => ({ revenue: new AmountSum(), pipeline: new AmountSum() });
+
 function dealsByMonth(
   closed: readonly { row: RecordData; won: boolean; lost: boolean }[],
   { date, amount }: AbmInput["mapping"]["deals"],
@@ -946,12 +948,12 @@ function dealsByMonth(
   today: string,
   timeZone: string,
 ) {
-  const months = new Map<string, { won: number; lost: number; revenue: number }>();
+  const months = new Map<string, { won: number; lost: number; revenue: AmountSum }>();
   const year = Number(today.slice(0, 4));
   const month = Number(today.slice(5, 7)) - 1;
   for (let back = TREND_MONTHS - 1; back >= 0; back--)
     months.set(new Date(Date.UTC(year, month - back, 1)).toISOString().slice(0, 7), {
-      ...{ won: 0, lost: 0, revenue: 0 },
+      ...{ won: 0, lost: 0, revenue: new AmountSum() },
     });
   for (const { row, won, lost } of closed) {
     const value = row.fields[date];
@@ -962,12 +964,12 @@ function dealsByMonth(
     if (!won) continue;
     found.won++;
     const money = row.fields[amount];
-    if (typeof money === "number") found.revenue += homeAmount(row.fields, money);
+    if (typeof money === "number") found.revenue.add(homeAmount(row.fields, money));
   }
   return [...months].map(([name, { won, lost, revenue }]) => ({
     month: name,
     won,
     lost,
-    revenue: seesAmount ? Math.round(revenue * 100) / 100 : null,
+    revenue: seesAmount ? revenue.total().round(2) : null,
   }));
 }

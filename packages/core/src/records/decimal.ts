@@ -185,6 +185,19 @@ export class Fraction {
   round(places: number): number {
     return rounded(this.top * 10n ** BigInt(places), this.bottom, places);
   }
+  /** The whole number that is not above this one. */
+  floor(): number | Fraction {
+    const whole = this.top / this.bottom;
+    return Fraction.made(this.top % this.bottom < 0n ? whole - 1n : whole, 1n);
+  }
+  /** Halves go up, also below zero: -3.5 becomes -3. */
+  roundUp(places: number): number | Fraction {
+    const unit = 10n ** BigInt(places);
+    const units = Fraction.of(
+      new Fraction(this.top * unit * 2n + this.bottom, this.bottom * 2n).floor(),
+    );
+    return Fraction.made(units.top, units.bottom * unit);
+  }
   /** The nearest number there is. */
   toNumber(): number {
     if (this.top === 0n) return 0;
@@ -200,7 +213,11 @@ export class AmountSum {
   private units = 0;
   private rest = Decimal.of(0);
 
-  add(value: number): void {
+  add(value: number | Decimal): void {
+    if (value instanceof Decimal) {
+      this.rest = this.rest.plus(value);
+      return;
+    }
     const units = inUnits(value, 1e6);
     if (units === undefined) this.rest = this.rest.plus(value);
     else {
@@ -217,6 +234,20 @@ export class AmountSum {
     return this.rest;
   }
 }
+
+/** Finer than any amount that is entered; only what a sum of odd values has beyond it goes. */
+const SUM_PLACES = 10;
+const sumOf = (values: Iterable<number | Decimal>) => {
+  const sum = new AmountSum();
+  for (const value of values) sum.add(value);
+  return sum.total();
+};
+/** The sum of amounts, rounded once: 0.1 and 0.2 are 0.3. */
+export const sumAmounts = (values: Iterable<number | Decimal>, places = SUM_PLACES): number =>
+  sumOf(values).round(places);
+/** The average of amounts, rounded once, from their exact sum; null without any amount. */
+export const averageAmount = (values: readonly number[], places = SUM_PLACES): number | null =>
+  values.length ? sumOf(values).dividedBy(values.length, places) : null;
 
 function rounded(dividend: bigint, divisor: bigint, places: number): number {
   const negative = dividend < 0n !== divisor < 0n;
@@ -238,6 +269,20 @@ export function roundAmount(value: number, places: number): number {
   const step = 10 ** (6 - places);
   const kept = Math.floor((Math.abs(units) * 2 + step) / (step * 2)) / 10 ** places;
   return units < 0 ? -kept + 0 : kept;
+}
+
+/** As `roundAmount`, but halves go up, also below zero; every digit of a large number is kept. */
+export function roundAmountUp(value: number | Fraction, places: number): number | Fraction {
+  if (typeof value === "number") {
+    if (Number.isSafeInteger(value)) return value + 0;
+    const units = inUnits(value, 1e6);
+    if (units !== undefined) {
+      if (places >= 6) return value;
+      const step = 10 ** (6 - places);
+      return Math.floor((units * 2 + step) / (step * 2)) / 10 ** places + 0;
+    }
+  }
+  return Fraction.of(value).roundUp(places);
 }
 
 /** `percent` hundredths of an amount, rounded; NaN when one of them is not a number. */

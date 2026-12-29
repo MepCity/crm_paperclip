@@ -1,5 +1,6 @@
 import { zonedDay } from "../format";
 import type { FieldDefinition, FieldValue, SummaryAggregate, SummaryInterval } from "./contract";
+import { averageAmount, roundAmount, sumAmounts } from "./decimal";
 
 export const SUMMARY_INTERVALS = ["day", "week", "month", "quarter", "year"] as const;
 export const SUMMARY_AGGREGATES = ["sum", "avg", "min", "max"] as const;
@@ -43,14 +44,18 @@ export function summaryGroupKey(
   return Number.isFinite(time) ? periodStart(zonedDay(time, timeZone), interval) : null;
 }
 
+const PLACES = 2;
 /** Null when no record has a value and the function needs one; a sum of nothing is zero. */
 export function summaryAmount(
   amounts: readonly number[],
   aggregate: SummaryAggregate,
 ): number | null {
-  if (aggregate === "sum") return amounts.reduce((total, amount) => total + amount, 0);
+  if (aggregate === "sum") return sumAmounts(amounts, PLACES);
   if (amounts.length === 0) return null;
-  if (aggregate === "min") return amounts.reduce((a, b) => Math.min(a, b));
-  if (aggregate === "max") return amounts.reduce((a, b) => Math.max(a, b));
-  return amounts.reduce((total, amount) => total + amount, 0) / amounts.length;
+  if (aggregate === "avg") return averageAmount(amounts, PLACES);
+  const least = aggregate === "min";
+  return roundAmount(
+    amounts.reduce((a, b) => (least ? Math.min(a, b) : Math.max(a, b))),
+    PLACES,
+  );
 }
