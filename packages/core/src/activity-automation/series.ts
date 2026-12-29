@@ -172,6 +172,7 @@ async function startSeries(
       organizationId: orgId,
       recordModule: module,
       rule,
+      clampsShortMonths: true,
       startsAtWall: wall,
       template: templateOf(await records.getModule(module), record.fields, timeZone),
     })
@@ -244,6 +245,7 @@ export async function topUpSeries(
         windowStart: from > series.startsAtWall ? from : series.startsAtWall,
         windowEnd: `${Number(from.slice(0, 4)) + 60}-01-01T00:00`,
         storedOccurrences: existing.map((row) => row.occursAtWall),
+        older: !series.clampsShortMonths,
         missed: (wall) =>
           !existing.some((row) => row.occursAtWall > wall && fromAt(row.createdAt) <= wall),
         // The first occurrence is the user's own record; it does not count as a later one.

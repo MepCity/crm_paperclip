@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  boolean,
   foreignKey,
   jsonb,
   pgTable,
@@ -49,6 +50,8 @@ export const activitySeries = pgTable(
     recordModule: text("record_module").notNull(),
     rule: text("rule").notNull(),
     startsAtWall: text("starts_at_wall").notNull(),
+    /** False for series that may be from before a short month had a date on its last day. */
+    clampsShortMonths: boolean("clamps_short_months").notNull().default(false),
     template: jsonb("template").notNull(),
     status: text("status").notNull().default("active"),
     createdAt: ts("created_at").notNull().defaultNow(),

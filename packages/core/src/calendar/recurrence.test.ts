@@ -294,8 +294,9 @@ describe("expandRecurrence", () => {
     });
 
     it("counts the dates of a stored series that had passed before it was made", () => {
-      const made = (rrule: string, storedOccurrences: string[], day: string) =>
+      const made = (rrule: string, storedOccurrences: string[], day: string, older = false) =>
         expandRecurrence({
+          older,
           rrule,
           start: "2027-01-31T00:00",
           windowStart: "2027-01-01T00:00",
@@ -308,11 +309,36 @@ describe("expandRecurrence", () => {
       expect(made("FREQ=MONTHLY;COUNT=4", ["2027-04-30T00:00"], "2027-04-01")).toEqual(all);
       // February was still to come and has no date: the series is older than that rule.
       expect(
-        made("FREQ=MONTHLY;COUNT=4", ["2027-01-31T00:00", "2027-05-31T00:00"], "2027-01-31"),
+        made("FREQ=MONTHLY;COUNT=4", ["2027-01-31T00:00", "2027-05-31T00:00"], "2027-01-31", true),
       ).toEqual(["01-31", "05-31", "06-30", "07-31"]);
       expect(
         made("FREQ=MONTHLY;BYMONTHDAY=31;BYSETPOS=1;COUNT=4", ["2027-05-31T00:00"], "2027-04-01"),
       ).toEqual(["01-31", "03-31", "05-31", "07-31"]);
+    });
+
+    it("ends an older series where it always did", () => {
+      const input = {
+        rrule: "FREQ=MONTHLY;INTERVAL=11;COUNT=7",
+        start: "2025-03-29T00:00",
+        windowStart: "2027-01-30T00:00",
+        windowEnd: "2040-01-01T00:00",
+        // February 2026 had passed when the series was made; it never was a date of it.
+        storedOccurrences: ["2025-03-29", "2027-01-29", "2027-12-29", "2028-11-29"].map(
+          (day) => `${day}T00:00`,
+        ),
+        missed: (wall: string) => wall < "2026-12-27",
+      };
+      const last = (older: boolean) => expandRecurrence({ ...input, older }).at(-1);
+      expect(last(true)).toBe("2031-08-29T00:00");
+      expect(last(false)).toBe("2030-09-29T00:00");
+      const offRule = {
+        rrule: "FREQ=MONTHLY;BYMONTHDAY=15;COUNT=2",
+        start: "2027-01-10T00:00",
+        windowStart: "2027-01-10T00:00",
+        windowEnd: "2028-01-01T00:00",
+      };
+      expect(expandRecurrence({ ...offRule, older: true })).toHaveLength(2);
+      expect(expandRecurrence(offRule)).toHaveLength(1);
     });
 
     it("handles BYMONTHDAY=-1 (last day of each month)", () => {
