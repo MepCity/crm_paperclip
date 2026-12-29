@@ -37,19 +37,29 @@ export function clean(
 /** Texts shorter than this are found in any other text by chance. */
 const FOUND_BY_CHANCE = 3;
 const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+/** The text itself and as it stands in JSON, also in JSON that is a text of other JSON. */
+const written = (text: string) =>
+  [...text]
+    .map((sign) => {
+      const escaped = JSON.stringify(sign).slice(1, -1);
+      if (sign === "\\") return "\\\\+";
+      if (sign === '"' || sign === "/") return `\\\\*${literal(sign)}`;
+      return escaped === sign ? literal(sign) : `(?:${sign}|\\\\+${literal(escaped.slice(1))})`;
+    })
+    .join("");
 /** A short secret counts where it stands on its own: 7 is not a part of 17, nor "le" of "table". */
 function secretPattern(secret: string): string {
-  if (secret.length >= FOUND_BY_CHANCE) return literal(secret);
+  if (secret.length >= FOUND_BY_CHANCE) return written(secret);
   const kind = (sign = "") =>
     /\p{L}/u.test(sign) ? "\\p{L}" : /\d/.test(sign) ? "\\d" : undefined;
   const before = kind([...secret][0]);
   const after = kind([...secret].at(-1));
-  return `${before ? `(?<!${before})` : ""}${literal(secret)}${after ? `(?!${after})` : ""}`;
+  return `${before ? `(?<!${before})` : ""}${written(secret)}${after ? `(?!${after})` : ""}`;
 }
 
 /**
- * Takes the values of secret arguments out of everything a run leaves behind, as text and as
- * number. Yes and no are no secrets: hiding every one of them would tell the value.
+ * Takes the values of secret arguments out of everything a run leaves behind: as text, as number
+ * and as they are written in JSON. Yes and no are no secrets: hiding every one of them would tell the value.
  */
 export function secretMask(values: Readonly<Record<string, unknown>>) {
   const secrets = new Set<string>();
@@ -60,10 +70,15 @@ export function secretMask(values: Readonly<Record<string, unknown>>) {
       for (const [key, item] of Object.entries(value))
         collect(item, secret || (!Array.isArray(value) && isSecretName(key)));
     else if (secret && (typeof value === "string" || typeof value === "number")) {
-      const word = String(value);
+      const word = String(value).replace(UNSTORABLE, "");
       if (!word.trim() || secrets.has(word)) return;
       secrets.add(word);
-      numbers.add(Number(word));
+      const number = Number(word);
+      if (Number.isFinite(number)) {
+        numbers.add(number);
+        // "0123" can come back as 123, and that as a text.
+        secrets.add(String(number));
+      }
       pattern = null;
     }
   };
