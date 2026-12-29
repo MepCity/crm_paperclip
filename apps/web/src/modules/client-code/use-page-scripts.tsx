@@ -179,6 +179,7 @@ export function usePageScripts({
             notHere: text("clientCode.texts.notHere"),
             failed: text("clientCode.texts.failed"),
             readOnly: text("clientCode.texts.readOnly", { field: "{field}" }),
+            wrong: text("clientCode.texts.wrong"),
           },
         },
         (failure) => fail(script, failure, false),

@@ -31,7 +31,8 @@
     "questions": "Too many questions in one event.",
     "failed": "The request could not be done. Try again.",
     "notHere": "This cannot be done on this page.",
-    "readOnly": "\"{field}\" is read-only."
+    "readOnly": "\"{field}\" is read-only.",
+    "wrong": "An argument of this call is missing or not of the kind it takes, so nothing was done."
   },
   "pages": {
     "create": "Create Page",

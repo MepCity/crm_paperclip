@@ -141,6 +141,21 @@ describe("the compose window for a widget", () => {
     expect(await open(mail)).toBeNull();
   });
 
+  it.each([
+    ["the right is gone", { refused: "permission_denied" }, "permission_denied"],
+    ["the record is locked", { refused: "record_locked" }, "record_locked"],
+    ["another window is open", { isOpen: true }, "busy"],
+  ] as const)("stays shut when %s by the time the server answers", async (_when, props, code) => {
+    let answer: (senders: object) => void = () => {};
+    fetchComposeSenders.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const { rerender } = render(at());
+    const asked = open(mail);
+    rerender(at(props));
+    answer({ data: [{ id: "m" }] });
+    expect(await asked).toMatchObject({ code });
+    expect(page.onOpen).not.toHaveBeenCalled();
+  });
+
   it("stays shut when the page shows another record by then", async () => {
     let answer: (senders: object) => void = () => {};
     fetchComposeSenders.mockReturnValue(new Promise((resolve) => (answer = resolve)));

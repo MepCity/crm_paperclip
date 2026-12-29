@@ -90,7 +90,7 @@ export function readMail(
 
 export type OpenWidgetMail = (mail: MessageDraftSeed) => Promise<MailRefusal | null>;
 
-/** Given by a page with a compose window for its record; elsewhere no widget opens one. */
+/** Given by a page with a compose window for its record, for the widgets that stand on it. */
 export const WidgetMailContext = createContext<OpenWidgetMail | null>(null);
 
 /**
@@ -114,16 +114,26 @@ export function WidgetMail({
   });
   const opening = useRef(false);
   const open: OpenWidgetMail = useCallback(async (mail) => {
-    const { recordId, refused, isOpen } = latest.current;
-    if (refused)
-      return {
-        code: refused,
-        text:
-          refused === "record_locked"
-            ? "serverErrors.messages.recordLockedAction"
-            : "serverErrors.messages.mailNotPermitted",
-      };
-    if (isOpen || opening.current) return { code: "busy", text: "clientCode.widgets.mail.open" };
+    const { recordId } = latest.current;
+    /** What the page knows at this moment. */
+    const stopped = (): MailRefusal | null => {
+      const now = latest.current;
+      // The person went on while this was asked.
+      if (now.recordId !== recordId)
+        return { code: "not_here", text: "clientCode.widgets.mail.notHere" };
+      if (now.refused)
+        return {
+          code: now.refused,
+          text:
+            now.refused === "record_locked"
+              ? "serverErrors.messages.recordLockedAction"
+              : "serverErrors.messages.mailNotPermitted",
+        };
+      return now.isOpen ? { code: "busy", text: "clientCode.widgets.mail.open" } : null;
+    };
+    const refusal = stopped();
+    if (refusal) return refusal;
+    if (opening.current) return { code: "busy", text: "clientCode.widgets.mail.open" };
     // A click inside the frame counts for the page around it. An older browser cannot tell.
     if (navigator.userActivation?.isActive === false)
       return { code: "click_needed", text: "clientCode.widgets.mail.click" };
@@ -139,10 +149,9 @@ export function WidgetMail({
             ? "modules.emails.defaultSenderUnavailable"
             : "clientCode.widgets.mail.notConnected",
         };
-      // The person went on, or opened a window, while this was asked.
-      if (latest.current.recordId !== recordId)
-        return { code: "not_here", text: "clientCode.widgets.mail.notHere" };
-      if (latest.current.isOpen) return { code: "busy", text: "clientCode.widgets.mail.open" };
+      // Nothing is waited for between this and the window.
+      const late = stopped();
+      if (late) return late;
       latest.current = { ...latest.current, isOpen: true };
       latest.current.onOpen(mail);
       return null;

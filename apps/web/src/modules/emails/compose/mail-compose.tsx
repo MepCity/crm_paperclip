@@ -195,7 +195,15 @@ function ComposeWindow({
   const attachmentLimitId = useId();
   const [id] = useState(() => draft?.id ?? crypto.randomUUID());
   const about = draft ? draft.record : (record ?? null);
-  const { status, exists, change, flush, store, discard } = useDraft(drafts, id, draft?.updatedAt);
+  const {
+    status,
+    exists,
+    change,
+    flush,
+    store,
+    discard,
+    failure: storeFailure,
+  } = useDraft(drafts, id, draft?.updatedAt);
 
   const canChoose = senderSelection?.canChoose !== false;
   const [mailboxId, setMailboxId] = useState<string | null>(null);
@@ -486,7 +494,7 @@ function ComposeWindow({
       for (const [index, file] of picked.entries()) {
         setUploading({ name: file.name, share: 0 });
         // The files belong to the stored draft, so it has to exist first.
-        if (index === 0 && !(await store(latest.current))) throw new Error("draft");
+        if (index === 0 && !(await store(latest.current))) throw storeFailure.current;
         const stored = await drafts.attach(id, file, (share) =>
           setUploading({ name: file.name, share }),
         );
@@ -494,11 +502,13 @@ function ComposeWindow({
       }
     } catch (failure) {
       setError(
-        t(
-          isAppError(failure) && failure.code === "validation"
-            ? "modules.emails.attachmentRefused"
-            : "modules.emails.attachmentFailed",
-        ),
+        isAppError(failure) && SHOWN_REASONS.has(failure.code)
+          ? failure.message
+          : t(
+              isAppError(failure) && failure.code === "validation"
+                ? "modules.emails.attachmentRefused"
+                : "modules.emails.attachmentFailed",
+            ),
       );
     } finally {
       setUploading(null);

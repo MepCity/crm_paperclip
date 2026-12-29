@@ -124,16 +124,14 @@ describe("the interface of a widget", () => {
   it("sends a record that the widget names, without saying what that record leaves out", async () => {
     const record = { id: "5", Papers: null, Company: "Example" };
     void sdk.crm.update?.("Leads", "5", { Papers: [], Note: "x" }, record);
-    void sdk.crm.update?.("Leads", "5", null, record);
     void sdk.crm.update?.("Leads", "5", { Note: "x" });
     void sdk.crm.update?.("Leads", "5", { Note: "x" }, null);
-    await waitFor(() => expect(sdk.got).toHaveLength(4));
+    await waitFor(() => expect(sdk.got).toHaveLength(3));
     expect(sdk.got).toEqual([
       expect.objectContaining({
         // Not what it leaves out, nor what is not written.
         request: ["update", "Leads", "5", { Papers: [], Note: "x" }, { seen: { Papers: null } }],
       }),
-      expect.objectContaining({ request: ["update", "Leads", "5", null, { seen: {} }] }),
       expect.objectContaining({ request: ["update", "Leads", "5", { Note: "x" }] }),
       // It means to write over whatever is there.
       expect.objectContaining({ request: ["update", "Leads", "5", { Note: "x" }, { seen: null }] }),
@@ -144,25 +142,132 @@ describe("the interface of a widget", () => {
     const { crm, got } = sdk;
     void crm.getFile?.("Leads", undefined, "9");
     void crm.create?.("Leads", { Note: "x".repeat(CLIENT_CODE_LIMITS.messageLength) });
-    void crm.message?.("x".repeat(CLIENT_CODE_LIMITS.textLength + 1), "x".repeat(50));
-    void crm.resize?.(undefined);
-    void crm.resize?.(Number.POSITIVE_INFINITY);
-    await waitFor(() => expect(got).toHaveLength(5));
+    void crm.resize?.(1e9);
+    await waitFor(() => expect(got).toHaveLength(3));
     expect(got).not.toContain(null);
+  });
+
+  const file = new File(["one"], "a.txt", { type: "text/plain" });
+  const record = { id: "5", Note: "a" };
+  const values = { Note: "b" };
+  const circle: Record<string, unknown> = {};
+  circle.Own = circle;
+  const list = Array(2);
+  list[1] = "a";
+  const long = "x".repeat(CLIENT_CODE_LIMITS.textLength + 1);
+  class Own {
+    Note = "b";
+  }
+  it.each<[string, ...unknown[]]>([
+    ["get", "Leads", undefined],
+    ["search", "Leads", undefined],
+    ["search", "Leads", { where: [{ field: "Note", comparator: "equal", value: undefined }] }],
+    ["create", "Leads", undefined],
+    ["create", "Leads", { Note: undefined }],
+    ["create", "Leads", { Count: Number.NaN }],
+    ["create", "Leads", { Count: Number.POSITIVE_INFINITY }],
+    ["create", "Leads", { Count: 1n }],
+    ["create", "Leads", { Day: new Date("x") }],
+    ["create", "Leads", { Note: () => "b" }],
+    ["create", "Leads", { Papers: list }],
+    ["create", "Leads", new Map([["Note", "b"]])],
+    ["create", "Leads", new Own()],
+    ["create", "Leads", circle],
+    ["update", "Leads", "5", undefined],
+    ["update", "Leads", "5", { Note: undefined }],
+    // A record to compare with that is none, or another one.
+    ["update", "Leads", "5", values, undefined],
+    ["update", "Leads", "5", values, [record]],
+    ["update", "Leads", "5", values, []],
+    ["update", "Leads", "5", values, {}],
+    ["update", "Leads", "5", values, { records: [record], more: false }],
+    ["update", "Leads", "5", values, { ...record, id: "6" }],
+    ["update", "Leads", "5", values, "a"],
+    ["update", "Leads", "5", values, false],
+    ["update", "Leads", "5", values, new Map([["Note", "a"]])],
+    ["update", "Leads", "5", values, { id: "5", Note: undefined }],
+    ["update", "Leads", "5", null, record],
+    ["update", "Leads", "5", [], record],
+    ["update", "Leads", "5", values, record, {}],
+    ["attachFile", "Leads", "5", undefined],
+    ["attachFile", "Leads", "5", new Blob(["one"])],
+    ["attachFile", "Leads", undefined, file],
+    ["attachFile", "Leads", "5", file, "a.txt"],
+    ["uploadFile", "Leads", "Papers", "text"],
+    ["getFile", "Leads", "5", undefined],
+    ["composeEmail"],
+    ["composeEmail", false],
+    ["composeEmail", 42],
+    ["composeEmail", null],
+    ["composeEmail", []],
+    ["composeEmail", "a@example.test"],
+    ["composeEmail", {}, {}],
+    ["composeEmail", { subject: "X", files: null }],
+    ["composeEmail", { subject: "X", files: file }],
+    ["composeEmail", { subject: "X", files: [new Blob(["one"])] }],
+    ["composeEmail", { subject: "X", files: [undefined] }],
+    ["composeEmail", { subject: undefined }],
+    ["message", 5],
+    ["message", undefined],
+    ["message", new Error("a")],
+    ["message", long],
+    ["message", "a", "loud"],
+    ["resize", undefined],
+    ["resize", "100"],
+    ["resize", -1],
+    ["resize", Number.NaN],
+    ["resize", Number.POSITIVE_INFINITY],
+    ["close", 1],
+    ["close", { type: "click" }],
+  ])("has the page refuse %s with %o %o %o %o", async (name, ...given) => {
+    void sdk.crm[name]?.(...given);
+    await waitFor(() => expect(sdk.got).toHaveLength(1));
+    // The page answers it with "invalid_request".
+    expect(sdk.got[0]).toMatchObject({ request: [] });
+    expect(sdk.got[0]).not.toHaveProperty("bytes");
+  });
+
+  it("passes on what the page refuses for its number of arguments", async () => {
+    void sdk.crm.get?.("Leads");
+    void sdk.crm.create?.("Leads", values, { trigger: [] });
+    void sdk.crm.getFile?.("Leads", "5", "9", "8");
+    await waitFor(() => expect(sdk.got).toHaveLength(3));
+    expect(sdk.got.map((message) => message && "request" in message && message.request)).toEqual([
+      ["get", "Leads"],
+      ["create", "Leads", values, { trigger: [] }],
+      ["get", "Leads", "5", "9", "8"],
+    ]);
+  });
+
+  it("sends what is right as it is", async () => {
+    void sdk.crm.search?.("Leads");
+    void sdk.crm.create?.("Leads", { Day: new Date(0), Note: "", Papers: [], Count: 0 });
+    void sdk.crm.message?.("Done");
+    void sdk.crm.close?.();
+    await waitFor(() => expect(sdk.got).toHaveLength(4));
+    expect(sdk.got).toEqual([
+      expect.objectContaining({ request: ["search", "Leads", {}] }),
+      expect.objectContaining({
+        request: [
+          ...["create", "Leads"],
+          { Day: "1970-01-01T00:00:00.000Z", Note: "", Papers: [], Count: 0 },
+        ],
+      }),
+      { type: "message", text: "Done", tone: "info" },
+      { type: "close", changed: false },
+    ]);
   });
 
   it("has the page answer what no message can carry", async () => {
     const { crm, got } = sdk;
-    const circle: Record<string, unknown> = {};
-    circle.Own = circle;
-    void crm.create?.("Leads", { Count: 1n });
-    void crm.create?.("Leads", circle);
-    void crm.attachFile?.("Leads", "5", undefined);
-    void crm.uploadFile?.("Leads", "Papers", "text");
-    await waitFor(() => expect(got).toHaveLength(4));
-    expect(got.map((message) => message && "request" in message && message.request)).toEqual(
-      Array(4).fill([]),
-    );
+    let deep: unknown = "a";
+    for (let level = 0; level < 100_000; level++) deep = [deep];
+    void crm.create?.("Leads", { Note: "x".repeat(CLIENT_CODE_LIMITS.messageLength) });
+    void crm.create?.("Leads", { Papers: deep });
+    await waitFor(() => expect(got).toHaveLength(2));
+    expect(got.map((message) => message && "request" in message && message.request)).toEqual([
+      ...[[], []],
+    ]);
   });
 });
 
@@ -465,7 +570,7 @@ describe("the frame of a widget", () => {
   });
 });
 
-it("passes a form message only to a blueprint placement, and writes no e-mail there", async () => {
+it("writes an e-mail only from a card or button of the record page, whatever is around it", async () => {
   fetchWidgetFrame.mockResolvedValue({
     name: "Form widget",
     address: "https://widget.example.test/",
@@ -484,18 +589,25 @@ it("passes a form message only to a blueprint placement, and writes no e-mail th
     postMessage: post,
   } as unknown as Window);
   const fill = vi.fn();
+  const openMail = vi.fn(async () => null);
   try {
-    for (const kind of ["wizard", "blueprint"] as const) {
+    for (const kind of [
+      ...(["wizard", "blueprint", "home", "web_tab", "related_list", "button"] as const),
+    ]) {
       channel.port = undefined;
+      fill.mockClear();
+      openMail.mockClear();
       const shown = render(
         <QueryClientProvider client={new QueryClient()}>
-          <WidgetFrame
-            orgSlug="acme"
-            widgetId="w1"
-            language="en"
-            place={{ kind }}
-            onFormValues={fill}
-          />
+          <WidgetMailContext value={openMail}>
+            <WidgetFrame
+              orgSlug="acme"
+              widgetId="w1"
+              language="en"
+              place={{ kind }}
+              onFormValues={fill}
+            />
+          </WidgetMailContext>
         </QueryClientProvider>,
       );
       const frame = await screen.findByTitle("Form widget (widget)");
@@ -510,11 +622,16 @@ it("passes a form message only to a blueprint placement, and writes no e-mail th
       await act(async () =>
         channel.port?.postMessage(JSON.stringify({ type: "mail", id: "1", request: [{}] })),
       );
+      const onRecordPage = kind === "related_list" || kind === "button";
       await waitFor(() =>
-        expect(answers.at(-1)).toMatchObject({ id: "1", error: { code: "not_here" } }),
+        expect([kind, answers.at(-1)]).toMatchObject([
+          kind,
+          { id: "1", ...(onRecordPage ? { value: null } : { error: { code: "not_here" } }) },
+        ]),
       );
-      if (kind === "wizard") expect(fill).not.toHaveBeenCalled();
-      else expect(fill).toHaveBeenCalledWith({ Subject: "Filled" });
+      expect([kind, openMail.mock.calls.length]).toEqual([kind, onRecordPage ? 1 : 0]);
+      if (kind === "blueprint") expect(fill).toHaveBeenCalledWith({ Subject: "Filled" });
+      else expect(fill).not.toHaveBeenCalled();
       shown.unmount();
       ownPort()?.close();
     }

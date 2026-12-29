@@ -1,5 +1,5 @@
 import { CLIENT_CODE_LIMITS } from "@crm/core/client-code/model";
-import { SEEN_SOURCE } from "./seen-source";
+import { ARGUMENTS_SOURCE } from "./arguments-source";
 
 /**
  * What a widget loads to talk to the page around it. It holds nothing secret and has no rights:
@@ -13,17 +13,21 @@ export const WIDGET_SDK = `(() => {
   let ready;
   let context;
   const page = new Promise((resolve) => { ready = resolve; });
-  const send = (message) => page.then(() => port.postMessage(JSON.stringify(message)));
+  ${ARGUMENTS_SOURCE}
+  const textOf = (message) => {
+    try {
+      const text = isData(message) ? JSON.stringify(message) : "";
+      return text.length > ${CLIENT_CODE_LIMITS.messageLength} ? "" : text;
+    } catch { return ""; }
+  };
   const ask = (type, request, bytes) => new Promise((resolve, reject) => {
     const id = String(++next);
     waiting.set(id, { resolve, reject });
     page.then(() => {
-      let text = "";
-      try { text = JSON.stringify({ type, id, request }); } catch {}
-      // The page gets an empty request and answers that it cannot read it, where the request is
-      // no data or its text is so long that it would end the channel.
-      if (!text || text.length > ${CLIENT_CODE_LIMITS.messageLength}) text = JSON.stringify({ type, id, request: [] });
-      if (bytes) port.postMessage([text, bytes], [bytes]);
+      const text = textOf({ type, id, request });
+      // The page answers an empty request with "invalid_request", in the language of the person.
+      if (!text) port.postMessage(JSON.stringify({ type, id, request: [] }));
+      else if (bytes) port.postMessage([text, bytes], [bytes]);
       else port.postMessage(text);
     }).catch((error) => {
       waiting.delete(id);
@@ -31,26 +35,32 @@ export const WIDGET_SDK = `(() => {
     });
   });
   const call = (...request) => ask("call", request);
-  ${SEEN_SOURCE}
+  /** What the page does without an answer. */
+  const tell = async (message, isRight) => {
+    await page;
+    const text = isRight ? textOf(message) : "";
+    if (!text) return call();
+    port.postMessage(text);
+  };
+  const isFile = (value) => Object.prototype.toString.call(value) === "[object File]";
   // The bytes move over instead of being copied. A file over the limit goes without them, and
   // the page answers why.
-  const give = async (work, module, place, file) => typeof file?.arrayBuffer === "function"
-    ? ask(
-        "file",
-        [work, module, place, { name: String(file.name || "file"), type: String(file.type || "") }],
-        file.size > ${CLIENT_CODE_LIMITS.fileBytes} ? undefined : await file.arrayBuffer(),
-      )
-    : ask("file", []);
+  const give = async (work, given) => {
+    const [module, place, file] = given;
+    if (given.length !== 3 || !isFile(file)) return ask("file", []);
+    return ask(
+      "file",
+      [work, module, place, { name: file.name, type: file.type }],
+      file.size > ${CLIENT_CODE_LIMITS.fileBytes} ? undefined : await file.arrayBuffer(),
+    );
+  };
   // The files go as one piece, and the message says how long each of them is.
-  const write = async (mail) => {
-    const files = mail?.files ?? [];
-    if (!Array.isArray(files) || !files.every((file) => typeof file?.arrayBuffer === "function"))
-      return ask("mail", []);
-    const about = files.map((file) => ({
-      name: String(file.name || "file"),
-      type: String(file.type || ""),
-      size: file.size,
-    }));
+  const write = async (given) => {
+    const [mail] = given;
+    if (given.length !== 1 || !isObject(mail)) return ask("mail", []);
+    const files = Object.hasOwn(mail, "files") ? mail.files : [];
+    if (!Array.isArray(files) || !Array.from(files).every(isFile)) return ask("mail", []);
+    const about = files.map(({ name, type, size }) => ({ name, type, size }));
     const size = about.reduce((sum, file) => sum + file.size, 0);
     return ask(
       "mail",
@@ -67,7 +77,7 @@ export const WIDGET_SDK = `(() => {
         const fields = new Set(context.fields);
         context.field = (name) => fields.has(name) ? Object.freeze({
           name,
-          set: (value) => send({ type: "form", values: { [name]: value } }),
+          set: (value) => tell({ type: "form", values: { [name]: value } }, true),
         }) : null;
       }
       return ready(context);
@@ -98,24 +108,22 @@ export const WIDGET_SDK = `(() => {
   });
   window.crm = Object.freeze({
     page,
-    get: (module, id) => call("get", module, id),
-    search: (module, query) => call("search", module, query ?? {}),
-    create: (module, values) => call("create", module, values),
+    get: (...given) => call("get", ...given),
+    search: (...given) => call("search", ...given, ...(given.length === 1 ? [{}] : [])),
+    create: (...given) => call("create", ...given),
     // The page tells the server what the widget started from. A record as the last argument
     // names another reading, and null says that the values are to be written over anything.
-    update: (module, id, values, seen) =>
-      call("update", module, id, values, ...(seen === undefined ? [] : [{ seen: seenOf(values, seen) }])),
-    attachFile: (module, id, file) => give("attach", module, id, file),
-    uploadFile: (module, field, file) => give("upload", module, field, file),
-    getFile: (module, id, fileId) => ask("file", ["get", module, id, fileId]),
-    composeEmail: (mail) => write(mail),
-    message: (text, tone = "info") => send({
-      type: "message",
-      text: String(text).slice(0, ${CLIENT_CODE_LIMITS.textLength}),
-      tone: String(tone).slice(0, 20),
-    }),
-    resize: (height) => send({ type: "resize", height: Math.min(Math.max(Number(height) || 0, 0), 1e5) }),
-    close: (changed = false) => send({ type: "close", changed: Boolean(changed) }),
+    update: (...given) => call(...(updateOf(given) ?? [])),
+    attachFile: (...given) => give("attach", given),
+    uploadFile: (...given) => give("upload", given),
+    getFile: (...given) => ask("file", ["get", ...given]),
+    composeEmail: (...given) => write(given),
+    message: (text, tone = "info") => tell(
+      { type: "message", text, tone },
+      typeof text === "string" && text.length <= ${CLIENT_CODE_LIMITS.textLength} && TONES.includes(tone),
+    ),
+    resize: (height) => tell({ type: "resize", height }, typeof height === "number" && height >= 0),
+    close: (changed = false) => tell({ type: "close", changed }, typeof changed === "boolean"),
   });
 })();
 `;

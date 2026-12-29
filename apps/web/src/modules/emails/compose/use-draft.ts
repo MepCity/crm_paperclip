@@ -25,6 +25,8 @@ export function useDraft(port: MailDraftsPort, id: string, storedAt?: string) {
   const running = useRef<Promise<boolean> | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const closed = useRef(false);
+  /** Why the last save failed. */
+  const failure = useRef<unknown>(null);
 
   /** Stores what is waiting; true when nothing is left unsaved. */
   const flush = useCallback((): Promise<boolean> => {
@@ -40,7 +42,8 @@ export function useDraft(port: MailDraftsPort, id: string, storedAt?: string) {
           stored.current = true;
           if (next.current === content) next.current = null;
           setStatus({ state: "saved", at: updatedAt });
-        } catch {
+        } catch (error) {
+          failure.current = error;
           setStatus({ state: "failed" });
           if (!closed.current) timer.current = setTimeout(() => void flush(), RETRY_AFTER_MS);
           return false;
@@ -99,5 +102,5 @@ export function useDraft(port: MailDraftsPort, id: string, storedAt?: string) {
     };
   }, [port, id]);
 
-  return { status, exists: stored.current, change, flush, store, discard };
+  return { status, exists: stored.current, change, flush, store, discard, failure };
 }

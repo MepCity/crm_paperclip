@@ -647,6 +647,8 @@ export interface ListResult {
  * removed, of any other value whether it is another one now.
  */
 export type WrittenValues = Readonly<Record<string, readonly string[] | boolean>>;
+/** The types of the lists in an answer, so that who remembers them compares them as the server does. */
+export type ListTypes = Readonly<Record<string, FieldDataType>>;
 /** Required by schema-coordinated adapters; conversion supplies every target module token. */
 export interface RecordWriteOptions {
   /** The projected values the editor saw of the fields it sends; one without is not compared. */

@@ -59,6 +59,15 @@ for it.
 A script is a help for whoever fills in the form, **not a control**: people can switch JavaScript off
 or call the interface directly. Rules that must hold belong into validation rules and permissions.
 
+**An argument is taken as it is or not at all**, by the interface of a script and of a widget. It is
+never turned into something else that fits: a missing value, `NaN`, a function, a list where a record
+belongs, one argument too many or a text that is too long refuse the call with `invalid_request`
+before anything is written, shown or opened. Records and values are plain data: texts, finite
+numbers, `true`, `false`, `null`, valid dates, and lists and objects of these. `undefined` is none
+of them, also inside an object, as JSON would leave it out without a word. Only a reason for
+`page.stop` that is no text does not end in an error, because the save would go on then: it stops
+the save with a sentence of ours.
+
 ## When a script fails
 
 | Limit | Value |
@@ -123,12 +132,12 @@ twenty requests may wait at once; breaking the rules closes the channel and the 
 | --- | --- |
 | `await crm.page` | what the widget is shown on |
 | `crm.get`, `crm.search`, `crm.create`, `crm.update` | records, as above |
-| `crm.update(module, id, values, record)`, `crm.update(module, id, values, null)` | the same, measured by `record` instead of what the page remembers; written over whatever is there (see "Two people at once") |
+| `crm.update(module, id, values, record)`, `crm.update(module, id, values, null)` | the same, measured by `record`, or by values of it, instead of what the page remembers; written over whatever is there (see "Two people at once") |
 | `crm.attachFile(module, id, file)` | adds a file to the attachments of a record; gives `{ id, name, size }` |
 | `crm.uploadFile(module, field, file)` | uploads a file for a file or image field; gives what `create` and `update` take in its list |
 | `crm.getFile(module, id, fileId)` | a `File`: one that a field of the record holds, or one of its attachments |
 | `crm.composeEmail({ to, subject, text, files })` | opens the compose window of the record page, filled in (see "E-mail") |
-| `crm.message(text, tone)`, `crm.resize(height)` | a message on the page; the height of the frame |
+| `crm.message(text, tone)`, `crm.resize(height)` | a message on the page, of up to 1,000 characters, as `info`, `success`, `warning` or `danger`; the height of the frame in pixels |
 | `crm.close(changed)` | closes the window; `true` makes the page read its records again |
 
 What is refused rejects with a `CrmError`: a sentence in the language of the person, a `code` and,
@@ -151,7 +160,8 @@ the code started from, for each widget and each script, by one rule:
 - For a single value it is the last answer the code had when it called `update`.
 - Only rows of line items and subforms are compared one by one. Every other list is one value, and it
   is the same value in every form: linked records with their names or as ids alone, an empty list or
-  `null`.
+  `null`, files, images, links and choices in any order. What is equal is decided by one function,
+  for the page and the server; the answer of the server names the type of each list for that.
 - *What the code has made of it* is what the server says the write really changed. A value that
   somebody else had changed to the same is theirs.
 - Objects made anew, without `$read`, lists of plain values and ids, and values made of several parts,
@@ -159,11 +169,13 @@ the code started from, for each widget and each script, by one rule:
   measured while the page knows of one state only. Once it was told of a change by somebody else, a
   row or list that differs from the server is refused, until the code says what it saw.
 - `crm.update(module, id, values, record)` says so: the values are measured by `record`. Only what is
-  compared for `values` is sent, so a large record can be named for a small change. A field `record`
-  lacks is treated as without it. `null` in its place writes over whatever is there.
+  compared for `values` is sent, so a large record can be named for a small change. A value it names
+  stands by itself and is not completed from another reading, also one half of a discount. A field
+  `record` lacks is treated as without it. One with another id is refused, and so is an object that
+  has neither an id nor any of the values. `null` in its place writes over whatever is there.
 - A field the code never read is written as it is.
 - What the server works out (numbers of rows, totals, formulas) is nobody's change. The amount and the
-  percentage of a discount are one value. Where only one of them was read, that one is compared.
+  percentage of a discount are one value. Where only one of them was read, or was read last, that one is compared.
 
 Two updates at once of one record are sent one after the other. Neither knows what the other did, so
 different rows are both kept, and one row changed by both is refused the second time. What is read
@@ -226,8 +238,9 @@ therefore the ones that hold for every message, and the server asks all of them 
   `mail_sending_closed`, `permission_denied`, `record_locked`, `mail_not_connected`, `not_here`,
   `busy` (a window is open), `click_needed`, `file_too_large`, `validation` or `invalid_request`.
   Nothing is stored then.
-- It opens only on the page of a record, and only within a few seconds of a click or key of the
-  person. A browser that cannot tell is left with the rule of one window at a time.
+- It opens only for a card or a button on the page of a record, not for a widget in a form or a
+  wizard that is open over that page, and only within a few seconds of a click or key of the person.
+  Right, lock and sending are looked at once more right before. A browser that cannot tell is left with the rule of one window at a time.
 - The widget learns from an answer whether the person can write from here at all. It does not learn
   the sender, the trial address, what the person changed, or whether the message was sent. We could
   tell the last, but it is the person's own act, and the history of the record has it.

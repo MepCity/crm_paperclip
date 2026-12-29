@@ -1,4 +1,4 @@
-import { SEEN_SOURCE } from "./seen-source";
+import { ARGUMENTS_SOURCE } from "./arguments-source";
 
 /**
  * What runs around a client script, inside a worker of a frame without an origin (ADR 0034). It is
@@ -31,13 +31,22 @@ export const WORKER_SOURCE = String.raw`(() => {
       }
   };
 
-  ${SEEN_SOURCE}
+  ${ARGUMENTS_SOURCE}
 
   const start = (task, port) => {
     const send = port.postMessage.bind(port);
     const post = (message) => send(stringify(message));
     const { limits, texts } = task;
     const copy = (value) => value === undefined ? null : parse(stringify(value) ?? "null");
+    const wrong = () => {
+      const failure = new Failure(texts.wrong);
+      failure.name = "CrmError";
+      failure.code = "invalid_request";
+      return failure;
+    };
+    /** Goes on only with an argument of the documented form. */
+    const must = (isRight) => { if (!isRight) throw wrong(); };
+    const isText = (value) => typeof value === "string" && value.length <= limits.textLength;
     const line = (error) => {
       const at = /script\.js:(\d+)/.exec(String(error && error.stack));
       // Two lines of the engine and one of ours stand above the code.
@@ -93,8 +102,12 @@ export const WORKER_SOURCE = String.raw`(() => {
         waiting.set(id, { resolve, reject });
         post({ type, run, id, ...body });
       });
-      const call = (...request) => {
-        if (++state.calls > limits.calls) return Promise.reject(new Failure(texts.calls));
+      const call = async (...request) => {
+        let isRight = request.length > 0;
+        // One that names itself has no end.
+        try { isRight &&= isData(request); } catch { isRight = false; }
+        must(isRight);
+        if (++state.calls > limits.calls) throw new Failure(texts.calls);
         return ask("call", { request: copy(request) });
       };
       const can = new Set(seen.can);
@@ -119,6 +132,7 @@ export const WORKER_SOURCE = String.raw`(() => {
           options: held.options ? freeze(copy(held.options)) : null,
           get value() { return copy(held.value); },
           set(value) {
+            must(isData(value));
             if (held.readOnly) throw new Failure(texts.readOnly.replace("{field}", held.label));
             const next = copy(value);
             const same = act("set", next);
@@ -127,9 +141,12 @@ export const WORKER_SOURCE = String.raw`(() => {
           },
           hide: () => act("hide", true),
           show: () => act("hide", false),
-          require: (on = true) => act("require", Boolean(on)),
-          lock: (on = true) => act("lock", Boolean(on)),
-          error: (message) => act("error", message ? text(message).slice(0, limits.textLength) : null),
+          require: (on = true) => { must(typeof on === "boolean"); return act("require", on); },
+          lock: (on = true) => { must(typeof on === "boolean"); return act("lock", on); },
+          error: (message) => {
+            must(message === null || isText(message));
+            return act("error", message || null);
+          },
         });
       };
       const page = freeze({
@@ -141,12 +158,16 @@ export const WORKER_SOURCE = String.raw`(() => {
         },
         fields: freeze(Object.keys(fields)),
         field,
-        message: (value, tone = "info") =>
-          push(["message", String(tone), text(value).slice(0, limits.textLength)]),
-        stop: (reason = "") => { alive(); state.stop = text(reason).slice(0, limits.textLength); },
-        confirm: (question) => {
-          if (++state.questions > limits.questions) return Promise.reject(new Failure(texts.questions));
-          return ask("ask", { text: text(question).slice(0, limits.textLength) });
+        message: (value, tone = "info") => {
+          must(isText(value) && TONES.includes(tone));
+          push(["message", tone, value]);
+        },
+        // An error would let the save go on, so a wrong reason stops it as well.
+        stop: (reason = "") => { alive(); state.stop = isText(reason) ? reason : texts.wrong; },
+        confirm: async (question) => {
+          must(isText(question));
+          if (++state.questions > limits.questions) throw new Failure(texts.questions);
+          return ask("ask", { text: question });
         },
       });
       const log = (...values) => {
@@ -154,13 +175,12 @@ export const WORKER_SOURCE = String.raw`(() => {
           state.log.push(values.map(text).join(" ").slice(0, limits.textLength));
       };
       const crm = freeze({
-        get: (module, id) => call("get", module, id),
-        search: (module, query) => call("search", module, query ?? {}),
-        create: (module, values) => call("create", module, values),
+        get: (...given) => call("get", ...given),
+        search: (...given) => call("search", ...given, ...(given.length === 1 ? [{}] : [])),
+        create: (...given) => call("create", ...given),
         // The page adds what the script started from; see the interface of a widget.
-        update: (module, id, values, seen) =>
-          call("update", module, id, values, ...(seen === undefined ? [] : [{ seen: seenOf(values, seen) }])),
-        request: (options) => call("invokeUrl", options),
+        update: (...given) => call(...(updateOf(given) ?? [])),
+        request: (...given) => call("invokeUrl", ...given),
       });
       own.console = freeze({ log, info: log, warn: log, error: log, debug: log });
       const end = (outcome) => {

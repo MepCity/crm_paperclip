@@ -5,7 +5,7 @@ import { recordGate } from "@crm/core/functions";
 import type { OrgContext, RecordInput } from "@crm/core/records";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { LastRead } from "@crm/core/records/last-read";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type OpenSandbox, ScriptFrame } from "./frame";
 import { widgetReader } from "./widget-frame";
 import { WIDGET_SDK } from "./widget-sdk";
@@ -61,18 +61,22 @@ function widget(server: Server): Run {
     ).catch((error: { code?: string }) => error.code);
 }
 
+const sandbox: OpenSandbox = (task) => {
+  const { port1, port2 } = new MessageChannel();
+  const self = { onmessage: null as ((event: object) => void) | null, addEventListener() {} };
+  new Function("self", WORKER_SOURCE)(self);
+  // The names of the language are the ones of the test here.
+  self.onmessage?.({ data: task, ports: [port2] });
+  ends.push(() => port1.close());
+  return { port: port1, close: () => {} };
+};
+const words = {
+  ...{ over: "", changes: "", calls: "", questions: "", notHere: "", readOnly: "", failed: "" },
+  wrong: "",
+};
+
 function script(server: Server): Run {
-  const sandbox: OpenSandbox = (task) => {
-    const { port1, port2 } = new MessageChannel();
-    const self = { onmessage: null as ((event: object) => void) | null, addEventListener() {} };
-    new Function("self", WORKER_SOURCE)(self);
-    // The names of the language are the ones of the test here.
-    self.onmessage?.({ data: task, ports: [port2] });
-    ends.push(() => port1.close());
-    return { port: port1, close: () => {} };
-  };
   let work = "";
-  const texts = { over: "", changes: "", calls: "", questions: "", notHere: "", readOnly: "" };
   const memory: Record<string, ScriptFrame> = {};
   return async (code, given) => {
     work = code;
@@ -85,7 +89,7 @@ function script(server: Server): Run {
           try { answer = await run(crm, state, event.given); } catch (error) { answer = error.code; }
           page.stop(JSON.stringify(answer ?? null));`,
         resources: ["globalThis.testState = undefined"],
-        texts: { ...texts, failed: "" },
+        texts: words,
       },
       () => {},
       sandbox,
@@ -172,6 +176,46 @@ describe.each(Object.entries({ widget, script }))("a %s", (_name, way) => {
     expect(await run(update, { id, values: { Subject: "Three" }, seen: null })).toBeUndefined();
   });
 
+  it("writes nothing for an argument that is not what the call takes", async () => {
+    const id = await quote(1);
+    await others.update("Quotes", id, { Subject: "Peer" });
+    // As JSON has no way to carry these, the code itself makes them.
+    for (const work of [
+      `crm.update("Quotes", given.id, { Subject: "Two" }, [{ id: given.id, Subject: "One" }])`,
+      `crm.update("Quotes", given.id, { Subject: "Two" }, undefined)`,
+      `crm.update("Quotes", given.id, { Subject: "Two" }, {})`,
+      `crm.update("Quotes", given.id, { Subject: "Two" }, { records: [{ Subject: "One" }] })`,
+      `crm.update("Quotes", given.id, { Subject: "Two" }, { id: "1", Subject: "Peer" })`,
+      `crm.update("Quotes", given.id, { Subject: "Two" }, { Subject: "Peer" }, 1)`,
+      `crm.update("Quotes", given.id, { Subject: "Two", Description: undefined })`,
+      `crm.update("Quotes", given.id, { Subject: "Two", Adjustment: 1 / 0 })`,
+      `crm.create("Quotes", { Subject: "Two" }, {})`,
+      `crm.get("Quotes")`,
+      `crm.get("Quotes", given.id, 1)`,
+      `crm.search("Quotes", null)`,
+      `crm.search("Quotes", undefined)`,
+    ])
+      expect([work, await run(`await ${work}`, { id })]).toEqual([work, "invalid_request"]);
+    expect((await others.get("Quotes", id)).fields.Subject).toBe("Peer");
+  });
+
+  it("goes on after it put the files in another order", async () => {
+    await addTestFields(ctx, "Accounts", [
+      {
+        ...{ ...fieldBase, apiName: "Choices", label: "Choices", dataType: "multiselectpicklist" },
+        acceptsJsonArray: true,
+        picklist: ["a", "b", "c"].map((name) => ({ displayValue: name, storedValue: name })),
+      },
+    ]);
+    const { id } = await others.create("Accounts", {
+      ...{ Account_Name: "One", Choices: ["a", "b"] },
+    } as never);
+    const work = `await crm.get("Accounts", given.id);
+      const { Choices } = await crm.update("Accounts", given.id, { Choices: ["b", "a"] });
+      return (await crm.update("Accounts", given.id, { Choices: [...Choices, "c"] })).Choices;`;
+    expect(await run(work, { id })).toHaveLength(3);
+  });
+
   it("writes a list back as it read it, but not over somebody else's", async () => {
     await addTestFields(ctx, "Accounts", [
       {
@@ -209,5 +253,71 @@ describe.each(Object.entries({ widget, script }))("a %s", (_name, way) => {
         expect(await run(add, { module, id: other, field, b })).toBe("record_changed");
         expect((await others.get(module, other)).fields[field] ?? []).toHaveLength(theirs.length);
       }
+  });
+});
+
+describe("what a script does on its page", () => {
+  const act = async (code: string) => {
+    const changes: unknown[] = [];
+    const frame = new ScriptFrame(
+      { code, resources: [], texts: { ...words, wrong: "Wrong" } },
+      () => {},
+      sandbox,
+    );
+    const city = { label: "City", type: "text", value: "a", required: false, readOnly: false };
+    const ask = vi.fn(async () => true);
+    const outcome = await frame.fire(
+      { can: ["set", "hide", "require", "lock", "error"], info: {}, fields: { City: city } },
+      {},
+      {
+        changes: (more) => void changes.push(...more),
+        call: async () => ({ value: null }),
+        ask,
+        log: () => {},
+      },
+    );
+    return { outcome, changes, asked: ask.mock.calls.length };
+  };
+
+  it.each([
+    "page.field('City').set(undefined)",
+    "page.field('City').set(0 / 0)",
+    "page.field('City').set(() => 'b')",
+    "page.field('City').require(1)",
+    "page.field('City').lock('yes')",
+    "page.field('City').error()",
+    "page.field('City').error({})",
+    "page.message(5)",
+    "page.message()",
+    "page.message('x'.repeat(1001))",
+    "page.message('a', 'loud')",
+    "await page.confirm()",
+    "await crm.request(undefined)",
+  ])("is refused as a whole for %s", async (code) => {
+    const { outcome, changes, asked } = await act(code);
+    expect(outcome).toMatchObject({ ok: false, failure: { message: "Wrong" }, ended: false });
+    expect([changes, asked]).toEqual([[], 0]);
+    const told = await act(`try { ${code} } catch (error) { page.stop(error.code); }`);
+    expect(told.outcome).toEqual({ ok: true, stop: "invalid_request" });
+  });
+
+  it("is done for what is right", async () => {
+    const { outcome, changes } = await act(`const city = page.field("City");
+      city.set(null).require().lock(false).error("No").error(null);
+      page.message("Done");
+      page.stop();`);
+    expect(outcome).toEqual({ ok: true, stop: "" });
+    expect(changes).toEqual([
+      ["set", "City", null],
+      ["require", "City", true],
+      ["lock", "City", false],
+      ["error", "City", "No"],
+      ["error", "City", null],
+      ["message", "info", "Done"],
+    ]);
+  });
+
+  it("stops the save also when the reason is no text", async () => {
+    expect((await act("page.stop(5)")).outcome).toEqual({ ok: true, stop: "Wrong" });
   });
 });

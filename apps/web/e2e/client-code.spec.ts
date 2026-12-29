@@ -384,7 +384,10 @@ document.getElementById("add").onclick = async () => {
   ignoreFailedResponses(pageErrors, [400, 413]);
 });
 
-test("a widget fills the email window of a record and sends nothing itself", async ({ page }) => {
+test("a widget fills the email window of a record and sends nothing itself", async ({
+  page,
+  pageErrors,
+}) => {
   test.setTimeout(120_000);
   await signUpNewUser(page);
   const org = await createOrganization(page);
@@ -426,8 +429,8 @@ test("a widget fills the email window of a record and sends nothing itself", asy
   expect(await made.json()).toHaveProperty("widget.id");
   const sent: string[] = [];
   page.on("request", (request) => {
-    if (request.method() === "POST" && /\/mail\/(send|outbox)|send_mail/.test(request.url()))
-      sent.push(request.url());
+    const { pathname } = new URL(request.url());
+    if (request.method() === "POST" && pathname === "/crm/v2.2/mail/messages") sent.push(pathname);
   });
   await page.goto(`/crm/${org.slug}/tab/Leads/${lead}`);
   const widget = page.frameLocator("iframe[title^='Letter']").frameLocator("iframe");
@@ -454,4 +457,11 @@ test("a widget fills the email window of a record and sends nothing itself", asy
   await expect(letter.locator("[contenteditable=true]")).toContainText("Dear <b>reader</b>,");
   await page.waitForTimeout(1_000);
   expect(sent).toEqual([]);
+  // The count sees a message that is sent: here by the person, and it goes nowhere.
+  await page.route("**/crm/v2.2/mail/messages", (route) =>
+    route.fulfill({ status: 400, json: { code: "INVALID_DATA", message: "", status: "error" } }),
+  );
+  await letter.getByRole("button", { name: "Send", exact: true }).click();
+  await expect.poll(() => sent).toHaveLength(1);
+  ignoreFailedResponses(pageErrors, [400]);
 });
