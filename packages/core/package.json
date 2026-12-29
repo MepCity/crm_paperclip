@@ -119,6 +119,7 @@
     "./records/named": "./src/records/named.ts",
     "./records/line-items": "./src/records/line-items.ts",
     "./records/decimal": "./src/records/decimal.ts",
+    "./records/exact-fractions": "./src/records/exact-fractions.ts",
     "./records/tax": "./src/records/tax.ts",
     "./records/price-books": "./src/records/price-books.ts",
     "./records/booking": "./src/records/booking.ts",

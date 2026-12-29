@@ -69,6 +69,8 @@ describe("requirements", () => {
     expect(measured("average", rows, may)).toBe(0.15);
     expect(measured("sum", [], may)).toBe(0);
     expect(measured("average", [], may)).toBeNull();
+    const halves = [1, 1.01].map((value) => ({ day: may.from, value }));
+    expect(measured("average", halves, may)).toBe(1.01);
   });
   it("meets a least and a most, and no average of nothing", () => {
     expect(isMet(100, { min: 100, max: null })).toBe(true);

@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { formatDateTime, formatNumber, formatOptionsFromOrganization, formatTime } from "./index";
 import { DOTTED_DAY_FIRST_FORMAT } from "./organization";
-import { countryFormats, countryOptions, withPersonalFormat } from "./personal";
+import {
+  countryFormats,
+  countryOptions,
+  formatPersonName,
+  NAME_ORDER_IDS,
+  personNameSortKey,
+  withoutSalutation,
+  withPersonalFormat,
+} from "./personal";
 
 const organization = formatOptionsFromOrganization(DOTTED_DAY_FIRST_FORMAT);
 const instant = "2026-11-25T18:05:00Z";
@@ -49,5 +57,27 @@ describe("countryFormats", () => {
 
   it("maps every listed country onto an offered format", () => {
     for (const { code } of countryOptions("en")) expect(() => countryFormats(code)).not.toThrow();
+  });
+});
+
+describe("the name of a person", () => {
+  it("loses its salutation in the order it is shown in, whatever the parts are", () => {
+    const words = ["X", "Y", "X Y", "", "-None-"];
+    for (const nameOrder of NAME_ORDER_IDS)
+      for (const salutation of words)
+        for (const first of words)
+          for (const last of words) {
+            const parts = { salutation, first, last };
+            const bare = formatPersonName({ first, last }, nameOrder);
+            const name = formatPersonName(parts, nameOrder);
+            expect(withoutSalutation(name, parts, nameOrder)).toBe(bare || name);
+          }
+  });
+
+  it("takes a name for no choice only where the salutation is asked for", () => {
+    const parts = { salutation: "-None-", first: "Ada", last: "-None-" };
+    expect(formatPersonName(parts)).toBe("Ada -None-");
+    expect(formatPersonName({ last: "-None-" }, "last-first-salutation")).toBe("-None-");
+    expect(personNameSortKey(parts, "last-first")).toBe("-None- Ada");
   });
 });

@@ -277,6 +277,8 @@ export async function eachRow<T, R>(
 
 export interface CandidateSource {
   module: ListedModule;
+  /** The fields that the reader sees as they are stored. */
+  plain: ReadonlySet<string>;
   rows: Rows;
   /** The module that a lookup names, with its records. */
   target(module: string): (FixtureReferenceModule & { rows: Rows }) | undefined;
@@ -337,8 +339,7 @@ function leafCandidates(source: CandidateSource, leaf: Leaf): RecordData[] | und
     return isCalculated(field) || source.module.retired.has(name)
       ? undefined
       : linkCandidates(source, field, value);
-  if (!INDEXED_TYPES.has(field.dataType) || !storedAsShown(source.module).has(name))
-    return undefined;
+  if (!INDEXED_TYPES.has(field.dataType) || !source.plain.has(name)) return undefined;
   if ((typeof value !== "string" && typeof value !== "number") || value === "") return undefined;
   return withValue(source.rows, name, value);
 }

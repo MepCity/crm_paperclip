@@ -12,6 +12,7 @@ import type { AccessLevel, AccessSnapshot, ModuleAction, RecordOperation } from 
 import { configures } from "../access-gate";
 import { closesModule, closesRight } from "../apps/model";
 import { errorText, ForbiddenError, NotFoundError, RecordLockedError } from "../errors";
+import { NAME_PART_FIELDS } from "../format";
 import { coveringMasks, withMasks } from "../masking/access";
 import type { FieldMask } from "../masking/model";
 import type { Criteria, FieldValue, SortSpec } from "./contract";
@@ -200,8 +201,12 @@ export function createRecordAccessChecker(
     | {
         parent: string;
         value: string;
-        sources: ReadonlyMap<string, string>;
+        sources: ReadonlyMap<string, readonly string[]>;
         gathered: ReadonlyMap<string, readonly string[]>;
+        /** Columns with values of another definition: what went into those is not known. */
+        unknown?: ReadonlySet<string>;
+        /** The modules that something could have been worked out from. */
+        modules: readonly string[];
       }
     | undefined,
 ): RecordAccessChecker {
@@ -222,7 +227,8 @@ export function createRecordAccessChecker(
     if (history) {
       const parent =
         mode === "hidden" ? checker.absentFields(history.parent) : collect(history.parent, mode);
-      for (const [name, source] of history.sources) if (parent.has(source)) found.add(name);
+      for (const [name, sources] of history.sources)
+        if (sources.some((source) => parent.has(source))) found.add(name);
     }
     return found;
   };
@@ -232,7 +238,7 @@ export function createRecordAccessChecker(
     if (!history) return coveringMasks(snapshot, module, shown);
     const parents = coveringMasks(snapshot, history.parent, shown || !snapshot.ways?.length);
     const masks = new Map(coveringMasks(snapshot, module, shown));
-    for (const [name, source] of history.sources) {
+    for (const [name, [source = name]] of history.sources) {
       const mask = parents.get(source);
       if (mask) masks.set(name, snapshot.ways?.length ? mask : { ...mask, open: false });
     }
@@ -251,9 +257,16 @@ export function createRecordAccessChecker(
     for (const name of cover(module).keys()) hidden.add(name);
     // A history keeps what all records came to. The record itself counts only those its reader
     // may see, so the kept value is for those who see every one of them.
-    for (const [name, sources] of historyOf?.(module)?.gathered ?? [])
-      if (!sources.every(seesAll)) hidden.add(name);
+    const history = historyOf?.(module);
+    for (const [name, sources] of history?.gathered ?? [])
+      if (!sources.every((source) => seesAll(source) && !hidesNames(source))) hidden.add(name);
+    if (history?.unknown?.size && !seesEverything(history.modules))
+      for (const name of history.unknown) hidden.add(name);
     return hidden;
+  };
+  const hidesNames = (module: string): boolean => {
+    const hidden = unreadable(module);
+    return Object.values(NAME_PART_FIELDS).some((name) => hidden.has(name));
   };
   const absentCache = new Map<string, ReadonlySet<string>>();
   /** Whether nobody may read the record this way, or the one that a note or file belongs to. */
@@ -332,6 +345,14 @@ export function createRecordAccessChecker(
       (!snapshot.teamModules?.get(module)?.requests &&
         isCatalogueModule(catalogueNameOf(module)) &&
         recordLevel(snapshot, catalogueNameOf(module), null) !== "none"));
+  /** Whether nothing at all is kept from the viewer: no record, no field and no value. */
+  const seesEverything = (modules: readonly string[]) =>
+    modules.every(seesAll) &&
+    ![...(snapshot.withheld?.values() ?? [])].some(({ size }) => size) &&
+    ![...(snapshot.masks?.values() ?? [])].some((own) => [...own.values()].some((m) => !m.open)) &&
+    ![...(snapshot.fieldAccess ?? [])].some(([module, own]) =>
+      [...own.keys()].some((field) => permittedAccess(snapshot, module, field) === "hidden"),
+    );
   const checker: RecordAccessChecker = {
     level,
     viewer: {

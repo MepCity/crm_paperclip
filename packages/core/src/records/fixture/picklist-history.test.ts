@@ -316,6 +316,153 @@ describe("picklist history", () => {
       });
   });
 
+  it("keeps values of an earlier formula from whoever does not see everything", async () => {
+    const ctx = { orgId: randomUUID(), orgSlug: "h", orgName: "H", userId: "owner", role: "admin" };
+    const owner = createFixtureRecordService(ctx as OrgContext);
+    const total = { ...fieldBase, readOnly: true, massUpdate: false };
+    const formula = (apiName: string, expression: string) => ({
+      ...total,
+      ...{ apiName, label: apiName, dataType: "double" },
+      formula: { expression, blank: "empty" },
+    });
+    await addTestFields(ctx as OrgContext, "Accounts", [
+      picklist,
+      {
+        ...total,
+        ...{ apiName: "Total", label: "Total", dataType: "currency" },
+        rollup: { module: "Deals", field: "Account_Name", function: "sum", aggregate: "Amount" },
+      },
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: a formula names its fields this way
+      formula("Changed", "${Total} * 2"),
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: a formula names its fields this way
+      formula("Hidden_Field", "${Employees} + 1"),
+      formula("Untouched", "3 + 4"),
+    ] as NewField[]);
+    const patch = async (name: string, properties: object) => {
+      const { fields, revision } = await owner.getModuleProjection("Accounts");
+      const idOf = (apiName: string) => fields.find((one) => one.apiName === apiName)?.id ?? "";
+      await new CustomizationService(ctx as OrgContext, fixtureCustomizationPort(), true).execute(
+        "Accounts",
+        {
+          expectedRevision: revision,
+          command: {
+            type: "field.patch",
+            fieldId: idOf(name),
+            properties:
+              name === "Resolution"
+                ? {
+                    historyTracking: {
+                      enabled: true,
+                      label: "Resolution History",
+                      fields: ["Changed", "Hidden_Field", "Untouched"].map(idOf),
+                    },
+                  }
+                : properties,
+          },
+        } as Parameters<CustomizationService["execute"]>[1],
+        ["field.patch"],
+      );
+    };
+    await patch("Resolution", {});
+    const account = await owner.create("Accounts", { Account_Name: "Example", Employees: 41 });
+    await owner.create("Deals", {
+      Deal_Name: "Secret",
+      Account_Name: { module: "Accounts", id: account.id },
+      Stage: "Qualification",
+      Closing_Date: "2027-01-31",
+      Amount: 123.45,
+    });
+    await owner.update("Accounts", account.id, { Resolution: "open" });
+    const old = { Changed: 246.9, Hidden_Field: 42, Untouched: 7 };
+    expect((await owner.list(name, query)).records[0]?.fields).toMatchObject(old);
+    for (const field of ["Changed", "Hidden_Field"])
+      await patch(field, { formula: { expression: "1 + 1", blank: "empty" } });
+
+    const reader = (
+      deals: "private" | "public_read",
+      kind: "standard" | "administrator" = "standard",
+    ) =>
+      createFixtureRecordService({ ...ctx, userId: "reader", role: "member" } as OrgContext, {
+        access: async () =>
+          buildAccessSnapshot({
+            ...{ orgId: ctx.orgId, userId: "reader", version: 1, roles: [] },
+            fieldRows: [{ module: "Accounts", field: "Employees", access: "hidden" }],
+            profile: { id: "profile", kind, permissions: standardPermissions() },
+            ...{ members: [], groupMembers: [], rules: [] },
+            defaults: [
+              { module: "Accounts", level: "public_read" },
+              { module: "Deals", level: deals },
+            ],
+          }),
+      });
+    for (const limited of [reader("private"), reader("public_read")]) {
+      expect((await limited.get("Accounts", account.id)).fields).toMatchObject({
+        Changed: 2,
+        Hidden_Field: 2,
+        Untouched: 7,
+      });
+      const [seen] = (await limited.list(name, query)).records;
+      expect(seen?.fields).toMatchObject({ Resolution: "open", Untouched: 7 });
+      for (const column of ["Changed", "Hidden_Field"]) {
+        expect(seen?.fields).not.toHaveProperty(column);
+        await expect(
+          limited.list(name, {
+            ...query,
+            filters: { field: column, comparator: "greater_than", value: 1 },
+          }),
+        ).rejects.toMatchObject({ code: "field_forbidden" });
+      }
+      expect(JSON.stringify(seen)).not.toContain("workedOut");
+    }
+    const all = (await reader("private", "administrator").list(name, query)).records[0];
+    expect(all?.fields).toMatchObject(old);
+    expect(JSON.stringify(all)).not.toContain("workedOut");
+  });
+
+  it("follows the fields of the deal in the fixed columns of the stage history", async () => {
+    const ctx = { orgId: randomUUID(), orgSlug: "h", orgName: "H", userId: "owner", role: "admin" };
+    const owner = createFixtureRecordService(ctx as OrgContext);
+    const account = await owner.create("Accounts", { Account_Name: "Example" });
+    const deal = await owner.create("Deals", {
+      Deal_Name: "Big",
+      Account_Name: { module: "Accounts", id: account.id },
+      Stage: "Qualification",
+      Closing_Date: "2027-01-31",
+      Amount: 5000,
+    });
+    await owner.update("Deals", deal.id, { Stage: "Needs Analysis" });
+    const hidden = ["Amount", "Expected_Revenue", "Closing_Date"];
+    const reader = createFixtureRecordService(
+      { ...ctx, userId: "reader", role: "member" } as OrgContext,
+      {
+        access: async () =>
+          buildAccessSnapshot({
+            ...{ orgId: ctx.orgId, userId: "reader", version: 1, roles: [] },
+            fieldRows: hidden.map((field) => ({ module: "Deals", field, access: "hidden" })),
+            profile: { id: "profile", kind: "standard", permissions: standardPermissions() },
+            ...{ members: [], groupMembers: [], rules: [] },
+            defaults: [{ module: "Deals", level: "public_read" }],
+          }),
+      },
+    );
+    const [view] = await owner.listViews("DealHistory");
+    const stages = { viewId: view?.id ?? "", page: 1, perPage: 10 };
+    const full = (await owner.list("DealHistory", stages)).records.find(
+      ({ fields }) => (fields.Potential_Name as { id?: string })?.id === deal.id,
+    );
+    expect(full?.fields).toMatchObject({ Amount: 5000 });
+    const seen = await reader.get("DealHistory", full?.id ?? "");
+    expect(seen.fields).toHaveProperty("Stage");
+    const columns = (await reader.getModule("DealHistory")).fields.map(({ apiName }) => apiName);
+    for (const field of hidden) {
+      expect(seen.fields).not.toHaveProperty(field);
+      expect(columns).not.toContain(field);
+      await expect(
+        reader.list("DealHistory", { ...stages, sort: { field, order: "desc" } }),
+      ).rejects.toMatchObject({ code: "field_forbidden" });
+    }
+  });
+
   it("retains history on parent restore and masks copied values using the parent profile", async () => {
     const { ctx, service, configure, list } = await setup();
     await configure(true);

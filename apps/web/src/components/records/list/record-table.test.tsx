@@ -96,8 +96,8 @@ function Harness({
       wrapText={wrapText}
       emptyMessage={emptyMessage}
       settings={settings}
-      {...extra}
       format={DEFAULT_FORMAT}
+      {...extra}
       footer={{
         total: records.length,
         page: 1,
@@ -850,4 +850,34 @@ test("wraps cells completely without line clamping, breaks emails anywhere, leav
   expect(values[1]?.className).not.toContain("line-clamp-2");
   expect(values[1]?.className).toContain("break-all");
   expect(values[1]?.firstElementChild?.className).toContain("break-all");
+});
+
+test("shows a name without its salutation, in the order of the reader, and keeps such surnames", () => {
+  const person = (id: string, Full_Name: string, parts: readonly (string | null)[]) => {
+    const [Salutation = null, First_Name = null, Last_Name = null] = parts;
+    return { id, fields: { Full_Name, Salutation, First_Name, Last_Name } };
+  };
+  const shown = (records: readonly RecordData[], format = DEFAULT_FORMAT) => {
+    render(<Harness records={records} extra={{ format }} />);
+    const names = records.map(({ id }) => {
+      const cell = document.querySelector(`[data-part="value"] a[href$="${id}"]`);
+      return cell?.textContent;
+    });
+    cleanup();
+    return names;
+  };
+  expect(
+    shown([
+      person("p1", "Deniz Sayın", [null, "Deniz", "Sayın"]),
+      person("p2", "Deniz Bay", ["-None-", "Deniz", "Bay"]),
+      person("p3", "Mr. Deniz Sayın", ["Mr.", "Deniz", "Sayın"]),
+      person("p4", "Sayın Deniz Sayın", ["Sayın", "Deniz", "Sayın"]),
+    ]),
+  ).toEqual(["Deniz Sayın", "Deniz Bay", "Deniz Sayın", "Deniz Sayın"]);
+  expect(
+    shown([person("p5", "Bay Deniz Bay", ["Bay", "Deniz", "Bay"])], {
+      ...DEFAULT_FORMAT,
+      nameOrder: "last-first-salutation",
+    }),
+  ).toEqual(["Bay Deniz"]);
 });

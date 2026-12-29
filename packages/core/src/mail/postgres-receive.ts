@@ -203,7 +203,8 @@ export async function chargeMailboxReceive(box: ConnectorMailbox, cost: number) 
 }
 
 /** A message that is here, or that must not come (back): also by the address, which the mailbox
- *  can leave and return to with another account. */
+ *  can leave and return to with another account. An older mark whose address nobody can tell any
+ *  more holds for every account of the mailbox: an erased message must not return. */
 export async function knownGmailMessage(box: ReceivingMailbox, id: string) {
   const { rows } = await db(box.organizationId, (tx) =>
     tx.execute(sql`
@@ -211,7 +212,8 @@ export async function knownGmailMessage(box: ReceivingMailbox, id: string) {
       AND mailbox_id = ${box.id} AND gmail_account = ${box.account} AND gmail_message_id = ${id}
     UNION ALL SELECT message_key FROM mail_receive_skips WHERE organization_id = ${box.organizationId}
       AND mailbox_id = ${box.id} AND message_key = ${id}
-      AND (account = ${box.account} OR mailbox_address = lower(btrim(${box.address})))`),
+      AND (account = ${box.account} OR mailbox_address IS NULL
+        OR mailbox_address = lower(btrim(${box.address})))`),
   );
   return rows.length > 0;
 }

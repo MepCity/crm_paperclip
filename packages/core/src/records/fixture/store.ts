@@ -642,13 +642,19 @@ export class FixtureStore {
 
   /**
    * Adds writes to other tables to the running unit: they are stored with it or not at all. Only
-   * for the unit's own work, once per unit.
+   * for the unit's own work, in the order in which they were added.
    */
   alsoInCommit(work: CommitWork): void {
     const unit = this.unit();
-    if (!unit || !this.persistence || unit.also)
-      throw new Error("Only one unit of a stored organization takes other writes along.");
-    unit.also = work;
+    if (!unit || !this.persistence)
+      throw new Error("Only a unit of a stored organization takes other writes along.");
+    const before = unit.also;
+    unit.also = before
+      ? async (tx) => {
+          await before(tx);
+          await work(tx);
+        }
+      : work;
   }
 
   /** Source values replace earlier activity touches in the same import unit. */

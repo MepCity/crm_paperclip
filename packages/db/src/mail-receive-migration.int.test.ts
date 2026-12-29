@@ -1,10 +1,10 @@
 import { randomBytes } from "node:crypto";
-import { copyFile, mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { copyFile, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import pg from "pg";
 import { expect, inject, it } from "vitest";
-import { defaultMigrationsDir, runOwnerMigrations } from "./migrate";
+import { defaultMigrationsDir, readMigration, runOwnerMigrations } from "./migrate";
 import { dropDatabase, withDatabase } from "./testing";
 
 const RECEIVE = "0378_mail_receive.sql";
@@ -85,14 +85,45 @@ it("updates an older database whose records hold long texts with an at sign", as
   });
 });
 
+/** The function and the index as the database has them. */
+const shapeOf = async (db: pg.Client) =>
+  (
+    await db.query(`select pg_get_functiondef('mail_record_address_candidates'::regproc) as function,
+        pg_get_indexdef(i.indexrelid) as index, i.indisvalid as valid,
+        (select count(*)::int from pg_index where indrelid = i.indrelid) as indexes
+      from pg_index i where i.indexrelid = 'mail_records_address_idx'::regclass`)
+  ).rows[0];
+
 it("goes on from a database that has run the first form of the migration", async () => {
+  const present: { shape?: unknown } = {};
   await olderDatabase(async ({ db, dir, migrate }) => {
-    await addPerson(db, { Email: "one@example.test" });
     await rest(dir);
     await migrate();
-    await db.query("update crm_migrations set hash = $1 where name = $2", [FIRST_HASH, RECEIVE]);
-    expect(await migrate()).toEqual([]);
+    present.shape = await shapeOf(db);
+  });
+  await olderDatabase(async ({ db, dir, migrate }) => {
+    const first = await readMigration(RECEIVE, FIRST_HASH);
+    expect(first).not.toContain("supersedes");
+    await writeFile(join(dir, RECEIVE), first ?? "");
+    expect(await migrate()).toEqual([RECEIVE]);
+    // The first form took every text with an at sign for an address.
+    await addPerson(db, {
+      Email: "one@example.test",
+      Description: `me@example.test ${"x".repeat(400)}`,
+    });
+    const candidates = `select mail_record_address_candidates(data->'fields') as found
+      from record_store_entries`;
+    expect((await db.query(candidates)).rows[0].found).toHaveLength(2);
+    expect(await shapeOf(db)).not.toEqual(present.shape);
+
+    await rest(dir);
+    const later = await migrate();
+    expect(later).toContain(LIMIT);
+    expect(later).not.toContain(RECEIVE);
+    expect(await shapeOf(db)).toEqual(present.shape);
+    expect((await db.query(candidates)).rows[0].found).toEqual(["one@example.test"]);
     expect(await found(db)).toEqual(["one"]);
+    expect(await migrate()).toEqual([]);
     // Any other text of the file is still an edit.
     await db.query("update crm_migrations set hash = $1 where name = $2", [
       "0".repeat(64),
@@ -136,13 +167,4 @@ it("gives messages that were kept away before the address of their mailbox", asy
       { message_key: "unknown", mailbox_address: null },
     ]);
   });
-});
-
-it("makes the same function and index as the first form followed by its correction", async () => {
-  const body = (text: string) =>
-    /FUNCTION mail_record_address_candidates[\s\S]*?\$\$;/.exec(text)?.[0].replace(/\s+/g, " ");
-  const [first, second] = await Promise.all(
-    [RECEIVE, LIMIT].map((file) => readFile(join(defaultMigrationsDir, file), "utf8")),
-  );
-  expect(body(first ?? "")).toBe(body(second ?? ""));
 });

@@ -13,7 +13,27 @@ export type MigrationResult = { applied: string[]; skipped: string[] };
 
 /** `-- supersedes: <sha256>` in a migration: earlier forms of it that databases may have run. */
 const supersedes = (contents: string) =>
-  [...contents.matchAll(/^-- supersedes: ([0-9a-f]{64})$/gm)].map((match) => match[1]);
+  [...contents.matchAll(/^-- supersedes: ([0-9a-f]{64})$/gm)].map((match) => match[1] ?? "");
+const hashOf = (contents: string) => createHash("sha256").update(contents).digest("hex");
+const accepts = (contents: string, hash: string) =>
+  hash === hashOf(contents) || supersedes(contents).includes(hash);
+
+/**
+ * The migration `name` in the form with this hash: the present one or one that it supersedes,
+ * which stays in `superseded/`. Undefined when databases with this form cannot be continued here.
+ */
+export async function readMigration(
+  name: string,
+  hash: string,
+  dir: string = defaultMigrationsDir,
+): Promise<string | undefined> {
+  const read = (file: string) => readFile(`${dir}/${file}`, "utf8").catch(() => undefined);
+  const present = await read(name);
+  if (present === undefined || !accepts(present, hash)) return undefined;
+  if (hashOf(present) === hash) return present;
+  const former = await read(`superseded/${hash}.sql`);
+  return former !== undefined && hashOf(former) === hash ? former : undefined;
+}
 
 /**
  * Applies the `*.sql` files of `dir` in file-name order, each in its own transaction.
@@ -52,10 +72,10 @@ export async function runMigrations(
     const result: MigrationResult = { applied: [], skipped: [] };
     for (const file of files) {
       const contents = await readFile(`${dir}/${file}`, "utf8");
-      const hash = createHash("sha256").update(contents).digest("hex");
+      const hash = hashOf(contents);
       const previous = done.get(file);
       if (previous !== undefined) {
-        if (previous !== hash && !supersedes(contents).includes(previous)) {
+        if (!accepts(contents, previous)) {
           throw new Error(`migration ${file} was edited after it was applied; add a new migration`);
         }
         result.skipped.push(file);

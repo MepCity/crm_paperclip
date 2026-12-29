@@ -1,6 +1,7 @@
 // biome-ignore-all lint/suspicious/noTemplateCurlyInString: a formula names its fields this way
 import { describe, expect, it } from "vitest";
 import type { FieldDataType, FieldDefinition, FieldValue } from "../contract";
+import { digitsFrom, exactFloor, exactOf, exactOver, exactRound } from "../exact-fractions";
 import { compileFormula, FORMULA_FUNCTIONS, FormulaError, type FormulaFormat } from ".";
 
 const make = (apiName: string, dataType: FieldDataType, more = {}): FieldDefinition => ({
@@ -40,6 +41,8 @@ const result = (
     given,
     options,
   );
+/** Digits as a formula writes them, without an exponent. */
+const text = (value: number) => value.toFixed(9);
 const refused = (expression: string, dataType: FieldDataType = "double") => {
   try {
     compileFormula({ dataType }, { expression, blank: "empty" }, fields, "Leads");
@@ -81,6 +84,33 @@ describe("a formula", () => {
     expect(result(expression)).toBe(expected);
   });
 
+  it("agrees with exact fractions in every function of numbers", () => {
+    const { digits, amount } = digitsFrom(20261230);
+    const [A, B] = ["${A}", "${B}"];
+    const share = `${A} / ${B}`;
+    for (let turn = 0; turn < 400; turn++) {
+      const [a, b] = [amount(), amount() || 3];
+      const places = digits(10);
+      const quotient = exactOver(exactOf(a), exactOf(b));
+      const [top, bottom] = quotient;
+      const given = { ...values, A: a, B: b };
+      const whole = (expression: string) =>
+        // Compared inside the formula, before anything is rounded for the field.
+        result(`If(${expression}, 1, 0)`, "double", {}, given);
+      expect(whole(`Floor(${share}) == ${exactFloor(quotient)}`)).toBe(1);
+      expect(whole(`Ceil(${share}) == ${-exactFloor([-top, bottom])}`)).toBe(1);
+      expect(
+        whole(`Round(${share}, ${places}) == ${text(exactRound(quotient, places, "up"))}`),
+      ).toBe(1);
+      expect(whole(`Round(${A}, ${places}) == ${text(exactRound(exactOf(a), places, "up"))}`)).toBe(
+        1,
+      );
+      expect(whole(`Abs(${share}) * Abs(${B}) == Abs(${A})`)).toBe(1);
+      expect(whole(`Max(${share}, ${B}) + Min(${share}, ${B}) == ${share} + ${B}`)).toBe(1);
+      expect(whole(`IsNegative(${share})`)).toBe(top < 0n ? 1 : 0);
+    }
+  });
+
   it.each<[string, FieldValue]>([
     ["0.35 * 0.1", 0.04],
     ["0.29 * 1.5", 0.44],
@@ -95,6 +125,16 @@ describe("a formula", () => {
     ["If(0.1 + 0.2 == 0.3 && 1 / 3 * 3 == 1, 1, 2)", 1],
     ["If(0.1 * 3 <= 0.3 && 0.3 < 0.1 + 0.2 + 0.000000001, 1, 2)", 1],
     ["1 % 0.1 * 100 + -7 % 4", -3],
+    ["Floor(Abs(1 / 3) * 3)", 1],
+    ["If(Max(1 / 3, 0) * 3 == 1, 1, 0)", 1],
+    ["If(Min(-1 / 3, 0) * -3 == 1, 1, 0)", 1],
+    ["Abs(-1 / 3) * 3 / 200", 0.01],
+    ["Ceil(1 / 3 * 3) + Floor(-1 / 3 * 3)", 0],
+    ["Round(1 / 3 * 4.5) + Round(-1 / 3 * 4.5)", 1],
+    ["Round(100000.00499999999, 2)", 100_000],
+    ["If(IsPositive(1 / 3 - 0.3333333333333333333333), 1, 0)", 1],
+    ["If(IsNegative(0.1 + 0.2 - 0.3) || IsPositive(0.1 + 0.2 - 0.3), 1, 0)", 0],
+    ["Len(Substring('abcdef', 1 / 3 * 3 + 1, 0.1 * 3 * 10))", 3],
     ["2 / 3", 0.67],
     ["-2 / 3", -0.67],
     ["5 / 0", null],

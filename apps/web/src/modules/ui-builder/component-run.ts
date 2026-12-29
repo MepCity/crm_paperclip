@@ -45,6 +45,14 @@ export class ComponentRun {
   private readonly filled = new Set<string>();
   /** A draft can have queries that start each other; those wait for a button. */
   private readonly circling: ReadonlySet<string>;
+  /** Every query one builds on, directly or through others and the rows chosen from them. */
+  private readonly below: ReadonlyMap<string, readonly ComponentQuery[]>;
+  /** The ones whose answer it has to wait for. */
+  private readonly awaited: ReadonlyMap<string, readonly ComponentQuery[]>;
+  /** The query each table shows. */
+  private readonly shownBy: ReadonlyMap<string, ComponentQuery>;
+  /** What the query of a table stood on when a row was chosen from it. */
+  private readonly chosenFrom = new Map<string, string>();
   private running = false;
   private user: Row = {};
   private snap: RunSnapshot;
@@ -59,6 +67,33 @@ export class ComponentRun {
     this.user = user;
     this.circling = new Set(
       componentProblems(definition).flatMap(({ code, name }) => (code === "loop" ? [name] : [])),
+    );
+    const named = new Map(definition.queries.map((query) => [query.name, query]));
+    this.shownBy = new Map(
+      elementsOf(definition.design).flatMap(({ element }) => {
+        if (element.kind !== "table") return [];
+        const query = named.get(element.query);
+        return query ? [[element.key, query] as const] : [];
+      }),
+    );
+    const heads = new Map(
+      definition.queries.map(({ name, params }) => [
+        name,
+        [
+          ...new Set(
+            Object.values(params).flatMap((text) => pathsIn(text).map(([head]) => String(head))),
+          ),
+        ],
+      ]),
+    );
+    this.below = this.reached((name) =>
+      (heads.get(name) ?? []).flatMap((head) => named.get(head) ?? this.shownBy.get(head) ?? []),
+    );
+    // A query that a button starts keeps its answer, so nothing waits for what is behind it.
+    const passes = (name: string) => named.get(name)?.run === "auto" && !this.circling.has(name);
+    this.awaited = this.reached(
+      (name) => (heads.get(name) ?? []).flatMap((head) => named.get(head) ?? []),
+      passes,
     );
     this.snap = this.with({
       inputs: this.startValues(),
@@ -99,7 +134,9 @@ export class ComponentRun {
   }
   private change(next: Partial<Omit<RunSnapshot, "scope">>) {
     this.snap = this.with({ ...this.snap, ...next });
-    this.follow();
+    // A row that is let go of can be what another query is asked with.
+    do this.follow();
+    while (this.released());
     for (const listener of this.listeners) listener();
   }
 
@@ -135,25 +172,55 @@ export class ComponentRun {
       Object.entries(params).map(([name, text]) => [name, fillTemplate(text, this.snap.scope)]),
     );
   }
-  /** Whether a query this one builds on, directly or through others, has yet to answer. */
-  private waits({ name, params }: ComponentQuery): boolean {
-    return Object.values(params)
-      .flatMap(pathsIn)
-      .some(([head]) => {
-        if (head === name) return false;
-        if (this.snap.answers[String(head)]?.loading) return true;
-        const above = this.definition.queries.find((query) => query.name === head);
-        return above?.run === "auto" && !this.circling.has(above.name) && this.waits(above);
-      });
-  }
-  /** The rows a query showed are no longer the ones to choose from. */
-  private unselected(name: string): RunSnapshot["selected"] {
-    const shown = elementsOf(this.definition.design).flatMap(({ element }) =>
-      element.kind === "table" && element.query === name ? [[element.key, null] as const] : [],
+  /** For every query the others that `next` leads to, each of them once. */
+  private reached(
+    next: (name: string) => readonly ComponentQuery[],
+    passes: (name: string) => boolean = () => true,
+  ): ReadonlyMap<string, readonly ComponentQuery[]> {
+    return new Map(
+      this.definition.queries.map(({ name }) => {
+        const found = new Set<ComponentQuery>();
+        const from = [name];
+        for (const at of from)
+          for (const query of next(at)) {
+            if (query.name === name || found.has(query)) continue;
+            found.add(query);
+            if (passes(query.name)) from.push(query.name);
+          }
+        return [name, [...found]] as const;
+      }),
     );
-    return { ...this.snap.selected, ...Object.fromEntries(shown) };
   }
-  /** From here on an answer still under way counts for nothing, nor does a row chosen before. */
+  /** Whether a query this one builds on, directly or through others, has yet to answer. */
+  private waits({ name }: ComponentQuery): boolean {
+    return (this.awaited.get(name) ?? []).some((query) => this.snap.answers[query.name]?.loading);
+  }
+  /**
+   * What the rows of a query stand on: which answer it shows and what it and the queries below it
+   * are asked with. The rows of a query that a button starts stay the ones that were asked for,
+   * whatever is typed since.
+   */
+  private basis(query: ComponentQuery): string {
+    return JSON.stringify(
+      [query, ...(this.below.get(query.name) ?? [])].map((one) => [
+        this.latest.get(one.name) ?? 0,
+        this.snap.answers[one.name]?.loading,
+        one.run === "auto" ? this.params(one) : null,
+      ]),
+    );
+  }
+  /** Lets go of the rows whose table shows, or is about to show, something else. */
+  private released(): boolean {
+    const gone = Object.entries(this.snap.selected).filter(([key, chosen]) => {
+      const query = chosen && this.shownBy.get(key);
+      return query && this.chosenFrom.get(key) !== this.basis(query);
+    });
+    if (!gone.length) return false;
+    const none = Object.fromEntries(gone.map(([key]) => [key, null]));
+    this.snap = this.with({ ...this.snap, selected: { ...this.snap.selected, ...none } });
+    return true;
+  }
+  /** From here on an answer still under way counts for nothing. */
   private hold(name: string) {
     this.outdate(name);
     clearTimeout(this.timers.get(name));
@@ -161,7 +228,6 @@ export class ComponentRun {
     this.snap = this.with({
       ...this.snap,
       answers: { ...this.snap.answers, [name]: { ...answer, loading: true } },
-      selected: this.unselected(name),
     });
   }
 
@@ -202,29 +268,24 @@ export class ComponentRun {
     const turn = this.outdate(name);
     const params = this.params(query);
     if (this.asked.has(name)) this.asked.set(name, JSON.stringify(params));
-    const set = (answer: Partial<Answer>, more: Partial<RunSnapshot> = {}) =>
+    const set = (answer: Partial<Answer>) =>
       this.change({
         answers: {
           ...this.snap.answers,
           [name]: { ...(this.snap.answers[name] ?? NOTHING), ...answer },
         },
-        ...more,
       });
-    set({ loading: true }, { selected: this.unselected(name) });
+    set({ loading: true });
     try {
       const result = await this.ask(query, params);
       if (this.latest.get(name) !== turn) return;
       const rows = result.rows.map((row) =>
         Object.fromEntries(result.columns.map(({ key }, index) => [key, row[index] ?? null])),
       );
-      // A row chosen while waiting belongs to the answer before.
-      set({ loading: false, failed: null, result, rows }, { selected: this.unselected(name) });
+      set({ loading: false, failed: null, result, rows });
     } catch (error) {
       if (this.latest.get(name) !== turn) return;
-      set(
-        { loading: false, failed: { message: this.failure(error) }, result: null, rows: [] },
-        { selected: this.unselected(name) },
-      );
+      set({ loading: false, failed: { message: this.failure(error) }, result: null, rows: [] });
     }
   }
   /** Asks again after something changed that no value shows, such as a new record. */
@@ -257,6 +318,8 @@ export class ComponentRun {
     this.change({ inputs: { ...this.snap.inputs, [input]: next } });
   }
   select(key: string, id: string, row: Row) {
+    const query = this.shownBy.get(key);
+    if (query) this.chosenFrom.set(key, this.basis(query));
     this.change({ selected: { ...this.snap.selected, [key]: { id, row } } });
   }
 }

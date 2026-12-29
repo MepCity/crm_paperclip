@@ -1,5 +1,6 @@
+import type { OrgTransaction } from "@crm/db/tenancy";
 import type { ActionItem } from "../automation/model";
-import type { RecordData, RecordInput } from "./contract";
+import type { RecordData } from "./contract";
 
 /** A user write on one record. */
 export interface RecordWriteEvent {
@@ -51,13 +52,15 @@ export interface WriterRights {
   assertCreatable(module: string): Promise<void>;
 }
 
-/** An update that is about to be made. */
-export interface PlannedChange {
-  module: string;
-  ids: readonly string[];
-  input: RecordInput;
-  rights: WriterRights;
+/** What else belongs to a write: done with it, with the writer's rights, or neither is done. */
+export interface WriteCompanion {
+  /** Records that go with the write. The writer's right to delete them has been checked. */
+  remove: readonly { module: string; ids: readonly string[] }[];
+  /** Stored with the records in one transaction; not called where records are not stored. */
+  alongside?: (tx: OrgTransaction) => Promise<void>;
 }
+
+export type WrittenRecord = Pick<RecordWriteEvent, "module" | "kind" | "record" | "previous">;
 
 export type WriteOrigin = Readonly<Record<string, string | readonly string[]>>;
 
@@ -81,10 +84,15 @@ export interface RecordWriteObserver {
     fields?: readonly string[];
   }): Promise<void>;
   /**
-   * Refuses an update that would make the observer do to other records what the writer may not do
-   * to them. Runs before the write.
+   * Whether a write of any kind reaches further than its record. Asked once for every written
+   * record, so it only looks at the event.
    */
-  assertChange?(change: PlannedChange): Promise<void>;
+  reaches?(event: WrittenRecord): boolean;
+  /**
+   * What goes with the writes that `reaches` named. Refuses when the writer may not do it. No
+   * other write gets between this, the writes and what goes with them.
+   */
+  companion?(events: readonly WrittenRecord[], rights: WriterRights): Promise<WriteCompanion>;
   /**
    * Work that is a condition of the write (the approval request). Receives all writes, deletes
    * and restores of one commit, in the order of the commits, stores all of its work or none, and must not use the record service: the
@@ -138,8 +146,23 @@ export function combineWriteObservers(
         await o.assertEditable(input);
       }
     },
-    async assertChange(change) {
-      for (const o of active) await o.assertChange?.(change);
+    reaches: (event) => active.some((o) => o.reaches?.(event)),
+    async companion(events, rights) {
+      const remove: WriteCompanion["remove"][number][] = [];
+      const stored: NonNullable<WriteCompanion["alongside"]>[] = [];
+      for (const o of active) {
+        const own = events.filter((event) => o.reaches?.(event));
+        const found = own.length ? await o.companion?.(own, rights) : undefined;
+        if (!found) continue;
+        remove.push(...found.remove);
+        if (found.alongside) stored.push(found.alongside);
+      }
+      return {
+        remove,
+        async alongside(tx) {
+          for (const work of stored) await work(tx);
+        },
+      };
     },
     afterWrite: (event) =>
       all((o) => (event.quiet && !o.complete ? undefined : o.afterWrite(event))),

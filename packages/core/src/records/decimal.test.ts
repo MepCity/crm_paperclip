@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { AmountSum, Decimal, Fraction, quick, roundAmount } from "./decimal";
+import {
+  AmountSum,
+  averageAmount,
+  Decimal,
+  Fraction,
+  quick,
+  roundAmount,
+  roundAmountUp,
+  sumAmounts,
+} from "./decimal";
+import { digitsFrom, exactOf, exactOver, exactRound, exactSum } from "./exact-fractions";
 import { computeLineItemTotals } from "./line-items";
 import { priceBookUnitPrice } from "./price-books";
 
@@ -104,4 +114,42 @@ it("takes the quick way only where it says the same as the exact one", () => {
     total = total.plus(a);
   }
   expect(sum.total().compare(total)).toBe(0);
+});
+
+it("goes the quick way with everyday amounts, and says where it cannot", () => {
+  expect(quick.plus(0.1, 0.2)).toBe(0.3);
+  expect(quick.plus(1_234_567.89, -0.9)).toBe(1_234_566.99);
+  expect(quick.times(1.15, 8.7)).toBe(10.005);
+  expect(quick.over(10.01, 2)).toBe(5.005);
+  const { digits } = digitsFrom(20261230);
+  for (let turn = 0; turn < 1_000; turn++) {
+    const [a, b] = [digits(10 ** 8) / 100, digits(10 ** 6) / 100];
+    expect(quick.plus(a, b)).toBe(exactRound(exactSum([a, b]), 6));
+    expect(quick.times(a, b)).toBeDefined();
+  }
+  expect(quick.over(1, 3)).toBeUndefined();
+  expect(quick.over(1, 0)).toBeUndefined();
+  expect(quick.plus(0.0000001, 1)).toBeUndefined();
+  expect(quick.times(1e15, 3)).toBeUndefined();
+});
+
+it("adds up, averages and rounds as exact fractions do, also for large amounts", () => {
+  const { digits, amount } = digitsFrom(20261232);
+  for (let turn = 0; turn < 2_000; turn++) {
+    const amounts = Array.from({ length: 1 + digits(20) }, () =>
+      digits(3) ? amount(digits(8)) : digits(10 ** 9) * 1000 + digits(100) / 100,
+    );
+    const sum = exactSum(amounts);
+    const places = digits(10);
+    expect(sumAmounts(amounts)).toBe(exactRound(sum, 10));
+    expect(averageAmount(amounts, places)).toBe(
+      exactRound(exactOver(sum, exactOf(amounts.length)), places),
+    );
+    const [first = 0] = amounts;
+    const up = roundAmountUp(first, places);
+    expect(up instanceof Fraction ? up.toNumber() : up).toBe(
+      exactRound(exactOf(first), places, "up"),
+    );
+  }
+  expect(averageAmount([])).toBeNull();
 });

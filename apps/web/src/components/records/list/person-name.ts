@@ -1,7 +1,13 @@
-import { NAME_PART_FIELDS, nameParts, withoutSalutation } from "@crm/core/format";
+import {
+  type FormatOptions,
+  NAME_PART_FIELDS,
+  nameParts,
+  PERSON_NAME,
+  withoutSalutation,
+} from "@crm/core/format";
 import type { FieldDefinition, FieldValue, RecordData } from "@crm/core/records";
 
-const NAME = "Full_Name";
+const NAME = PERSON_NAME;
 
 /** What a list has to ask for besides its columns to leave the salutation out of names. */
 export function listNameFields(
@@ -19,8 +25,9 @@ export function listCellValue(
   record: Pick<RecordData, "fields">,
   field: string,
   value: FieldValue,
+  format?: Pick<FormatOptions, "nameOrder">,
 ): FieldValue {
   return field === NAME && typeof value === "string"
-    ? withoutSalutation(value, nameParts(record.fields))
+    ? withoutSalutation(value, nameParts(record.fields), format?.nameOrder)
     : value;
 }

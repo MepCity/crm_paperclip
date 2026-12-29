@@ -2,20 +2,11 @@ import { zonedDay } from "../format";
 import type { Criteria, FieldDefinition, RecordData } from "../records/contract";
 import { criteriaRows } from "../records/criteria-pattern";
 import { homeAmount } from "../records/currencies";
+import { AmountSum, sumAmounts } from "../records/decimal";
 import { type KpiInput, kpiMeasure, type Span } from "./model";
 
-/** What one person collected on one day: the plain sum and the decimals of its finest value. */
-interface Part {
-  sum: number;
-  places: number;
-}
 /** Points by user and day, so any period adds up a few days instead of all records. */
-export type Tally = ReadonlyMap<string, ReadonlyMap<string, Part>>;
-
-const decimals = (value: number) => {
-  const text = String(value);
-  return text.includes("e") ? 10 : Math.min(text.split(".")[1]?.length ?? 0, 10);
-};
+export type Tally = ReadonlyMap<string, ReadonlyMap<string, AmountSum>>;
 
 /** A number as a report reads it. */
 function numberOf(value: unknown): number | null {
@@ -53,7 +44,7 @@ export function tallyOf(
   timeZone: string,
 ): Tally {
   const money = kpiMeasure(kpi.points, fields) === "money";
-  const found = new Map<string, Map<string, Part>>();
+  const found = new Map<string, Map<string, AmountSum>>();
   for (const { fields: values } of records) {
     const user = userOf(values[kpi.recipient]);
     const day = dayOf(values[kpi.timeField], timeZone);
@@ -62,34 +53,21 @@ export function tallyOf(
       kpi.points.kind === "fixed" ? kpi.points.value : numberOf(values[kpi.points.field]);
     if (plain === null) continue;
     const value = money ? homeAmount(values, plain) : plain;
-    const days = found.get(user) ?? new Map<string, Part>();
+    const days = found.get(user) ?? new Map<string, AmountSum>();
     found.set(user, days);
-    const part = days.get(day);
-    if (part) {
-      part.sum += value;
-      part.places = Math.max(part.places, decimals(value));
-    } else days.set(day, { sum: value, places: decimals(value) });
+    const sum = days.get(day) ?? new AmountSum();
+    days.set(day, sum);
+    sum.add(value);
   }
   return found;
 }
 
-/** The sum of some people over a period, rounded like a report: to the finest value in it. */
+/** The sum of some people over a period. */
 export function pointsOf(tally: Tally, users: Iterable<string>, span: Span): number {
-  let sum = 0;
-  let places = 0;
-  for (const user of users)
-    for (const [day, part] of tally.get(user) ?? [])
-      if (day >= span.from && day <= span.to) {
-        sum += part.sum;
-        places = Math.max(places, part.places);
-      }
-  return Number(sum.toFixed(places));
+  const days = function* () {
+    for (const user of users)
+      for (const [day, sum] of tally.get(user) ?? [])
+        if (day >= span.from && day <= span.to) yield sum.total();
+  };
+  return sumAmounts(days());
 }
-
-/** A plain sum of rounded numbers without the dust of binary fractions. */
-export const addUp = (values: readonly number[]): number =>
-  Number(
-    values
-      .reduce((a, b) => a + b, 0)
-      .toFixed(values.reduce((most, value) => Math.max(most, decimals(value)), 0)),
-  );

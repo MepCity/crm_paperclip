@@ -47,6 +47,8 @@ export type DistanceUnit = (typeof DISTANCE_UNITS)[number];
 
 export type NameParts = Partial<Record<NamePart, unknown>>;
 
+/** The field that holds the whole name of a person, made of its parts. */
+export const PERSON_NAME = "Full_Name";
 /** The fields of a record that hold the parts of a person's name. */
 export const NAME_PART_FIELDS = {
   salutation: "Salutation",
@@ -61,21 +63,41 @@ export const nameParts = (fields: Readonly<Record<string, unknown>>): NameParts 
 
 const joined = (parts: NameParts, order: readonly NamePart[]): string =>
   order
-    .map((part) => parts[part])
-    // The choice "-None-" of the salutation is no part of a name.
-    .filter((value) => typeof value === "string" && value.length > 0 && value !== "-None-")
+    // The salutation is chosen from a list, whose "-None-" is an empty choice.
+    .map((part) => (part === "salutation" && parts[part] === "-None-" ? null : parts[part]))
+    .filter((value) => typeof value === "string" && value.length > 0)
     .join(" ");
+
+/** The parts of a name that somebody may read, given the fields they may not. */
+export function partsWithout(
+  fields: Readonly<Record<string, unknown>>,
+  hidden: readonly string[] | ReadonlySet<string>,
+): NameParts {
+  const names = new Set(hidden);
+  return nameParts(
+    Object.fromEntries(
+      Object.values(NAME_PART_FIELDS).map((name) => [name, names.has(name) ? null : fields[name]]),
+    ),
+  );
+}
 
 export function formatPersonName(parts: NameParts, order?: NameOrder | null): string {
   return joined(parts, NAME_ORDERS[order ?? "salutation-first-last"]);
 }
 
 /**
- * A name made of `parts`, in whichever order, without its salutation. The parts alone tell what
- * the salutation is: words of the name are never judged, and a name they do not make stays.
+ * A name made of `parts` without its salutation. The parts alone tell what the salutation is:
+ * words of the name are never judged, and a name they do not make stays. Several orders can make
+ * the same name when two parts are alike, so the order the reader goes by is tried first.
  */
-export function withoutSalutation(name: string, parts: NameParts): string {
-  const order = NAME_ORDER_IDS.find((id) => formatPersonName(parts, id) === name);
+export function withoutSalutation(
+  name: string,
+  parts: NameParts,
+  readerOrder?: NameOrder | null,
+): string {
+  const order = [...(readerOrder ? [readerOrder] : []), ...NAME_ORDER_IDS].find(
+    (id) => formatPersonName(parts, id) === name,
+  );
   return (order && formatPersonName({ ...parts, salutation: null }, order)) || name;
 }
 
@@ -105,6 +127,7 @@ export function withPersonalFormat(
     ...(personal.datePattern ? { datePattern: personal.datePattern } : {}),
     ...(personal.clock ? { clock: personal.clock } : {}),
     ...(personal.numberFormat ? NUMBER_FORMATS[personal.numberFormat] : {}),
+    ...(personal.nameOrder ? { nameOrder: personal.nameOrder } : {}),
   };
 }
 
