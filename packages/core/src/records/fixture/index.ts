@@ -1823,6 +1823,10 @@ export function createFixtureRecordService(
     return new Set([...plain].filter((name) => !other.has(name)));
   };
   const addressFields = addressFieldsOf(fieldsForAccess);
+  const accessHistories = new WeakMap<
+    object,
+    NonNullable<ReturnType<NonNullable<Parameters<typeof createRecordAccessChecker>[8]>>>
+  >();
   /** The rules of the organization for one member, with what else a record may give them. */
   const checkerOf = (
     snapshot: AccessSnapshot,
@@ -1844,15 +1848,18 @@ export function createFixtureRecordService(
       addressFields,
       (module) => {
         const history = followedHistory(module);
+        if (!history) return undefined;
         // Asked for every row, so what is worked out waits until somebody needs it.
-        return (
-          history && {
-            parent: history.parent,
-            value: history.value,
-            sources: history.sources,
+        let known = accessHistories.get(history);
+        if (!known) {
+          const { parent, value, sources } = history;
+          known = {
+            ...{ parent, value, sources },
             madeOf: () => workedOutOf(history, fieldsForAccess).madeOf,
-          }
-        );
+          };
+          accessHistories.set(history, known);
+        }
+        return known;
       },
     );
   /** The viewer's own rights, without what others shared with them. */
