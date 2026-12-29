@@ -278,6 +278,23 @@ describe("a test run", () => {
     expect(JSON.stringify(run)).not.toMatch(/very-secret|hunter/);
   });
 
+  it.each([
+    ["number", 123456],
+    ["string", "xyz"],
+  ] as const)("keeps a secret %s out of what a run returns and stores", async (type, value) => {
+    const { test } = await setup();
+    const run = await test(
+      `log(password, "pin " + password); return { password, tag: [password] };`,
+      [{ name: "password", type, value }],
+    );
+    expect(run).toMatchObject({
+      status: "done",
+      arguments: { password: "•••" },
+      result: { password: "•••", tag: ["•••"] },
+    });
+    expect(JSON.stringify(run)).not.toContain(String(value));
+  });
+
   it("calls the latest saved function in its own organization and allows deleting the callee", async () => {
     const { ctx, functions, write } = await setup();
     const other = await setup();

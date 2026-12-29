@@ -65,10 +65,7 @@ export function ExportLauncher({
     [viewsQuery.data, moduleQuery.data?.pluralLabel, moduleLabel, displayModuleLabel, t],
   );
   // A view that was deleted, or that belongs to somebody else, gives way to all records.
-  const everything =
-    viewsQuery.data?.find(
-      (view) => view.systemDefined && view.name === `All ${moduleQuery.data?.pluralLabel}`,
-    ) ?? viewsQuery.data?.find((view) => view.isDefault);
+  const everything = viewsQuery.data?.find((view) => view.systemDefined && view.isDefault);
   const initialViewId = views.some((view) => view.id === viewId) ? viewId : everything?.id;
   const historyHref = exportHistoryPath(orgSlug);
   /** Fetches the file and saves it through a temporary link, so one click always downloads. */

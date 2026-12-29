@@ -240,6 +240,7 @@ import type {
   RecordSet,
   RecordWriteEvent,
   RecordWriteObserver,
+  WriterRights,
 } from "../write-observer";
 import { ABM_KEY, abmSummary, projectedAbm } from "./abm";
 import { assertMemberFree, memberAppointments } from "./appointments/rules";
@@ -1749,9 +1750,12 @@ export function createFixtureRecordService(
       addressFields,
       (module) => {
         if (module !== "DealHistory") return historyOf(module);
-        const { parent, followed } = stageHistoryDetails(bundleFor("Deals").metadata.fields);
+        const { parent, followed, gathered } = stageHistoryDetails(
+          bundleFor("Deals").metadata.fields,
+        );
         return {
           parent,
+          gathered,
           value: "Stage",
           sources: new Map(followed.map(({ name, field }) => [name, field.apiName])),
         };
@@ -2556,6 +2560,8 @@ export function createFixtureRecordService(
     if (observer)
       await observer.assertEditable({ module, ids, operation, ...(fields ? { fields } : {}) });
   };
+  const assertChange = async (module: string, ids: readonly string[], input: RecordInput) =>
+    observer?.assertChange?.({ module, ids, input, rights: writerRights });
   type ObservedWrite = {
     module: string;
     kind: "create" | "edit";
@@ -2899,6 +2905,22 @@ export function createFixtureRecordService(
       assertWritable(module, recordFor(module, id), "delete", undefined, importJobId);
     await assertUnlocked(module, ids, "delete");
     await assertCascadeDeletable(trees);
+  };
+  /** The profile's own gate, which a route asks for the action it was called for. */
+  const assertCan = async (module: string, action: "create" | "delete") => {
+    const acc = await accessFor();
+    if (acc && !acc.can(module, action)) throw new ForbiddenError(undefined, "permission_denied");
+  };
+  const writerRights: WriterRights = {
+    async assertDeletable(module, ids) {
+      if (ids.length) await assertCan(module, "delete");
+      await assertRecordLevel(module, ids, "delete");
+      const trees = ids.map((id) =>
+        cascadeTrees(state.modules, module, [recordFor(module, id)], picklistRelations),
+      );
+      for (const [at, id] of ids.entries()) await assertDeletable(module, [id], trees[at] ?? []);
+    },
+    assertCreatable: (module) => assertCan(module, "create"),
   };
   const assertRelatedWritable = (module: string, record: RecordData) => {
     try {
@@ -4359,6 +4381,7 @@ export function createFixtureRecordService(
   ) => {
     const unique = [...new Set(ids)];
     await assertUnlocked(module, unique, "update", Object.keys(input));
+    await assertChange(module, unique, input);
     await loadBooking(module, input, unique);
     await writeBatch(module, ids, { ...input, ...marks }, mechanism);
   };
@@ -6907,6 +6930,7 @@ export function createFixtureRecordService(
       await assertHandOver(module, [id], normalized);
       const members = await membersFor(options);
       await assertUnlocked(module, [id], "update", Object.keys(normalized));
+      await assertChange(module, [id], normalized);
       let previous: RecordData | undefined;
       const updatedRecord = await observedAtomic(
         options?.webformSubmission

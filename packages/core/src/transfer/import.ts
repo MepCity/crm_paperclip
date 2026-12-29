@@ -18,9 +18,12 @@ import {
   isRecordDay,
   isValidTimeZone,
   losesNumericDigits,
+  NAME_PART_FIELDS,
   type NumberFormatId,
+  nameParts,
   parseNumberInput,
   wallClockToInstant,
+  withoutSalutation,
   zonedDay,
 } from "../format";
 import { enteredField, isClosed, looksMasked, type MaskedType } from "../masking/model";
@@ -36,6 +39,7 @@ import {
   type RecordWriteOptions,
 } from "../records/contract";
 import { isFileField, isImageField, isRecordFileId } from "../records/files";
+import { bundleOf } from "../records/fixture/made/store";
 import { LOCK_FIELD } from "../records/locking";
 import { isMultiLookup, singleLookup, storedLinks } from "../records/multi-lookup";
 import { emailField } from "../records/person";
@@ -375,12 +379,20 @@ function reminderAt(
   })?.storedValue;
 }
 
-const SALUTATIONS = new Set(["bay", "bayan", "mr", "mrs", "ms", "miss", "dr", "prof", "sayin"]);
-/** Drops leading salutations (Bay, Bayan, Mr., Ms. ...) from a person's name. */
-export function stripSalutation(name: string): string {
-  const tokens = name.trim().split(/\s+/);
-  while (tokens.length > 1 && SALUTATIONS.has(normalizeKey(tokens[0] ?? ""))) tokens.shift();
-  return tokens.join(" ");
+/** A typed name without the choices of the module's own salutation that it begins with. */
+function untitled(
+  name: string,
+  salutation: FieldDefinition,
+  labels: (option: PicklistOption) => readonly string[],
+): string {
+  const titles = new Set(
+    (salutation.picklist ?? [])
+      .flatMap((option) => [option.displayValue, option.storedValue, ...labels(option)])
+      .map(normalizeKey),
+  );
+  const words = name.trim().split(/\s+/);
+  while (words.length > 1 && titles.has(normalizeKey(words[0] ?? ""))) words.shift();
+  return words.join(" ");
 }
 export function matchFields(
   metadata: ModuleMetadata,
@@ -401,30 +413,16 @@ export function matchFields(
   ];
 }
 /** The field that names a record, used to show and to look up related records. */
-export function nameFieldOf(metadata: ModuleMetadata) {
-  return (
-    metadata.fields.find(
-      (item) => item.apiName === `${metadata.singularLabel.replace(/\s/g, "")}_Name`,
-    ) ??
-    metadata.fields.find((item) => item.apiName === "Full_Name") ??
-    metadata.fields.find((item) => item.apiName === "Last_Name") ??
-    // Activities, cases and documents are named by their subject, solutions by their title.
-    metadata.fields.find((item) =>
-      ["Subject", "Event_Title", "Solution_Title"].includes(item.apiName),
-    )
-  );
+export function nameFieldOf(metadata: ModuleMetadata): FieldDefinition | undefined {
+  // The module's own answer; its labels are for people, who may change them.
+  const name = bundleOf(metadata.apiName)?.displayNameField;
+  return name === "id" ? undefined : metadata.fields.find(({ apiName }) => apiName === name);
 }
 const isReference = (field: FieldDefinition) => isReferenceType(field.dataType);
-export async function allView(
-  records: Pick<RecordService, "getModule" | "listViews">,
-  module: string,
-) {
-  const metadata = await records.getModule(module);
+/** The ready-made view a module starts with, which is the one of all its records. */
+export async function allView(records: Pick<RecordService, "listViews">, module: string) {
   const views = await records.listViews(module);
-  const view =
-    views.find(
-      (candidate) => candidate.systemDefined && candidate.name === `All ${metadata.pluralLabel}`,
-    ) ?? views.find((candidate) => candidate.isDefault);
+  const view = views.find(({ systemDefined, isDefault }) => systemDefined && isDefault);
   if (!view) throw new NotFoundError(errorText("viewNotFound", "View not found."));
   return view;
 }
@@ -451,7 +449,8 @@ async function matching(
   module: string,
   field: string,
   value: string | number,
-  comparator: "equal" | "contains" = "equal",
+  /** Whether every match counts; otherwise more than one is all that has to be known. */
+  every = false,
 ): Promise<readonly RecordData[]> {
   if (field === "id") {
     try {
@@ -462,14 +461,17 @@ async function matching(
     }
   }
   const view = await definitionOf(records, module).view;
-  return (
-    await records.list(module, {
+  const found: RecordData[] = [];
+  for (let page = 1; ; page++) {
+    const { records: matches, moreRecords } = await records.list(module, {
       viewId: view.id,
-      page: 1,
+      page,
       perPage: 100,
-      filters: { field, comparator, value },
-    })
-  ).records;
+      filters: { field, comparator: "equal", value },
+    });
+    found.push(...matches);
+    if (!every || !moreRecords || !matches.length) return found;
+  }
 }
 class RowError extends Error {
   constructor(
@@ -710,6 +712,7 @@ async function convert(
     moduleHint,
     idOnly = false,
     narrow,
+    locale = englishLocale,
   }: {
     activityReference?: boolean;
     moduleHint?: string;
@@ -718,6 +721,7 @@ async function convert(
     narrow?: (
       candidates: { module: string; id: string }[],
     ) => Promise<{ module: string; id: string }[]>;
+    locale?: TransferLocale;
   } = {},
   optionLabels: (option: PicklistOption) => readonly string[] = () => [],
   timeZone: string = DEFAULT_ORGANIZATION_TIME_ZONE,
@@ -763,7 +767,8 @@ async function convert(
     const refs: FieldValue[] = [];
     // All or none: a list without the record nobody found would look complete.
     for (const name of raw.split(OPTION_SEPARATOR).map((part) => part.trim()))
-      if (name) refs.push(await convert(singleLookup(field), name, records, actors, { idOnly }));
+      if (name)
+        refs.push(await convert(singleLookup(field), name, records, actors, { idOnly, locale }));
     return storedLinks(refs);
   }
   if (field.dataType === "lookup" || field.dataType === "multi_module_lookup") {
@@ -806,10 +811,10 @@ async function convert(
       const name = metadata && nameFieldOf(metadata);
       if (name) {
         try {
-          const found = await matching(records, module, name.apiName, raw);
+          const found = await matching(records, module, name.apiName, raw, Boolean(narrow));
           const matches = found.length
             ? found
-            : await fuzzyByName(records, module, name.apiName, raw);
+            : await fuzzyByName(records, metadata, name.apiName, raw, locale);
           if (matches === null) {
             incomplete = true;
             continue;
@@ -848,6 +853,7 @@ async function dependentReference(
   records: RecordService,
   field: FieldDefinition,
   raw: string,
+  locale: TransferLocale,
   idOnly = false,
 ): Promise<RecordData> {
   const module = field.lookup?.module;
@@ -875,7 +881,7 @@ async function dependentReference(
         candidates.set(found.id, found);
     }
     if (!candidates.size && name?.views.view && !name.masked)
-      for (const found of (await fuzzyByName(records, module, name.apiName, raw)) ?? [])
+      for (const found of (await fuzzyByName(records, metadata, name.apiName, raw, locale)) ?? [])
         candidates.set(found.id, found);
     if (candidates.size > 1) throw new RowError("multiple_matches", field.apiName);
     const found = candidates.keys().next().value;
@@ -979,15 +985,19 @@ export async function dependentParentIds(
 type NameIndex = Map<string, RecordData[]>;
 const nameIndexes = new WeakMap<RecordService, Map<string, NameIndex | null>>();
 const NAME_INDEX_PAGES = 60;
-/** Name match ignoring case, diacritics, spacing and a leading salutation (Bay, Mr., ...). */
+/**
+ * Name match ignoring case, diacritics, spacing and the salutation. What a record's salutation is
+ * its own fields tell; a typed name is first taken whole, for its first word may be a name.
+ */
 async function fuzzyByName(
   records: RecordService,
-  module: string,
+  metadata: ModuleMetadata,
   nameField: string,
   raw: string,
+  locale: TransferLocale,
 ): Promise<readonly RecordData[] | null> {
-  const wanted = normalizeKey(stripSalutation(raw));
-  if (!wanted) return [];
+  const module = metadata.apiName;
+  if (!normalizeKey(raw)) return [];
   // One bounded read of the module per import run; names are compared locally.
   const perService = nameIndexes.get(records) ?? new Map<string, NameIndex | null>();
   nameIndexes.set(records, perService);
@@ -995,6 +1005,8 @@ async function fuzzyByName(
   let index = perService.get(key);
   if (index === undefined) {
     index = new Map();
+    const parts = Object.values(NAME_PART_FIELDS);
+    const shown = metadata.fields.filter(({ apiName }) => parts.some((part) => part === apiName));
     const { view: views } = definitionOf(records, module);
     const view = await views;
     for (let page = 1; page <= NAME_INDEX_PAGES; page++) {
@@ -1002,12 +1014,12 @@ async function fuzzyByName(
         viewId: view.id,
         page,
         perPage: 100,
-        fields: [nameField],
+        fields: [nameField, ...shown.map(({ apiName }) => apiName)],
       });
       for (const record of result.records) {
         const value = record.fields[nameField];
         if (typeof value !== "string") continue;
-        const name = normalizeKey(stripSalutation(value));
+        const name = normalizeKey(withoutSalutation(value, nameParts(record.fields)));
         const same = index.get(name);
         if (same) same.push(record);
         else index.set(name, [record]);
@@ -1022,7 +1034,18 @@ async function fuzzyByName(
     perService.set(key, index);
   }
   if (index === null) return null;
-  const known = index.get(wanted) ?? [];
+  const salutation = metadata.fields.find(
+    ({ apiName }) => apiName === NAME_PART_FIELDS.salutation && apiName !== nameField,
+  );
+  const known =
+    index.get(normalizeKey(raw)) ??
+    (salutation &&
+      index.get(
+        normalizeKey(
+          untitled(raw, salutation, (option) => locale.optionLabels(module, salutation, option)),
+        ),
+      )) ??
+    [];
   // The names were read once; in a later part of the import somebody may have deleted one.
   const there: RecordData[] = [];
   for (const record of known)
@@ -1152,7 +1175,8 @@ async function attachDependentRows({
           } else if (raw && definition.dataType === "lookup") {
             const key = `${definition.lookup?.module}\u0000${idOnly}\u0000${raw}`;
             const found =
-              lineLookups.get(key) ?? (await dependentReference(records, definition, raw, idOnly));
+              lineLookups.get(key) ??
+              (await dependentReference(records, definition, raw, locale, idOnly));
             lineLookups.set(key, found);
             if (productList && definition.apiName === "Product_Name") selectedProduct = found;
             cells[definition.apiName] = { module: definition.lookup?.module ?? "", id: found.id };
@@ -1184,7 +1208,7 @@ async function attachDependentRows({
                 source.text,
                 records,
                 actors,
-                { idOnly },
+                { idOnly, locale },
                 (option) => locale.optionLabels(module, definition, option),
                 timeZone,
                 source.numbers,
@@ -1207,7 +1231,8 @@ async function attachDependentRows({
           cells.Quantity ??= 1;
           if (cells.List_Price == null) {
             const current =
-              selectedProduct ?? (await dependentReference(records, productColumn, product.id));
+              selectedProduct ??
+              (await dependentReference(records, productColumn, product.id, locale));
             if (
               !Object.hasOwn(current.fields, "Unit_Price") ||
               (current.fields.Unit_Price !== null && typeof current.fields.Unit_Price !== "number")
@@ -1413,7 +1438,7 @@ export async function startImport(
           value,
           records,
           actors,
-          { idOnly: idFields.has(name) },
+          { idOnly: idFields.has(name), locale },
           (option) => locale.optionLabels(upload.module, field, option),
           timeZone,
           source.numbers,
@@ -1666,6 +1691,7 @@ export async function startImport(
                 moduleHint: hint,
                 idOnly,
                 narrow,
+                locale,
               },
               (option) => locale.optionLabels(upload.module, field, option),
               allDay && ["Start_DateTime", "End_DateTime"].includes(field.apiName)

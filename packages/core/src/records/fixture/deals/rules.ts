@@ -1,6 +1,6 @@
 import { errorText, ValidationError } from "../../../errors";
 import type { FieldValue, RecordData, RecordInput } from "../../contract";
-import { roundMoneyTwoDecimals } from "../../rounding";
+import { percentOf } from "../../decimal";
 import type { FixtureHookContext, ReadSettings } from "../hooks";
 import { calendarDays } from "./history";
 import { dealsPicklists } from "./picklists";
@@ -14,7 +14,7 @@ export function expectedRevenue(
   probability: FieldValue | undefined,
 ): number | null {
   return typeof amount === "number" && typeof probability === "number"
-    ? roundMoneyTwoDecimals((amount * probability) / 100)
+    ? percentOf(amount, probability, 2)
     : null;
 }
 

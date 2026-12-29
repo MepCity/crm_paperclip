@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Decimal, roundAmount } from "./decimal";
+import { AmountSum, Decimal, Fraction, quick, roundAmount } from "./decimal";
 import { computeLineItemTotals } from "./line-items";
 import { priceBookUnitPrice } from "./price-books";
 
@@ -75,4 +75,33 @@ it("keeps the exact integer amount across the safe-integer boundary", () => {
   expect(Decimal.of(last).minus(1).round(0)).toBe(last - 1);
   expect(Decimal.of(-last).plus(1).round(0)).toBe(-last + 1);
   expect(Decimal.of(1e20).compare(Decimal.of(last))).toBe(1);
+});
+
+it("takes the quick way only where it says the same as the exact one", () => {
+  // Digits without a pattern, the same in every run.
+  let seed = 20261229;
+  const digits = (below: number) => {
+    seed = (seed * 48271) % 2147483647;
+    return seed % below;
+  };
+  const amount = () => {
+    const value = Number(`${digits(10 ** (1 + digits(8)))}.${digits(10 ** (1 + digits(7)))}`);
+    return digits(2) ? value : -value;
+  };
+  const plain = (value: number | Fraction | null) =>
+    value instanceof Fraction ? value.toNumber() : value;
+  const sum = new AmountSum();
+  let total = Decimal.of(0);
+  for (let turn = 0; turn < 5_000; turn++) {
+    const [a, b] = [amount(), amount()];
+    const exact = Fraction.of(a);
+    expect(quick.plus(a, b) ?? plain(exact.plus(b))).toBe(plain(exact.plus(b)));
+    expect(quick.times(a, b) ?? plain(exact.times(b))).toBe(plain(exact.times(b)));
+    expect(quick.over(a, b) ?? plain(exact.over(b))).toBe(plain(exact.over(b)));
+    const places = digits(7);
+    expect(roundAmount(a, places)).toBe(Decimal.of(a).round(places));
+    sum.add(a);
+    total = total.plus(a);
+  }
+  expect(sum.total().compare(total)).toBe(0);
 });

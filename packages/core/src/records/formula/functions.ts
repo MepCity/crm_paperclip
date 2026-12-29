@@ -6,10 +6,12 @@ import {
   zonedDateTime,
 } from "../../format";
 import { foldCase } from "../../text";
+import { Fraction, quick } from "../decimal";
 
 /** A day is a `YYYY-MM-DD` text and a moment a number of milliseconds while a formula runs. */
 export type FormulaType = "number" | "string" | "boolean" | "date" | "datetime";
-export type FormulaValue = number | string | boolean;
+/** Calculations hand on exact numbers; a function takes the nearest plain one. */
+export type FormulaValue = number | Fraction | string | boolean;
 
 export interface FormulaScope {
   now: number;
@@ -51,10 +53,11 @@ const FIXED: Readonly<Record<string, number>> = { DAY, HOUR, MINUTE };
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 const pad = (value: number) => String(value).padStart(2, "0");
-const num = (value: FormulaValue | undefined) => value as number;
+const num = (value: FormulaValue | undefined) =>
+  value instanceof Fraction ? value.toNumber() : (value as number);
 const str = (value: FormulaValue | undefined) => value as string;
 const wallOf = (value: FormulaValue | undefined, { timeZone }: FormulaScope) =>
-  new Date(wallClockAsUtc(value as number, timeZone));
+  new Date(wallClockAsUtc(num(value), timeZone));
 
 /** Same day of another month, or its last day when that month is shorter. */
 function addMonths(wall: number, months: number): number {
@@ -127,7 +130,7 @@ function newDate(values: readonly FormulaValue[], { timeZone }: FormulaScope): n
 
 /** Text of a value inside a text: a plain number, and days and moments in ISO order. */
 function textOf(value: FormulaValue, type: FormulaType | undefined, { timeZone }: FormulaScope) {
-  if (type !== "datetime") return String(value);
+  if (type !== "datetime") return String(value instanceof Fraction ? num(value) : value);
   const { date, time } = zonedDateTime(num(value), timeZone);
   return `${date} ${time}`;
 }
@@ -147,8 +150,8 @@ function rounded(value: number, digits: number): number | null {
   return roundTo(value, digits);
 }
 
-/** Rounds halves up, as `Math.round` does: -3.5 becomes -3. */
-export function roundTo(value: number, digits: number): number {
+/** The function rounds halves up, as in the reference: `Round(-3.5)` is -3. */
+function roundTo(value: number, digits: number): number {
   if (!Number.isFinite(value) || Math.abs(value) >= 1e15) return value;
   // Moving the point in the text keeps 1.005 from becoming 1.00.
   const [mantissa, exponent = "0"] = String(value).split("e");
@@ -162,7 +165,7 @@ type Run = FormulaFunction["run"];
 const math =
   (work: (...numbers: number[]) => number | null): Run =>
   (values) =>
-    work(...(values as number[]));
+    work(...values.map(num));
 const text =
   (work: (...texts: string[]) => FormulaValue | null): Run =>
   (values) =>
@@ -171,10 +174,29 @@ const part =
   (work: (wall: Date) => FormulaValue | null): Run =>
   (values, scope) =>
     work(wallOf(values[0], scope));
+const exact = (value: FormulaValue | undefined) => value as number | Fraction;
+/** A calculation of two numbers: plain where that is exact. */
+const exactly =
+  (
+    plain: (a: number, b: number) => number | undefined,
+    work: (a: Fraction, b: number | Fraction) => number | Fraction | null,
+  ): Run =>
+  ([left, right]) => {
+    const [a, b] = [exact(left), exact(right)];
+    if (typeof a === "number" && typeof b === "number") {
+      const result = plain(a, b);
+      if (result !== undefined) return result;
+    }
+    return work(Fraction.of(a), b);
+  };
+const times = exactly(quick.times, (a, b) => a.times(b));
 const compared =
   (holds: (order: number) => boolean): Run =>
-  ([left, right]) =>
-    holds(left === right ? 0 : (left as number) < (right as number) ? -1 : 1);
+  ([left, right]) => {
+    if (left instanceof Fraction || right instanceof Fraction)
+      return holds(Fraction.of(exact(left)).compare(exact(right)));
+    return holds(left === right ? 0 : (left as number) < (right as number) ? -1 : 1);
+  };
 
 const list: FormulaFunction[] = [
   ...(
@@ -385,36 +407,34 @@ const sign = (
   gives: FormulaType,
   run: Run,
 ): FormulaFunction => ({ name, usage: name, takes, gives, run });
+const added = exactly(quick.plus, (a, b) => a.plus(b));
 const SIGNS: FormulaFunction[] = [
-  sign(
-    "negate",
-    ["number"],
-    "number",
-    math((value = 0) => -value),
-  ),
+  sign("negate", ["number"], "number", (values, ...more) => times([values[0] ?? 0, -1], ...more)),
   sign(
     "-",
     ["number", "number"],
     "number",
-    math((a = 0, b = 0) => a - b),
+    exactly(
+      (a, b) => quick.plus(a, -b),
+      (a, b) => a.plus(Fraction.of(b).times(-1)),
+    ),
   ),
-  sign(
-    "*",
-    ["number", "number"],
-    "number",
-    math((a = 0, b = 0) => a * b),
-  ),
+  sign("*", ["number", "number"], "number", times),
   sign(
     "/",
     ["number", "number"],
     "number",
-    math((a = 0, b = 0) => (b === 0 ? null : a / b)),
+    exactly(quick.over, (a, b) => a.over(b)),
   ),
   sign(
     "%",
     ["number", "number"],
     "number",
-    math((a = 0, b = 0) => (b === 0 ? null : a % b)),
+    exactly(
+      (a, b) =>
+        b !== 0 && Number.isSafeInteger(a) && Number.isSafeInteger(b) ? a % b || 0 : undefined,
+      (a, b) => a.rest(b),
+    ),
   ),
   sign("&&", ["boolean", "boolean"], "boolean", ([a, b]) => Boolean(a && b)),
   sign("||", ["boolean", "boolean"], "boolean", ([a, b]) => Boolean(a || b)),
@@ -456,7 +476,8 @@ const SIGNS: FormulaFunction[] = [
   ),
   {
     ...{ name: "+", usage: "+", takes: ["same", "same"], gives: "same" },
-    run: ([a, b]) => (typeof a === "string" ? a + str(b) : num(a) + num(b)),
+    run: (values, ...more) =>
+      typeof values[0] === "string" ? values[0] + str(values[1]) : added(values, ...more),
   },
 ];
 

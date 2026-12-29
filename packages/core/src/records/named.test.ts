@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { NameOrder, NameSort } from "../format";
+import { writeRecordsCsv } from "../transfer/export";
+import { DEFAULT_TRANSFER_LIMITS } from "../transfer/service";
 import type { FieldValue } from "./contract";
 import { createFixtureRecordService } from "./fixture";
 import { namedRecords } from "./named";
@@ -153,5 +155,52 @@ describe("names of people as their reader wants them", () => {
       "Call Kaya",
       "Call Zengin",
     ]);
+  });
+
+  it("keeps surnames that are salutations elsewhere in lists, records, links, search and exports", async () => {
+    const service = createFixtureRecordService(
+      { orgId: "named-same", orgSlug: "s", orgName: "s", userId: "u", role: "admin" },
+      { system: true },
+    );
+    const people = [
+      ["", "Sayın"],
+      ["", "Bay"],
+      ["Mr.", "Sayın"],
+      ["", "Sayınsoy"],
+    ] as const;
+    for (const module of ["Leads", "Contacts"] as const)
+      for (const [Salutation, Last_Name] of people) {
+        const { id } = await service.create(module, {
+          ...{ First_Name: "Deniz", Last_Name, ...(Salutation && { Salutation }) },
+          ...(module === "Leads" && { Company: "Names" }),
+        });
+        const name = [Salutation, "Deniz", Last_Name].filter(Boolean).join(" ");
+        const named = (records: readonly { id: string; fields: Record<string, unknown> }[] = []) =>
+          records.find((record) => record.id === id)?.fields.Full_Name;
+        const view = await service.listViews(module);
+        const page = { viewId: view[0]?.id ?? "", page: 1, perPage: 10 };
+        const search = `Deniz ${Last_Name}`;
+        expect((await service.get(module, id)).fields.Full_Name).toBe(name);
+        expect(named((await service.list(module, { ...page, search })).records)).toBe(name);
+        const found = await service.search({ text: search, modules: [module] });
+        expect(named(found[0]?.records)).toBe(name);
+        if (module === "Contacts") {
+          const task = await service.create("Tasks", { Subject: "Call", Who_Id: { module, id } });
+          expect(task.fields.Who_Id).toMatchObject({ name });
+        }
+        let csv = "";
+        await writeRecordsCsv(
+          service,
+          { module, ids: [id], fields: { include: ["Full_Name"] } },
+          (await service.getModule(module)).fields.filter(({ apiName }) => apiName === "Full_Name"),
+          DEFAULT_TRANSFER_LIMITS,
+          {},
+          (text) => {
+            csv += text;
+            return undefined;
+          },
+        );
+        expect(csv).toContain(name);
+      }
   });
 });

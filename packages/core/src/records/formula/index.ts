@@ -1,5 +1,6 @@
 import { zonedDay } from "../../format";
 import type { FieldDataType, FieldDefinition, FieldValue } from "../contract";
+import { Fraction, roundAmount } from "../decimal";
 import { isJsonObject } from "../json";
 import {
   type FormulaScope,
@@ -8,7 +9,6 @@ import {
   formulaFunction,
   MAX_FORMULA_TEXT,
   momentOf,
-  roundTo,
 } from "./functions";
 import { FormulaError, type FormulaNode, parseFormula } from "./parse";
 
@@ -245,7 +245,9 @@ function resultOf(
   switch (field.dataType) {
     case "double":
     case "currency": {
-      const number = roundTo(value as number, field.decimalPlaces ?? 2);
+      const places = field.decimalPlaces ?? 2;
+      const number =
+        value instanceof Fraction ? value.round(places) : roundAmount(value as number, places);
       return Math.abs(number) < 1e15 ? number : null;
     }
     case "date":
@@ -254,10 +256,10 @@ function resultOf(
       // Years a record may not carry cannot be shown or filtered either.
       if (!(at > Date.UTC(1900, 0, 2) && at < Date.UTC(2100, 11, 31))) return null;
       if (field.dataType === "datetime") return new Date(at).toISOString();
-      return type === "date" ? value : zonedDay(at, timeZone);
+      return type === "date" ? (value as string) : zonedDay(at, timeZone);
     }
     default:
-      return value;
+      return value as string | boolean;
   }
 }
 

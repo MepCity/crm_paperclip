@@ -162,6 +162,16 @@ describe("reading a spreadsheet", () => {
       headers: ["Ad", "Tutar"],
       rows: [["İpek", "12.5"]],
     });
+    const texts = [
+      ...["SKU_x0041_", "_x0041_x0042_", "_x005F_x0041_", "__x000d__", "_x41_", "x0041_"],
+      ...["bell\u0007 and \ufffe", "satır\r\nsatır", "_", "a".repeat(32_767)],
+    ];
+    const kept = await readXlsx(
+      serializeXlsx("S", [{ cells: ["_x0041_"] }, ...texts.map((text) => ({ cells: [text] }))]),
+      limits,
+    );
+    expect(kept.headers).toEqual(["_x0041_"]);
+    expect(kept.rows.map(([text]) => text)).toEqual(texts);
     const sheets = [{ name: "S", rows: textRow(1, "A") + textRow(2, "ğ") }];
     expect((await readXlsx(storedWorkbook(sheets), limits)).rows).toEqual([["ğ"]]);
   });

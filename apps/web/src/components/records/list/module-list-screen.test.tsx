@@ -1512,6 +1512,10 @@ describe("ModuleListScreen", () => {
         "Owner",
         // For the mark of locked rows.
         "Locked__s",
+        // What the name is made of: the list leaves the salutation out.
+        "Salutation",
+        "First_Name",
+        "Last_Name",
       ]);
     });
   });

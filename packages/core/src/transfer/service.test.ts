@@ -12,12 +12,13 @@ import { parseCsv, serializeCsv } from "./csv";
 import { createMemoryExportFiles } from "./export-file";
 import { createTransferService, DEFAULT_TRANSFER_LIMITS, TRANSFER_LEASE_MS } from "./service";
 import { createMemoryTransferStore, type TransferStore } from "./store";
-import type {
-  ExportRequest,
-  ImportSettings,
-  TransferDependencies,
-  TransferLocale,
-  TransferModule,
+import {
+  type ExportRequest,
+  englishLocale,
+  type ImportSettings,
+  type TransferDependencies,
+  type TransferLocale,
+  type TransferModule,
 } from "./types";
 
 function setup(options: Partial<TransferDependencies> = {}) {
@@ -1665,8 +1666,121 @@ describe("second round of real-data import behaviour", () => {
     expect(job.counts.warnings).toBeUndefined();
   });
 
-  it("finds a contact by full name ignoring salutation, case and diacritics", async () => {
+  it.each([
+    ["Contacts", "Account_Name", "Accounts", { Account_Name: "Örnek Firma" }],
+    ["Products", "Vendor_Name", "Vendors", { Vendor_Name: "Örnek Tedarikçi" }],
+  ] as const)(
+    "%s find their %s by name whatever the module is called",
+    async (module, field, target, fields) => {
+      const s = setup();
+      const parent = await s.records.create(target, fields);
+      const [name = ""] = Object.values(fields);
+      const getModule = s.records.getModule.bind(s.records);
+      vi.spyOn(s.records, "getModule").mockImplementation(async (asked, options) => {
+        const metadata = await getModule(asked, options);
+        return asked === target
+          ? { ...metadata, singularLabel: "Şirket", pluralLabel: "Şirketler" }
+          : metadata;
+      });
+      const own = module === "Contacts" ? "Last_Name" : "Product_Name";
+      const job = await s.run(module, [
+        { [own]: "Exact", [field]: name },
+        { [own]: "Approximate", [field]: name.toUpperCase() },
+      ]);
+      expect(job.counts).toMatchObject({ created: 2, errors: 0 });
+      expect(job.counts.warnings).toBeUndefined();
+      const exported = await s.service.runExport(s.ctx, {
+        module,
+        fields: { include: [own, field] },
+      });
+      const csv = parseCsv(
+        await csvBytes((await s.service.downloadExport(s.ctx, exported.id)).body),
+        { charset: "UTF-8", maxColumns: 10, maxRows: 5000 },
+      );
+      const imported = csv.rows.filter((row) => row.some((cell) => cell === parent.id));
+      expect(imported.map((row) => row.filter((cell) => cell === name))).toEqual([[name], [name]]);
+    },
+  );
+
+  it("exports every record of a module whose new name is that of a filtered view", async () => {
     const s = setup();
+    for (const Status of ["Active", "Planning"])
+      await s.records.create("Campaigns", { Campaign_Name: Status, Type: "Webinar", Status });
+    const getModule = s.records.getModule.bind(s.records);
+    vi.spyOn(s.records, "getModule").mockImplementation(async (asked, options) => ({
+      ...(await getModule(asked, options)),
+      pluralLabel: "Active Campaigns",
+    }));
+    const { rowCount } = await s.service.runExport(s.ctx, { module: "Campaigns", fields: "all" });
+    expect(rowCount).toBe(await s.records.count("Campaigns", { viewId: "all-campaigns" }));
+  });
+
+  it("sees everybody of the same name before it picks the one of the account", async () => {
+    const s = setup();
+    const accounts = await Promise.all(
+      ["A", "B", "C"].map((name) => s.records.create("Accounts", { Account_Name: name })),
+    );
+    const at = (index: number) => ({ module: "Accounts", id: accounts[index]?.id ?? "" });
+    const contact = (index: number) =>
+      s.records.create("Contacts", { Last_Name: "Örnek", Account_Name: at(index) });
+    await contact(0);
+    for (let more = 0; more < 99; more++) await contact(1);
+    await contact(0);
+    const only = await contact(2);
+    const job = await s.run(
+      "Tasks",
+      ["A", "C"].map((What_Id) => ({ Subject: What_Id, What_Id, Who_Id: "Örnek" })),
+    );
+    expect(job.rows).toEqual([
+      { row: 2, outcome: "warning", code: "multiple_matches", field: "Who_Id" },
+    ]);
+    const view = (await s.records.listViews("Tasks")).find((item) => item.isDefault);
+    const { records } = await s.records.list("Tasks", {
+      viewId: view?.id ?? "",
+      page: 1,
+      perPage: 10,
+    });
+    const linked = records.find(({ fields }) => fields.Subject === "C");
+    expect(linked?.fields.Who_Id).toMatchObject({ id: only.id });
+  });
+
+  it("takes only the choices of the salutation for one, never a surname or a company", async () => {
+    const s = setup();
+    const person = await s.records.create("Contacts", { First_Name: "Dr", Last_Name: "Örnek" });
+    await s.records.create("Contacts", { Last_Name: "Örnek" });
+    const account = await s.records.create("Accounts", { Account_Name: "Oetker" });
+    const deals = await s.run("Deals", [
+      {
+        Deal_Name: "Whole name",
+        Closing_Date: "2026-12-01",
+        Stage: "Qualification",
+        Account_Name: account.id,
+        Contact_Name: "DR ÖRNEK",
+      },
+    ]);
+    expect(deals.rows).toEqual([]);
+    const view = (await s.records.listViews("Deals")).find((item) => item.isDefault);
+    const { records } = await s.records.list("Deals", {
+      viewId: view?.id ?? "",
+      page: 1,
+      perPage: 10,
+      filters: { field: "Deal_Name", comparator: "equal", value: "Whole name" },
+    });
+    expect(records[0]?.fields.Contact_Name).toMatchObject({ id: person.id });
+    const contacts = await s.run("Contacts", [{ Last_Name: "Yeni", Account_Name: "Dr. Oetker" }]);
+    expect(contacts.rows).toEqual([
+      { row: 2, outcome: "warning", code: "not_found", field: "Account_Name" },
+    ]);
+  });
+
+  it("finds a contact by full name ignoring salutation, case and diacritics", async () => {
+    // The choices of the salutation field in every language, as the application names them.
+    const s = setup({
+      locale: async () => ({
+        ...englishLocale,
+        optionLabels: (_module, _field, option) => (option.storedValue === "Mrs." ? ["Bayan"] : []),
+      }),
+    });
     const person = await s.records.create("Contacts", { First_Name: "Ayşe", Last_Name: "Örnek" });
     const account = await s.records.create("Accounts", { Account_Name: "Örnek Firma E" });
     const job = await s.run("Deals", [

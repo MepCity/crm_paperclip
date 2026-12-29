@@ -196,9 +196,14 @@ export function createRecordAccessChecker(
   granted?: RecordAccessGrant,
   /** Composite fields pass profile restrictions to each of their scalar members. */
   membersOf?: (module: string, parent: string) => readonly string[],
-  historyOf?: (
-    module: string,
-  ) => { parent: string; value: string; sources: ReadonlyMap<string, string> } | undefined,
+  historyOf?: (module: string) =>
+    | {
+        parent: string;
+        value: string;
+        sources: ReadonlyMap<string, string>;
+        gathered: ReadonlyMap<string, readonly string[]>;
+      }
+    | undefined,
 ): RecordAccessChecker {
   const hiddenCache = new Map<string, ReadonlySet<string>>();
   const readOnlyCache = new Map<string, ReadonlySet<string>>();
@@ -244,6 +249,10 @@ export function createRecordAccessChecker(
   const unreadable = (module: string) => {
     const hidden = collect(module, "hidden");
     for (const name of cover(module).keys()) hidden.add(name);
+    // A history keeps what all records came to. The record itself counts only those its reader
+    // may see, so the kept value is for those who see every one of them.
+    for (const [name, sources] of historyOf?.(module)?.gathered ?? [])
+      if (!sources.every(seesAll)) hidden.add(name);
     return hidden;
   };
   const absentCache = new Map<string, ReadonlySet<string>>();
@@ -315,6 +324,14 @@ export function createRecordAccessChecker(
           !checker.absentFields(history.parent).has(history.value)
       : moduleViewAllowed(snapshot, module);
   };
+  /** Whether no record of the module can be closed to the viewer, whoever owns it. */
+  const seesAll = (module: string) =>
+    canView(module) &&
+    !snapshot.held?.get(module)?.size &&
+    (snapshot.profileKind === "administrator" ||
+      (!snapshot.teamModules?.get(module)?.requests &&
+        isCatalogueModule(catalogueNameOf(module)) &&
+        recordLevel(snapshot, catalogueNameOf(module), null) !== "none"));
   const checker: RecordAccessChecker = {
     level,
     viewer: {

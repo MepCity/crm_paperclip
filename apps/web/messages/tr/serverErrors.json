@@ -198,6 +198,7 @@
     "relatedLocked": "Birlikte silinecek ilişkili kayıt \"{name}\" kilitli.",
     "relatedAwaitsApproval": "Birlikte silinecek ilişkili bir kayıt onay bekliyor.",
     "relatedNotDeletable": "Bu kaydın silme yetkiniz olmayan ilişkili kayıtları var.",
+    "seriesNotAllowed": "Seride hiçbir şey yapılmadı: kayıtlarından en az biri kilitli ya da onu değiştirme veya silme yetkiniz yok.",
     "cascadeLimit": "{count} ilişkili kayıt da silinecek. Bir silme işlemi en fazla {limit} ilişkili kayıt alabilir; önce bunların bir kısmını silin.",
     "restoreParentFirst": "Önce üst kaydı geri yükleyin.",
     "leadConverted": "Bu müşteri adayı dönüştürüldü ve artık değiştirilemez.",

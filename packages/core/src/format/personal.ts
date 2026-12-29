@@ -47,14 +47,36 @@ export type DistanceUnit = (typeof DISTANCE_UNITS)[number];
 
 export type NameParts = Partial<Record<NamePart, unknown>>;
 
+/** The fields of a record that hold the parts of a person's name. */
+export const NAME_PART_FIELDS = {
+  salutation: "Salutation",
+  first: "First_Name",
+  last: "Last_Name",
+} as const satisfies Record<NamePart, string>;
+export const nameParts = (fields: Readonly<Record<string, unknown>>): NameParts => ({
+  salutation: fields[NAME_PART_FIELDS.salutation],
+  first: fields[NAME_PART_FIELDS.first],
+  last: fields[NAME_PART_FIELDS.last],
+});
+
 const joined = (parts: NameParts, order: readonly NamePart[]): string =>
   order
     .map((part) => parts[part])
-    .filter((value) => typeof value === "string" && value.length > 0)
+    // The choice "-None-" of the salutation is no part of a name.
+    .filter((value) => typeof value === "string" && value.length > 0 && value !== "-None-")
     .join(" ");
 
 export function formatPersonName(parts: NameParts, order?: NameOrder | null): string {
   return joined(parts, NAME_ORDERS[order ?? "salutation-first-last"]);
+}
+
+/**
+ * A name made of `parts`, in whichever order, without its salutation. The parts alone tell what
+ * the salutation is: words of the name are never judged, and a name they do not make stays.
+ */
+export function withoutSalutation(name: string, parts: NameParts): string {
+  const order = NAME_ORDER_IDS.find((id) => formatPersonName(parts, id) === name);
+  return (order && formatPersonName({ ...parts, salutation: null }, order)) || name;
 }
 
 /** The text a name is sorted by; the salutation never counts. */

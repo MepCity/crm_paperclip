@@ -135,7 +135,8 @@ about approval and secrets. Nothing is offered instead; a rule's webhook action 
 Code, versions, arguments, logs and results stay in tables with tenant row security and appear only on
 the administrators' pages. They are not in the audit log, the job payload or the server's own log.
 Values of arguments whose name says they are secret (password, token, key and the Turkish words) are
-stored as `•••` and replaced in the log, the result and the error text. This catches a value printed
+stored as `•••` and replaced in the log, the result and the error text, as text and as number; one or
+two characters are replaced where they stand on their own. This catches a value printed
 as it is, including arguments received by called functions. Runs are kept 90 days, the last 100
 versions of a function.
 

@@ -81,6 +81,34 @@ describe("a formula", () => {
     expect(result(expression)).toBe(expected);
   });
 
+  it.each<[string, FieldValue]>([
+    ["0.35 * 0.1", 0.04],
+    ["0.29 * 1.5", 0.44],
+    ["-1.005", -1.01],
+    ["0 - 1.005", -1.01],
+    ["(0.01 + 0.06) / 2", 0.04],
+    ["1.15 * 8.7", 10.01],
+    // A hair below the half stays below it.
+    ["1000000.004999999 * 1", 1_000_000],
+    ["1 / 3 * 3 - 1", 0],
+    ["Floor(0.1 * 3 * 10) + Floor(1 / 3 * 3)", 4],
+    ["If(0.1 + 0.2 == 0.3 && 1 / 3 * 3 == 1, 1, 2)", 1],
+    ["If(0.1 * 3 <= 0.3 && 0.3 < 0.1 + 0.2 + 0.000000001, 1, 2)", 1],
+    ["1 % 0.1 * 100 + -7 % 4", -3],
+    ["2 / 3", 0.67],
+    ["-2 / 3", -0.67],
+    ["5 / 0", null],
+    ["5.5 % 0", null],
+    ["1e300 * 1e300", null],
+    ["900000000000.5 + 0.005", 900_000_000_000.51],
+  ])("counts in decimals: %s", (expression, expected) => {
+    expect(result(expression)).toBe(expected);
+  });
+
+  it("writes the decimal a calculation came to into a text", () => {
+    expect(result("Tostring(0.1 + 0.2) + ' ' + Concat(1.1 * 1.1)", "text")).toBe("0.3 1.21");
+  });
+
   it.each<[string, FieldDataType, FieldValue]>([
     ["Upper(${Name}) + '-' + Lower('IĞDIR')", "text", "IŞIK YILMAZ-ığdır"],
     ["Concat(${City}, ' ', ${Many}, ' ', ${Account}, ' ', ${A})", "text", "İzmir x;y Mep 2.5"],

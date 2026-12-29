@@ -1,6 +1,6 @@
 "use client";
 
-import { type AmountFormat, formatCurrency, formatNumber } from "@crm/core/format";
+import { type AmountFormat, formatCurrency, formatQuantity } from "@crm/core/format";
 import type { LeafBlock, TemplateBlock } from "@crm/core/inventory-templates/model";
 import type { PrintLeaf } from "@crm/core/inventory-templates/print";
 import { Image } from "lucide-react";
@@ -187,7 +187,7 @@ export function InventoryBlockView({
                     : {}),
                 };
               if (LEFT_COLUMNS.has(field)) return { text: "…" };
-              if (field === "Quantity") return { text: formatNumber(quantity, format) };
+              if (field === "Quantity") return { text: formatQuantity(quantity, format) };
               if (field === "List_Price") return { text: money(price) };
               if (field === "Discount" || field === "Tax" || field === "Line_Tax")
                 return { text: "-" };

@@ -8,6 +8,7 @@ import type {
 } from "@crm/core/records";
 import { isActivityParent } from "@crm/core/records/activities";
 import { isLockable, LOCK_FIELD } from "@crm/core/records/locking";
+import { listNameFields } from "@/components/records/list/person-name";
 import { lastUsedViews } from "@/components/records/list/view-tabs";
 import type { ListPresentation } from "@/components/records/presentations/presentation";
 import { type ListSearchState, listQueryFromSearchState } from "./list-search-params";
@@ -94,6 +95,7 @@ export function listPageQuery({
       // What the mass update may offer depends on these.
       ...(listFieldDependencies(metadata)?.map(({ parent }) => parent) ?? []),
       ...canvasFields,
+      ...listNameFields(columns, metadata?.fields),
     ]),
   ];
   return {
