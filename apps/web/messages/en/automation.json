@@ -158,7 +158,7 @@
   "emailTemplate": "Email template",
   "noEmailTemplate": "None, write the text here",
   "unknownEmailTemplate": "A template you cannot open, or one that was deleted",
-  "mailHint": "No mail account is connected: the rule records this email as not sent.",
+  "mailHint": "If this email cannot be sent, the execution log of the rule says why.",
   "url": "URL",
   "method": "Method",
   "sentFields": "Fields to send",

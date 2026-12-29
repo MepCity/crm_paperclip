@@ -1004,7 +1004,7 @@ test("multireminder changes offset and delivery channel without losing legacy da
   expect(change).toHaveBeenLastCalledWith(null);
 });
 
-test("a meeting reminder in use offers a second one and says that email is not sent", async () => {
+test("a meeting reminder in use offers a second one and says what happens when email cannot be sent", async () => {
   const user = userEvent.setup();
   const change = vi.fn();
   render(
@@ -1015,7 +1015,9 @@ test("a meeting reminder in use offers a second one and says that email is not s
       onChange={change}
     />,
   );
-  expect(screen.queryByText(/No mail account is connected/)).toBeNull();
+  expect(
+    screen.queryByText(/If email cannot be sent, the reminder arrives as a pop-up/),
+  ).toBeNull();
   expect(screen.queryByRole("button", { name: "Delivery channel 2" })).toBeNull();
   await user.click(screen.getByRole("button", { name: "Example 2" }));
   // The time of the first reminder is taken.
@@ -1027,7 +1029,9 @@ test("a meeting reminder in use offers a second one and says that email is not s
   ]);
   await user.click(screen.getByRole("button", { name: "Delivery channel 2" }));
   await user.click(screen.getByRole("option", { name: "Email" }));
-  expect(screen.getByText(/No mail account is connected/)).toBeTruthy();
+  expect(
+    screen.getByText(/If email cannot be sent, the reminder arrives as a pop-up/),
+  ).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "Example 2" }));
   await user.click(screen.getByRole("option", { name: "None" }));
   expect(change).toHaveBeenLastCalledWith([{ ALARM: "FREQ=NONE;ACTION=POPUP;TRIGGER=-PT15M" }]);

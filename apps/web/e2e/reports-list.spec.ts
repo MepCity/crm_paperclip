@@ -69,11 +69,20 @@ test("report list: columns, search, categories, folders and favourites", async (
   await expect(
     page.getByRole("button", { name: "Remove Number of Check-Ins by Salesperson from favorites" }),
   ).toBeVisible();
+  const report = `/crm/${org.slug}/tab/Reports/sample-report-67`;
+  // The page stores the visit by itself; a page load right away would cut that off.
+  const visited = page.waitForResponse(
+    (response) =>
+      response.request().method() === "POST" &&
+      response.ok() &&
+      new URL(response.url()).pathname === report,
+  );
   await table
     .getByRole("link", { name: "Number of Check-Ins by Salesperson", exact: true })
     .click();
-  await expect(page).toHaveURL(`/crm/${org.slug}/tab/Reports/sample-report-67`);
+  await expect(page).toHaveURL(report);
   await expect(page.getByRole("region", { name: "Report detail" })).toBeVisible();
+  await visited;
   await page.goto(`/crm/${org.slug}/tab/Reports`);
   for (const [from, to] of [
     ["All Reports", "Favorites"],

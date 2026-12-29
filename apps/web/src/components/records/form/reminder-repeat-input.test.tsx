@@ -91,7 +91,9 @@ describe("ReminderInput", () => {
       expect(new Date(stored.split("DATE-TIME:")[1] ?? "").toISOString()).toBe(
         "2026-12-24T09:15:00.000Z",
       );
-      expect(screen.getByText(/queued for email and also appears as a pop-up/)).toBeTruthy();
+      expect(
+        screen.getByText(/If email cannot be sent, the reminder arrives as a pop-up/),
+      ).toBeTruthy();
       expect(screen.getByRole("button", { name: /Repeat reminder/ })).toBeTruthy();
       cleanup();
       // Due today: the coming quarter hour itself, also just before midnight.

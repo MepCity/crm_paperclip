@@ -158,7 +158,7 @@
   "emailTemplate": "E-posta şablonu",
   "noEmailTemplate": "Yok, metni burada yaz",
   "unknownEmailTemplate": "Açamadığınız veya silinmiş bir şablon",
-  "mailHint": "Bağlı e-posta hesabı yok: kural bu e-postayı gönderilmedi olarak kaydeder.",
+  "mailHint": "Bu e-posta gönderilemezse nedeni kuralın çalışma kaydında yazar.",
   "url": "URL",
   "method": "Yöntem",
   "sentFields": "Gönderilecek alanlar",

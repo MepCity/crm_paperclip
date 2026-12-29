@@ -949,8 +949,7 @@
   },
   "reminder": {
     "remindByEmail": "E-posta ile Hatırlat",
-    "taskMailHint": "Bağlı e-posta hesabı yok: hatırlatma e-posta kuyruğuna alınır ve açılır bildirim olarak da gelir.",
-    "mailHint": "Bağlı e-posta hesabı yok: hatırlatma e-postayla değil, açılır bildirim olarak gelir.",
+    "mailHint": "E-posta gönderilemezse hatırlatma, nedenini söyleyen bir açılır bildirim olarak gelir.",
     "when": "Hatırlat",
     "time": "Saat",
     "repeat": "Hatırlatmayı yinele",

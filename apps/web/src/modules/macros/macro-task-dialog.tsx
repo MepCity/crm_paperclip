@@ -180,7 +180,7 @@ export function MacroTaskDialog({
                 onChange={(by) => change({ remind: { ...remind, by } })}
               />
             </div>
-            {remind.by === "POPUP" ? null : <ReminderMailHint task />}
+            {remind.by === "POPUP" ? null : <ReminderMailHint />}
           </>
         ) : null}
         <TextArea

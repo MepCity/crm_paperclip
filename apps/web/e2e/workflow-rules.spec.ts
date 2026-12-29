@@ -1,6 +1,6 @@
 import { expectNoA11yViolations } from "./support/a11y";
 import { signUpNewUser } from "./support/auth";
-import { createOrganization } from "./support/org";
+import { createOrganization, openMailSending } from "./support/org";
 import { expect, test } from "./support/test";
 
 test("a workflow rule built by clicking acts on a new record", async ({ page }) => {
@@ -24,16 +24,22 @@ test("a workflow rule built by clicking acts on a new record", async ({ page }) 
   await condition.getByRole("textbox", { name: "Value", exact: true }).fill("Set by the rule");
   await add.selectOption("email");
   await condition.getByRole("textbox", { name: "Subject" }).fill("Hello");
+  await expect(
+    condition.getByText(/If this email cannot be sent, the execution log/),
+  ).toBeVisible();
   await expectNoA11yViolations(page, { include: ['section[aria-label="New Workflow Rule"]'] });
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page).toHaveURL(/\/settings\/workflow-rules\/[0-9a-f-]{36}$/);
   const rule = page.url();
 
-  await page.goto(`/crm/${org.slug}/tab/Leads/create`);
-  await page.getByRole("textbox", { name: "Company", exact: true }).fill("Mep City");
-  await page.getByRole("textbox", { name: "Last Name", exact: true }).fill("Yılmaz");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page).toHaveURL(/\/tab\/Leads\/\d+/);
+  const createLead = async (name: string) => {
+    await page.goto(`/crm/${org.slug}/tab/Leads/create`);
+    await page.getByRole("textbox", { name: "Company", exact: true }).fill("Mep City");
+    await page.getByRole("textbox", { name: "Last Name", exact: true }).fill(name);
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page).toHaveURL(/\/tab\/Leads\/\d+/);
+  };
+  await createLead("Yılmaz");
   const frame = page.locator("[data-record-frame]");
   await frame.getByRole("tab", { name: "Timeline" }).click();
   await expect(frame.getByText(/Description changed from — to Set by the rule/)).toBeVisible();
@@ -42,7 +48,14 @@ test("a workflow rule built by clicking acts on a new record", async ({ page }) 
   await page.goto(rule);
   const log = page.getByRole("region", { name: "Execution log" });
   await expect(log.getByRole("link", { name: /Yılmaz/ })).toBeVisible();
-  await expect(log.getByText(/no mail account is connected/)).toBeVisible();
+  // Every organization starts closed; once it is open, the missing account is the reason.
+  await expect(log.getByText(/sending email is switched off/)).toBeVisible();
+  await openMailSending(page, org.slug);
+  await createLead("Kaya");
+  await page.goto(rule);
+  await expect(log.getByRole("link", { name: /Kaya/ })).toBeVisible();
+  await expect(log.getByText(/no mail account is connected/)).toHaveCount(1);
+  await expect(log.getByText(/sending email is switched off/)).toHaveCount(1);
   await expectNoA11yViolations(page, { include: ['section[aria-label="Bursa leads"]'] });
 
   await page.getByRole("link", { name: "Back to rules" }).click();

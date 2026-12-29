@@ -2,11 +2,7 @@
 
 import { useUiTranslations } from "@/i18n/client-provider";
 
-export function ReminderMailHint({ task = false }: { task?: boolean }) {
+export function ReminderMailHint() {
   const t = useUiTranslations();
-  return (
-    <p className="text-sm text-text-muted">
-      {t(task ? "records.reminder.taskMailHint" : "records.reminder.mailHint")}
-    </p>
-  );
+  return <p className="text-sm text-text-muted">{t("records.reminder.mailHint")}</p>;
 }

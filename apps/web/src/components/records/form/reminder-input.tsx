@@ -178,7 +178,7 @@ export function ReminderInput({
             isDisabled={disabled}
             onChange={(enabled) => write({ action: enabled ? "EMAILANDPOPUP" : "POPUP" })}
           />
-          {email ? <ReminderMailHint task /> : null}
+          {email ? <ReminderMailHint /> : null}
         </>
       ) : null}
     </div>

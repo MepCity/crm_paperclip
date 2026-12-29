@@ -949,8 +949,7 @@
   },
   "reminder": {
     "remindByEmail": "Remind by email",
-    "taskMailHint": "No email account is connected: the reminder is queued for email and also appears as a pop-up.",
-    "mailHint": "No mail account is connected: the reminder arrives as a pop-up, not by email.",
+    "mailHint": "If email cannot be sent, the reminder arrives as a pop-up that says why.",
     "when": "Remind",
     "time": "Time",
     "repeat": "Repeat reminder",
