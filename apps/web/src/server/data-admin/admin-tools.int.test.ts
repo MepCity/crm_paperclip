@@ -1,4 +1,5 @@
-import { cloneProfile, createRole, listProfiles, listRoles } from "@crm/core/access";
+import { createInvitation, revokeInvitation } from "@crm/core";
+import { cloneProfile, createRole, getProfile, listProfiles, listRoles } from "@crm/core/access";
 import { type Criterion, listDeletions, readStorage } from "@crm/core/data-admin";
 import { createRecordPersistence, installRecordPersistence } from "@crm/core/records/persistence";
 import { addAccessTestMember, createTestOrganization } from "@crm/core/testing";
@@ -128,6 +129,22 @@ it("finds and deletes unused items, and keeps what is in use", async () => {
     sourceProfileId: standard?.id ?? "",
     name: "Old profile",
   });
+  // An invitation counts as long as somebody can still accept it, as on the page of the profile.
+  const invited = (await listRoles(ctx)).find(({ name }) => name === "Region")?.id ?? "";
+  const blocked = async () => [
+    (await findUnused(ctx, "profiles", noUsers)).find(({ id }) => id === profile.id)?.blocked,
+    (await findUnused(ctx, "roles", noUsers)).find(({ id }) => id === invited)?.blocked,
+    (await getProfile(ctx, profile.id)).hasPendingInvitations,
+  ];
+  const { invitation } = await createInvitation(ctx, {
+    email: "invited@example.test",
+    role: "member",
+    profileId: profile.id,
+    roleId: invited,
+  });
+  expect(await blocked()).toEqual(["in_use", "in_use", true]);
+  await revokeInvitation(ctx, { invitationId: invitation.id });
+  expect(await blocked()).toEqual([null, null, false]);
   expect((await findUnused(ctx, "profiles", noUsers)).map(({ id }) => id)).toEqual([profile.id]);
   expect((await deleteUnused(ctx, "profiles", noUsers, [profile.id])).deleted).toHaveLength(1);
 
