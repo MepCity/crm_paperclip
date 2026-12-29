@@ -632,10 +632,15 @@ interface SourceCell {
 const isNumeric = (field: FieldDefinition) => formatKind(field.dataType) === "number";
 const showsTime = (text: string) => text.length > 10;
 
-/** The person's notation of a value that a spreadsheet holds as a date or a number. */
-export function shownCell(text: string, kind: number, usual: FormatOptions): string {
+/**
+ * What an import into a field of `type` reads of a cell, in the person's notation: every digit of
+ * a number, with their decimal sign unless the field is for text, which takes it as it stands.
+ */
+export function shownCell(text: string, kind: number, usual: FormatOptions, type?: string): string {
   if (kind === NUMBER_CELL)
-    return /^-?\d{16,}$/.test(text) ? text : formatNumberInput(Number(text), usual);
+    return /^-?\d+$/.test(text) || (type && formatKind(type) !== "number")
+      ? text
+      : formatNumberInput(Number(text), usual);
   if (kind !== DATE_CELL) return text;
   const utc = { ...usual, timeZone: "UTC" };
   return showsTime(text) ? formatDateTime(`${text}Z`, utc) : formatDate(text, utc);
@@ -1308,9 +1313,17 @@ export async function startImport(
   const refused: RefusedRows["rows"] = [];
   let room = REFUSED_CHARACTERS;
   /** Keeps a row that was not taken, as long as all of them together are of a reasonable size. */
+  const typeOfColumn = new Map(
+    settings.mapping.map(({ column, field }) => [column, byName.get(field ?? "")?.dataType]),
+  );
   const refuse = (index: number, row: readonly string[]) => {
     const cells = row.map((text, column) =>
-      shownCell(text, upload.kinds?.[index]?.[column] ?? TEXT_CELL, numberFormat),
+      shownCell(
+        text,
+        upload.kinds?.[index]?.[column] ?? TEXT_CELL,
+        numberFormat,
+        typeOfColumn.get(column),
+      ),
     );
     room -= cells.reduce((sum, text) => sum + text.length + 4, 0);
     if (room >= 0) refused.push({ row: lineOf(upload, index), cells });
