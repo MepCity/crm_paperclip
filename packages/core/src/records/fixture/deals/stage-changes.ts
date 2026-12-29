@@ -1,7 +1,7 @@
 import type { FieldValue, PicklistOption, RecordData } from "../../contract";
 import { PIPELINE_FIELD, STANDARD_PIPELINE } from "../../pipelines";
+import { expectedRevenue } from "../../system-calculations";
 import type { FixtureModuleStore } from "../hooks";
-import { expectedRevenue } from "./rules";
 
 /** Rewrites the deals of the store and those of its recycle bin; rows are replaced, not edited. */
 export function mapDeals(

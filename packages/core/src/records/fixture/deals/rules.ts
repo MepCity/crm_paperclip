@@ -1,21 +1,12 @@
 import { errorText, ValidationError } from "../../../errors";
 import type { FieldValue, RecordData, RecordInput } from "../../contract";
-import { percentOf } from "../../decimal";
+import { expectedRevenue } from "../../system-calculations";
 import type { FixtureHookContext, ReadSettings } from "../hooks";
 import { calendarDays } from "./history";
 import { dealsPicklists } from "./picklists";
 
 function probabilityProvided(input: RecordInput): boolean {
   return Object.hasOwn(input, "Probability") && input.Probability !== null;
-}
-
-export function expectedRevenue(
-  amount: FieldValue | undefined,
-  probability: FieldValue | undefined,
-): number | null {
-  return typeof amount === "number" && typeof probability === "number"
-    ? percentOf(amount, probability, 2)
-    : null;
 }
 
 export function applyDealRules(

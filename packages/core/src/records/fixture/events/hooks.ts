@@ -1,5 +1,5 @@
 import { errorText, ValidationError } from "../../../errors";
-import { addDays, startOfZonedDay, zonedDay } from "../../../format";
+import { addDays, PERSON_NAME, startOfZonedDay, zonedDay } from "../../../format";
 import type { FixtureModuleHooks } from "../hooks";
 
 export const eventsHooks: FixtureModuleHooks = {
@@ -63,16 +63,19 @@ export const eventsHooks: FixtureModuleHooks = {
       if (item.type === "email") {
         if (typeof item.email !== "string" || !item.email.trim()) return fail();
       } else if (typeof item.id !== "string" || !item.id.trim()) return fail();
+      let { name } = item;
       if (item.type === "lead" || item.type === "contact") {
-        if (
-          !ctx.moduleStore(item.type === "lead" ? "Leads" : "Contacts").records.has(String(item.id))
-        )
-          return fail();
+        const { records } = ctx.moduleStore(item.type === "lead" ? "Leads" : "Contacts");
+        const person = records.get(String(item.id));
+        if (!person) return fail();
+        // The writer may have been shown a part of the name only, or in another order.
+        const whole = person.fields[PERSON_NAME];
+        if (typeof whole === "string" && whole) name = whole;
       }
       return {
         type: String(item.type),
         id: item.id as string | null,
-        name: item.name,
+        name,
         email: item.email as string | null,
       };
     });

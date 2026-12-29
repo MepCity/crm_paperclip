@@ -8,10 +8,12 @@ type FieldsOf = (module: string) => readonly FieldDefinition[] | undefined;
 
 /** Includes calculated fields that would expose a hidden value. */
 export function concealedFields(fieldsOf: FieldsOf) {
-  return (
+  const concealed = (
     module: string,
     hiddenOf: (module: string) => ReadonlySet<string>,
     canView: (module: string) => boolean,
+    /** The modules that asked, so that a circle of rollups ends. */
+    asking: readonly string[] = [],
   ): ReadonlySet<string> => {
     const hidden = hiddenOf(module);
     const fields = fieldsOf(module);
@@ -22,7 +24,9 @@ export function concealedFields(fieldsOf: FieldsOf) {
       if (!canView(rollup.module)) return true;
       const children = fieldsOf(rollup.module);
       if (!children) return true;
-      const unseen = hiddenWithFormulas(hiddenOf(rollup.module), children, rollup.module);
+      const unseen = asking.includes(rollup.module)
+        ? hiddenWithFormulas(hiddenOf(rollup.module), children, rollup.module)
+        : concealed(rollup.module, hiddenOf, canView, [...asking, module]);
       return rollupFields(rollup).some((name) => unseen.has(name));
     });
     // The rows of the team tell the owner and, with a percentage and its amount, the deal amount.
@@ -37,6 +41,11 @@ export function concealedFields(fieldsOf: FieldsOf) {
       module,
     );
   };
+  return (
+    module: string,
+    hiddenOf: (module: string) => ReadonlySet<string>,
+    canView: (module: string) => boolean,
+  ) => concealed(module, hiddenOf, canView);
 }
 
 export const addressFieldsOf = (fieldsOf: FieldsOf) => (module: string, parent: string) =>

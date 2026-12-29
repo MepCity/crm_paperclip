@@ -70,18 +70,20 @@ function targetOf(value: unknown): Ref | undefined {
   return module ? { module, id: value.id } : undefined;
 }
 
-/**
- * Masks every reference (lookups, line-item rows, participants) to a record `hidden` reports.
- * The marker carries nothing about the target; inside a list it only names the row's position.
- * `hidden` is an in-memory check, so a page of records costs no extra reads.
- */
-export function maskRestrictedRefs(
-  record: RecordData,
-  names: ReadonlySet<string>,
-  hidden: Hidden,
+/** What a reader is shown of the references in a value. */
+export interface RefMask {
+  hidden: Hidden;
   /** What a hidden record is called. */
-  label: string,
-): RecordData {
+  label: string;
+  /** The name of a record whose kept name tells this reader too much. */
+  renamed?: (module: string, id: string) => string | undefined;
+}
+/**
+ * Masks every reference (lookups, line-item rows, participants) to a record `hidden` reports, and
+ * renames the others. The marker carries nothing about the target; inside a list it only names the
+ * row's position.
+ */
+export function maskRefs({ hidden, label, renamed }: RefMask) {
   const mask = (value: unknown, field: string, row?: number): unknown => {
     if (Array.isArray(value)) {
       const next = value.map((item, index) => mask(item, field, index));
@@ -95,6 +97,8 @@ export function maskRestrictedRefs(
         ? { module: ref.module, id, name: label }
         : { type: value.type, id, name: label, email: null };
     }
+    const name = ref && renamed?.(ref.module, ref.id);
+    if (name !== undefined) return { ...value, name };
     let changed = false;
     const entries = Object.entries(value).map(([name, item]) => {
       const next = mask(item, field, row);
@@ -103,11 +107,21 @@ export function maskRestrictedRefs(
     });
     return changed ? Object.fromEntries(entries) : value;
   };
+  return (value: FieldValue, field: string) => mask(value, field) as FieldValue;
+}
+
+/** The record with its references as `maskRefs` shows them; a page costs no extra reads. */
+export function maskRestrictedRefs(
+  record: RecordData,
+  names: ReadonlySet<string>,
+  rules: RefMask,
+): RecordData {
+  const mask = maskRefs(rules);
   let fields: Record<string, FieldValue> | undefined;
   for (const name of names) {
     if (!Object.hasOwn(record.fields, name)) continue;
     const value = record.fields[name] as FieldValue;
-    const next = mask(value, name) as FieldValue;
+    const next = mask(value, name);
     if (next === value) continue;
     fields ??= { ...record.fields };
     fields[name] = next;

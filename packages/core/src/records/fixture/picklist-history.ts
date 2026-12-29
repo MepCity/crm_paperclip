@@ -1,8 +1,6 @@
 import { createHash } from "node:crypto";
 import type { StoredCustomization } from "../../customization/memory";
-import { NAME_PART_FIELDS, PERSON_NAME } from "../../format";
-import { hiddenWithFormulas } from "../calculated";
-import { type FieldDefinition, isCalculated, type RecordData } from "../contract";
+import { type FieldDefinition, type FieldValue, isCalculated, type RecordData } from "../contract";
 import { CURRENCY_FIELD, EXCHANGE_RATE_FIELD } from "../currencies";
 import { baselineFieldId } from "../metadata";
 import {
@@ -12,7 +10,7 @@ import {
   HISTORY_PARENT,
   STAGE_HISTORY_COLUMNS,
 } from "../picklist-history";
-import { definitionText, gatheredFrom } from "../rollup";
+import { type Dependencies, definitionText, dependenciesOf } from "../rollup";
 import { sameValue } from "../same-value";
 import type { FixtureModuleStore } from "./hooks";
 import { linkedTo } from "./list-query";
@@ -184,20 +182,8 @@ function buildHistoryBundle(definition: Definition, parentFields: readonly Field
     ...followed.map(({ name }) => name),
   ];
   const names = fields.map(({ apiName }) => apiName);
-  const tellName = hiddenWithFormulas(new Set([PERSON_NAME]), parentFields, definition.parent);
   const sources = new Map<string, readonly string[]>(
-    followed.map(({ field: { apiName }, name }) => [
-      name,
-      // A name that was kept whole cannot be shown in part.
-      tellName.has(apiName) ? [apiName, ...Object.values(NAME_PART_FIELDS)] : [apiName],
-    ]),
-  );
-  const gathered = gatheredFrom(parentFields, definition.parent);
-  const modules = new Map(
-    followed.flatMap(({ field, name }) => {
-      const from = gathered.get(field.apiName);
-      return from ? [[name, from] as const] : [];
-    }),
+    followed.map(({ field: { apiName }, name }) => [name, [apiName]]),
   );
   sources.set(valueName, [value]);
   sources.set(HISTORY_MOVED_TO, [value]);
@@ -210,8 +196,6 @@ function buildHistoryBundle(definition: Definition, parentFields: readonly Field
     followed,
     currency,
     sources,
-    /** The columns that hold what records of other modules came to, with those modules. */
-    gathered: modules,
     bundle: {
       readOnly: true,
       childModule: true,
@@ -260,33 +244,61 @@ export type PicklistHistory = ReturnType<typeof historyBundle>;
 const WORKED_OUT = "$workedOut";
 type FieldsOf = (module: string) => readonly FieldDefinition[] | undefined;
 
-const definitionsOf = (
-  { followed, parent }: Pick<PicklistHistory, "followed" | "parent">,
-  fieldsOf: FieldsOf,
-): Record<string, string> =>
-  Object.fromEntries(
-    followed
-      .filter(({ field }) => isCalculated(field))
-      .map(({ field: { apiName }, name }) => [
+type Followed = Pick<PicklistHistory, "followed" | "parent">;
+interface WorkedOut {
+  /** By column with a calculated value: the present definition, in short. */
+  definitions: Readonly<Record<string, string>>;
+  /** By column: what its values are made of. */
+  madeOf: ReadonlyMap<string, Dependencies>;
+}
+const workedOut = new WeakMap<
+  Followed["followed"],
+  { basis: readonly (readonly [string, unknown])[]; found: WorkedOut }
+>();
+/** How the columns of a history come about: worked out once for as long as no definition changes. */
+export function workedOutOf({ followed, parent }: Followed, fieldsOf: FieldsOf): WorkedOut {
+  const known = workedOut.get(followed);
+  if (known?.basis.every(([module, fields]) => fieldsOf(module) === fields)) return known.found;
+  const basis = new Map<string, unknown>();
+  const noted: FieldsOf = (module) => {
+    const fields = fieldsOf(module);
+    basis.set(module, fields);
+    return fields;
+  };
+  const found = {
+    definitions: Object.fromEntries(
+      followed
+        .filter(({ field }) => isCalculated(field))
+        .map(({ field: { apiName }, name }) => [
+          name,
+          createHash("sha256")
+            .update(definitionText(apiName, parent, noted))
+            .digest("hex"),
+        ]),
+    ),
+    madeOf: new Map(
+      followed.map(({ field: { apiName }, name }) => [
         name,
-        createHash("sha256")
-          .update(definitionText(apiName, parent, fieldsOf))
-          .digest("hex"),
+        dependenciesOf(apiName, parent, noted),
       ]),
-  );
+    ),
+  };
+  workedOut.set(followed, { basis: [...basis], found });
+  return found;
+}
 
 /** What a new row keeps of the chosen fields, with how the calculated ones came about. */
 export function followedValues(
-  history: Pick<PicklistHistory, "followed" | "parent">,
+  history: Followed,
   record: RecordData,
   fieldsOf: FieldsOf,
 ): RecordData["fields"] {
-  const workedOut = definitionsOf(history, fieldsOf);
+  const { definitions: now } = workedOutOf(history, fieldsOf);
   return {
     ...Object.fromEntries(
       history.followed.map(({ field, name }) => [name, record.fields[field.apiName] ?? null]),
     ),
-    ...(Object.keys(workedOut).length ? { [WORKED_OUT]: workedOut } : {}),
+    ...(Object.keys(now).length ? { [WORKED_OUT]: now } : {}),
   };
 }
 
@@ -300,31 +312,23 @@ export const withoutDefinitions = (record: RecordData): RecordData =>
       }
     : record;
 
-const outdated = new WeakMap<object, { now: string; size: number; columns: ReadonlySet<string> }>();
 /**
- * The columns in which some row has a value of another definition than the present one, or of one
- * that nobody wrote down. What went into such a value cannot be told any more.
+ * The row without the values of another definition than the present one, or of one that nobody
+ * wrote down: what went into them cannot be told any more. The other values of the row stay.
  */
-export function outdatedColumns(
-  history: Pick<PicklistHistory, "followed" | "parent">,
-  rows: ReadonlyMap<string, RecordData> | undefined,
-  fieldsOf: FieldsOf,
-): ReadonlySet<string> {
-  const present = Object.entries(definitionsOf(history, fieldsOf));
-  if (!rows?.size || !present.length) return new Set();
-  const now = JSON.stringify(present);
-  const known = outdated.get(rows);
-  // A restored record brings its old rows back.
-  if (known?.now === now && known.size === rows.size) return known.columns;
-  const columns = new Set<string>();
-  for (const { fields } of rows.values()) {
-    const kept = fields[WORKED_OUT] as Readonly<Record<string, string>> | undefined;
-    for (const [name, definition] of present)
-      if (kept?.[name] !== definition && fields[name] != null) columns.add(name);
-    if (columns.size === present.length) break;
-  }
-  outdated.set(rows, { now, size: rows.size, columns });
-  return columns;
+export function withoutOutdated(
+  record: RecordData,
+  definitions: readonly (readonly [column: string, definition: string])[],
+): RecordData {
+  const { fields } = record;
+  const kept = fields[WORKED_OUT] as Readonly<Record<string, string>> | undefined;
+  let known: Record<string, FieldValue> | undefined;
+  for (const [name, definition] of definitions)
+    if (fields[name] != null && kept?.[name] !== definition) {
+      known ??= { ...fields };
+      known[name] = null;
+    }
+  return known ? { ...record, fields: known } : record;
 }
 
 const stageDetails = new WeakMap<

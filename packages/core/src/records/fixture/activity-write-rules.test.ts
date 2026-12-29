@@ -100,8 +100,19 @@ describe("Activities write rules", () => {
       "Events",
       events.buildMinimalValidInput({ Participants: participants }),
     );
+    // People who have a record go by the name it has, whatever the writer was shown.
+    const nameOf = async (module: string, id: string) =>
+      (await service.get(module, id)).fields.Full_Name;
     expect(record.fields.Participants).toEqual(
-      participants.map(({ type, id, name, email }) => ({ type, id, name, email })),
+      await Promise.all(
+        participants.map(async ({ type, id, name, email }) => ({
+          ...{ type, id, email },
+          name:
+            type === "lead" || type === "contact"
+              ? await nameOf(type === "lead" ? "Leads" : "Contacts", id ?? "")
+              : name,
+        })),
+      ),
     );
     if (participants[0]) participants[0].name = "Mutation";
     (record.fields.Participants as unknown[]).push(null);

@@ -345,11 +345,12 @@ import {
   followedValues,
   historyBundle,
   historyDefinitions,
-  outdatedColumns,
   picklistHistoryRows,
   stageHistoryBundle,
   stageHistoryDetails,
   withoutDefinitions,
+  withoutOutdated,
+  workedOutOf,
 } from "./picklist-history";
 import { settleProjects, settleSchedule } from "./projects/settle";
 import {
@@ -1280,6 +1281,11 @@ export function createFixtureRecordService(
       hasModule(state.made, definition.parent) ? bundleFor(definition.parent).metadata.fields : [],
     );
   };
+  /** The history kept in a module, the one of the stages of deals included. */
+  const followedHistory = (module: string) =>
+    module === "DealHistory"
+      ? stageHistoryDetails(bundleFor("Deals").metadata.fields)
+      : historyOf(module);
   const bundleFor = (module: string): EffectiveBundle => {
     const history = historyOf(module);
     if (history) return { ...history.bundle, added: [], constrained: [], retired: NO_NAMES };
@@ -1717,12 +1723,14 @@ export function createFixtureRecordService(
   let hiddenName = RESTRICTED_NAME;
   /** Hidden links look like "No access" to this reader (ADR 0017 §4.5). */
   const mask = (module: string, record: RecordData) =>
-    maskRestrictedRefs(
-      record,
-      referenceFieldNames(bundleFor(module).metadata.fields),
-      hiddenTarget,
-      hiddenName,
-    );
+    maskRestrictedRefs(record, referenceFieldNames(bundleFor(module).metadata.fields), {
+      hidden: hiddenTarget,
+      label: hiddenName,
+      renamed: legibleName,
+    });
+  /** The name of a linked person for a reader who sees only a part of it. */
+  const legibleName = (module: string, id: string) =>
+    partsHiddenIn(module).length ? (partialName(module, id) ?? hiddenName) : undefined;
   const restoreRefs = (
     module: string,
     input: RecordInput,
@@ -1753,9 +1761,28 @@ export function createFixtureRecordService(
     partsHidden.set(module, hidden);
     return hidden;
   };
+  /**
+   * The calculated columns of a history with their present definitions, where this reader may not
+   * have every value. What another definition came to is kept from them, row by row.
+   */
+  const definitionsBinding = new Map<string, readonly (readonly [string, string])[]>();
+  const definitionsBindingIn = (module: string) => {
+    if (!reader || !isPicklistHistoryModule(module)) return [];
+    const known = definitionsBinding.get(module);
+    if (known) return known;
+    const history = followedHistory(module);
+    const now = history ? Object.entries(workedOutOf(history, fieldsForAccess).definitions) : [];
+    const binding =
+      now.length && !reader.seesEverything(moduleNamesOf(state.made).filter(canRollUp)) ? now : [];
+    definitionsBinding.set(module, binding);
+    return binding;
+  };
   const legibleIn = (module: string) => {
     const hidden = partsHiddenIn(module);
-    return (record: RecordData) => withLegibleName(record, hidden);
+    const definitions = definitionsBindingIn(module);
+    return definitions.length
+      ? (record: RecordData) => withoutOutdated(record, definitions)
+      : (record: RecordData) => withLegibleName(record, hidden);
   };
   /** The name of a stored record of which this reader sees only a part; undefined otherwise. */
   const partialName = (module: string, id: string): string | undefined => {
@@ -1788,8 +1815,12 @@ export function createFixtureRecordService(
   const plainFields = (module: string): ReadonlySet<string> => {
     const bundle = bundleFor(module);
     const plain = storedAsShown(bundle);
-    if (!partsHiddenIn(module).length) return plain;
-    return new Set([...plain].filter((name) => name !== bundle.displayNameField));
+    const parted = partsHiddenIn(module).length > 0;
+    const definitions = definitionsBindingIn(module);
+    if (!parted && !definitions.length) return plain;
+    const other = new Set(definitions.map(([name]) => name));
+    if (parted) other.add(bundle.displayNameField);
+    return new Set([...plain].filter((name) => !other.has(name)));
   };
   const addressFields = addressFieldsOf(fieldsForAccess);
   /** The rules of the organization for one member, with what else a record may give them. */
@@ -1812,15 +1843,14 @@ export function createFixtureRecordService(
         ),
       addressFields,
       (module) => {
-        const history =
-          module === "DealHistory"
-            ? stageHistoryDetails(bundleFor("Deals").metadata.fields)
-            : historyOf(module);
+        const history = followedHistory(module);
+        // Asked for every row, so what is worked out waits until somebody needs it.
         return (
           history && {
-            ...history,
-            unknown: outdatedColumns(history, state.modules.get(module)?.records, fieldsForAccess),
-            modules: moduleNamesOf(state.made).filter(canRollUp),
+            parent: history.parent,
+            value: history.value,
+            sources: history.sources,
+            madeOf: () => workedOutOf(history, fieldsForAccess).madeOf,
           }
         );
       },
@@ -2218,8 +2248,11 @@ export function createFixtureRecordService(
     rollups = true,
   ): RecordData => {
     const bundle = bundleFor(module);
-    const row = module === "DealHistory" ? withoutDefinitions(stored) : stored;
-    const record = withScores(module, masked ? legibleIn(module)(row) : row);
+    const legible = masked ? legibleIn(module)(stored) : stored;
+    const record = withScores(
+      module,
+      module === "DealHistory" ? withoutDefinitions(legible) : legible,
+    );
     if (module === "Attachments") attachmentUltimateParent(record.fields, hookContext);
     // Some modules have no public lock field; their fixture lock remains server-only.
     const publicRecord = isPicklistHistoryModule(module)
@@ -3436,12 +3469,11 @@ export function createFixtureRecordService(
       let record: RecordData = { id, fields };
       if (part.tags) record = projectTags(tagged, record);
       if (links.length)
-        record = maskRestrictedRefs(
-          resolveRecordReferences(record, links, shownModules),
-          linking,
-          hiddenTarget,
-          hiddenName,
-        );
+        record = maskRestrictedRefs(resolveRecordReferences(record, links, shownModules), linking, {
+          hidden: hiddenTarget,
+          label: hiddenName,
+          renamed: legibleName,
+        });
       return formulas.length
         ? { id, fields: withFormulas(record.fields, formulas, calculation) }
         : record;
@@ -3689,7 +3721,12 @@ export function createFixtureRecordService(
     const fitsShown = (record: RecordData) =>
       shownFilters.every((criteria) => fits(record, criteria));
     const fitsPart = partOf && ((stored: RecordData) => fitsShown(partOf(stored)));
-    const fitsSame = part && fitsPart && onceForSame(part, fitsPart);
+    const once = part && fitsPart && onceForSame(part, fitsPart);
+    // Two rows with the same stored values may still show something different.
+    const fitsSame =
+      once && definitionsBindingIn(module).length
+        ? (stored: RecordData) => once(legible(stored))
+        : once;
     // Whoever reads without keeping one state may meet a linked record that changed meanwhile.
     const fitsRead = state.steady ? fitsSame : fitsPart;
     return {
@@ -6052,7 +6089,7 @@ export function createFixtureRecordService(
         (module) => registered(module),
         {
           restrictedName: () => hiddenName,
-          shownName: partialName,
+          shownName: legibleName,
           canReadRecord: (module, id) => {
             if (options?.canReadRecord?.(module, id) === false) return false;
             const stored = state.modules.get(module)?.records.get(id);

@@ -1,3 +1,4 @@
+import { PERSON_NAME } from "../format";
 import { formulasOf, hiddenWithFormulas } from "./calculated";
 import type {
   Criteria,
@@ -11,6 +12,7 @@ import { criteriaRows } from "./criteria-pattern";
 import { EXCHANGE_RATE_FIELD, homeAmount } from "./currencies";
 import { AmountSum, Decimal } from "./decimal";
 import { subformColumns } from "./subform";
+import { systemCalculations } from "./system-calculations";
 
 /** `latest` is the last of all days, `recent` the last one gone by, `upcoming` the next to come. */
 export const ROLLUP_FUNCTIONS = [
@@ -108,29 +110,62 @@ export function rollupDependents(
   return hiddenWithFormulas(rollups, fields, module);
 }
 
+/** What the value of a field was made of, beside what its own record holds. */
+export interface Dependencies {
+  /** By other module: the fields of its records that were read. */
+  fields: ReadonlyMap<string, ReadonlySet<string>>;
+  /** The modules of which the name of a record was read: the name of a person has parts. */
+  names: ReadonlySet<string>;
+}
 /**
- * The modules whose records went into the value of a field, directly or through formulas: those
- * that a rollup sums up, and those whose names a formula takes from a lookup.
+ * Everything the value of a field was made of, through formulas, rollups and links and through as
+ * many modules as they reach.
  */
-export function gatheredFrom(
-  fields: readonly FieldDefinition[],
+export function dependenciesOf(
+  name: string,
   module: string,
-): ReadonlyMap<string, readonly string[]> {
-  const byModule = new Map<string, Set<string>>();
-  for (const { apiName, rollup } of fields)
-    if (rollup && !rollup.subform)
-      byModule.set(rollup.module, (byModule.get(rollup.module) ?? new Set()).add(apiName));
-  const found = new Map<string, string[]>();
-  const add = (name: string, source: string) =>
-    found.set(name, [...(found.get(name) ?? []), source]);
-  for (const [source, rollups] of byModule)
-    for (const name of hiddenWithFormulas(rollups, fields, module)) add(name, source);
-  for (const link of fields) {
-    if (link.dataType !== "lookup") continue;
-    for (const name of hiddenWithFormulas(new Set([link.apiName]), fields, module))
-      if (name !== link.apiName) for (const source of lookupTargetModules(link)) add(name, source);
-  }
-  return found;
+  fieldsOf: (module: string) => readonly FieldDefinition[] | undefined,
+): Dependencies {
+  const read = new Map<string, Set<string>>();
+  const names = new Set<string>();
+  const seen = new Set<string>();
+  const reach = (of: string) => {
+    const known = read.get(of) ?? new Set<string>();
+    read.set(of, known);
+    return known;
+  };
+  /** `asked` is false for the field itself, which only shows what a link leads to now. */
+  const visit = (of: string, apiName: string, away: boolean, asked = true) => {
+    const key = JSON.stringify([of, apiName, away, asked]);
+    if (seen.has(key)) return;
+    seen.add(key);
+    if (away) reach(of).add(apiName);
+    if (apiName === PERSON_NAME) names.add(of);
+    const fields = fieldsOf(of) ?? [];
+    const field = fields.find((candidate) => candidate.apiName === apiName);
+    if (asked && field?.lookup)
+      for (const target of lookupTargetModules(field)) {
+        reach(target);
+        names.add(target);
+      }
+    for (const used of systemCalculations(of)[apiName]?.uses ?? []) visit(of, used, away);
+    const { rollup, formula } = field ?? {};
+    if (rollup) {
+      const source = rollup.subform ? of : rollup.module;
+      if (!rollup.subform) reach(source);
+      for (const used of rollupFields(rollup)) {
+        // The link that makes a record count tells nothing that the record itself does not.
+        const criterion = !rollup.subform && used !== rollup.field;
+        visit(source, used, away || !rollup.subform, rollup.subform || criterion);
+      }
+    }
+    if (formula)
+      for (const used of formulasOf(fields, of).find((one) => one.field === field)?.formula.uses ??
+        [])
+        visit(of, used, away);
+  };
+  visit(module, name, false, false);
+  return { fields: read, names };
 }
 
 /**

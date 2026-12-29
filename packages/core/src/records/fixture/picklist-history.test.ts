@@ -16,6 +16,7 @@ import { parseCsv, serializeCsv } from "../../transfer/csv";
 import { exportRecords } from "../../transfer/export";
 import { importMetadata } from "../../transfer/import";
 import { createTransferService, DEFAULT_TRANSFER_LIMITS } from "../../transfer/service";
+import type { Criteria } from "../contract";
 import { createFixtureRecordService } from ".";
 import { AbmService } from "./abm-service";
 import { recordAuditEvents } from "./audit-events";
@@ -395,26 +396,52 @@ describe("picklist history", () => {
             ],
           }),
       });
+    await owner.update("Accounts", account.id, { Resolution: "closed" });
     for (const limited of [reader("private"), reader("public_read")]) {
       expect((await limited.get("Accounts", account.id)).fields).toMatchObject({
         Changed: 2,
         Hidden_Field: 2,
         Untouched: 7,
       });
-      const [seen] = (await limited.list(name, query)).records;
-      expect(seen?.fields).toMatchObject({ Resolution: "open", Untouched: 7 });
+      const { records } = await limited.list(name, query);
+      const valuesOf = (one: (typeof records)[number] | undefined) => [
+        ...[one?.fields.Resolution, one?.fields.Untouched],
+        ...[one?.fields.Changed, one?.fields.Hidden_Field],
+      ];
+      expect(records.map(valuesOf).sort()).toEqual([
+        ["closed", 7, 2, 2],
+        ["open", 7, null, null],
+      ]);
+      // The old value answers no question either, alone or beside another field.
       for (const column of ["Changed", "Hidden_Field"]) {
-        expect(seen?.fields).not.toHaveProperty(column);
-        await expect(
-          limited.list(name, {
-            ...query,
-            filters: { field: column, comparator: "greater_than", value: 1 },
-          }),
-        ).rejects.toMatchObject({ code: "field_forbidden" });
+        const above = { field: column, comparator: "greater_than" as const, value: 1 };
+        const resolved = { field: "Resolution", comparator: "is_not_empty" as const, value: null };
+        const asked: Criteria[] = [
+          above,
+          { groupOperator: "and" as const, group: [above, resolved] },
+          { groupOperator: "or" as const, group: [above, above] },
+        ];
+        for (const filters of asked) {
+          const found = await limited.list(name, { ...query, filters });
+          expect(found.records.map(valuesOf)).toEqual([["closed", 7, 2, 2]]);
+          expect(await limited.count(name, { ...query, filters })).toBe(1);
+        }
+        const secret = { ...above, value: 40 };
+        expect((await limited.list(name, { ...query, filters: secret })).records).toEqual([]);
+        const order = async (direction: "asc" | "desc") =>
+          (
+            await limited.list(name, { ...query, sort: { field: column, order: direction } })
+          ).records.map(({ fields }) => fields[column]);
+        expect(await order("desc")).toContain(2);
+        expect(new Set([...(await order("asc")), ...(await order("desc"))])).toEqual(
+          new Set([2, null]),
+        );
       }
-      expect(JSON.stringify(seen)).not.toContain("workedOut");
+      expect(JSON.stringify(records)).not.toContain("workedOut");
     }
-    const all = (await reader("private", "administrator").list(name, query)).records[0];
+    const all = (await reader("private", "administrator").list(name, query)).records.find(
+      ({ fields }) => fields.Resolution === "open",
+    );
     expect(all?.fields).toMatchObject(old);
     expect(JSON.stringify(all)).not.toContain("workedOut");
   });

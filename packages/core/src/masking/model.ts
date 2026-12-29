@@ -1,5 +1,7 @@
 import { z } from "zod";
 import type { FieldDataType, FieldDefinition, FieldValue } from "../records/contract";
+import { STAGE_HISTORY_COLUMNS } from "../records/picklist-history";
+import { systemCalculations } from "../records/system-calculations";
 
 // Read by screens too: nothing here touches the server.
 
@@ -227,24 +229,21 @@ export const isMaskable = (
   !NEVER_MASKED.has(field.apiName) &&
   !ENGINE_FIELDS[module]?.includes(field.apiName);
 
-const EXPECTED = ["Deals.Expected_Revenue", "DealHistory.Expected_Revenue"];
-/** Fields the application works out from another one or copies it to, by `Module.Field`. */
-const TELLS_ON: Readonly<Record<string, readonly string[]>> = {
-  "Deals.Amount": [...EXPECTED, "DealHistory.Amount"],
-  "Deals.Probability": [...EXPECTED, "DealHistory.Probability"],
-  "Deals.Closing_Date": [
-    "DealHistory.Closing_Date",
-    "Deals.Sales_Cycle_Duration",
-    "Deals.Overall_Sales_Duration",
-  ],
-  "Calls.Call_Duration": ["Calls.Call_Duration_in_seconds"],
-};
-/** What would tell the value of a masked field to somebody who only sees the mask. */
-export const tellingFields = (
-  module: string,
-  field: string,
-): readonly (readonly [string, string])[] =>
-  (TELLS_ON[`${module}.${field}`] ?? []).map((name) => name.split(".") as [string, string]);
+/**
+ * What would tell the value of a masked field to somebody who only sees the mask, by module and
+ * field: what the application works out from it, and the copies that the stage history keeps.
+ */
+export function tellingFields(module: string, field: string): readonly FieldPlace[] {
+  const worked = Object.entries(systemCalculations(module)).flatMap(([name, { uses }]) =>
+    uses.includes(field) ? [name] : [],
+  );
+  const copied = module === "Deals" ? [field, ...worked].filter((name) => COPIED.has(name)) : [];
+  return [
+    ...worked.map((name) => [module, name] as const),
+    ...copied.map((name) => ["DealHistory", name] as const),
+  ];
+}
+const COPIED: ReadonlySet<string> = new Set(STAGE_HISTORY_COLUMNS);
 
 type FieldPlace = readonly [module: string, field: string];
 /** Whether a copy of a masked value would be shown to people who only see the mask of it. */
