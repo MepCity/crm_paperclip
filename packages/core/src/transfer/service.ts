@@ -50,8 +50,8 @@ import {
 } from "./import";
 import { type ColumnHint, suggestedFormat, suggestMapping } from "./mapping";
 import { shownCell } from "./shown-cell";
-import { readSourceFile } from "./source-file";
-import { NUMBER_CELL, TEXT_CELL } from "./source-table";
+import { readSourceFile, withoutBlank } from "./source-file";
+import { hasReasons, NUMBER_CELL, TEXT_CELL } from "./source-table";
 import {
   createMemoryTransferStore,
   ImportTakenOverError,
@@ -147,6 +147,42 @@ interface ImportSource {
   imageIds?: readonly string[];
   dependents?: DependentSource[];
 }
+/** An upload that is read back is the same as before: JSON makes an object of its cell kinds. */
+const sourceText = (source: ImportSource) =>
+  JSON.stringify(source, (_key, value) => (value instanceof Uint8Array ? [...value] : value));
+const withKinds = (upload: Upload): Upload =>
+  upload.kinds
+    ? { ...upload, kinds: upload.kinds.map((row) => Uint8Array.from(Object.values(row))) }
+    : upload;
+function sourceOf(text: string): ImportSource {
+  const { upload, dependents, ...source } = JSON.parse(text) as ImportSource;
+  return {
+    ...source,
+    upload: withKinds(upload),
+    ...(dependents
+      ? { dependents: dependents.map((one) => ({ ...one, upload: withKinds(one.upload) })) }
+      : {}),
+  };
+}
+/** A value of spaces alone that somebody chose for empty cells is no value, as in the file. */
+const withoutBlanks = (settings: ImportSettings): ImportSettings => {
+  const mapping = (items: ImportSettings["mapping"]) =>
+    items.map((item) =>
+      item.replaceEmptyWith === undefined
+        ? item
+        : { ...item, replaceEmptyWith: withoutBlank(item.replaceEmptyWith) },
+    );
+  return {
+    ...settings,
+    mapping: mapping(settings.mapping),
+    defaults: settings.defaults.map((item) => ({ ...item, value: withoutBlank(item.value) })),
+    ...(settings.dependents
+      ? {
+          dependents: settings.dependents.map((one) => ({ ...one, mapping: mapping(one.mapping) })),
+        }
+      : {}),
+  };
+};
 /**
  * Runs imports and exports within the request that asks for them. Their history, results and
  * files are kept by `deps.store` and `deps.files` and outlive the process.
@@ -628,7 +664,8 @@ export function createTransferService(deps: TransferDependencies): TransferServi
         defaultMatchField: defaultMatch(module),
       });
     },
-    async runImport(ctx, module, uploadId, settings) {
+    async runImport(ctx, module, uploadId, chosen) {
+      const settings = withoutBlanks(chosen);
       requireImportModule(module);
       const createdBy = await actor(ctx);
       await authorizeImport(ctx, module, settings.mode);

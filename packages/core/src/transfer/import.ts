@@ -190,7 +190,7 @@ export function importImageIds(
   const ids = new Set<string>();
   for (const { column, replaceEmptyWith } of columns)
     for (const row of upload.rows) {
-      const id = (filled(row[column]) || replaceEmptyWith || "").trim();
+      const id = (row[column] || replaceEmptyWith || "").trim();
       if (isRecordFileId(id)) ids.add(id);
     }
   return [...ids];
@@ -631,9 +631,6 @@ export function validateMapping(
 }
 /** Numbers as a program writes them: a decimal point and no grouping. */
 export const PLAIN_NUMBERS: FormatOptions = { locale: "en-US", timeZone: "UTC" };
-
-/** A cell of spaces alone is an empty one, as in a spreadsheet. */
-const filled = (text: string | undefined) => (text?.trim() ? text : "");
 
 /** A cell with what its file and its column say about it. */
 interface SourceCell {
@@ -1350,8 +1347,7 @@ export async function startImport(
     const raw: Record<string, string> = Object.create(null);
     for (const { field, column, replaceEmptyWith } of settings.mapping)
       if (field !== null)
-        raw[field] =
-          filled(row[column]) || (autoNumberFields.has(field) ? "" : replaceEmptyWith || "");
+        raw[field] = row[column] || (autoNumberFields.has(field) ? "" : replaceEmptyWith || "");
     for (const item of settings.defaults) if (!raw[item.field]) raw[item.field] = item.value;
     // A lead an activity is about is its person here; the source names it as the related record.
     const relatedPerson =
