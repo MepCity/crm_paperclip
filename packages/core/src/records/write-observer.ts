@@ -9,6 +9,12 @@ export interface RecordWriteEvent {
    */
   eventId?: string;
   occurredAt?: string;
+  /**
+   * The moment that counts as the request for whatever follows from the write, by the clock of the
+   * database: when it was stored or, for the write of an automation, when that was asked for. Null
+   * when nobody knows any more; absent in plain memory, where the observer hears of it at once.
+   */
+  askedAt?: string | null;
   conversion?: readonly { module: string; id: string }[];
   module: string;
   kind: "create" | "edit";
@@ -36,6 +42,8 @@ export interface RecordSet {
   /** For `complete` observers: identifies the delete, and the records as they last were. */
   eventId?: string;
   records?: readonly RecordData[];
+  /** As in `RecordWriteEvent`. */
+  askedAt?: string | null;
 }
 
 /** What one commit moved into the recycle bin, and out of it. */
@@ -45,6 +53,18 @@ export interface RecordMoves {
 }
 
 export type WriteOrigin = Readonly<Record<string, string | readonly string[]>>;
+
+/** The earlier of two moments; null when one of them is unknown. `origin` may say nothing. */
+export function earlierAsk(
+  at: string | null,
+  origin: string | readonly string[] | undefined,
+): string | null {
+  if (origin === undefined || at === null) return at;
+  const known = typeof origin === "string" ? Date.parse(origin) : Number.NaN;
+  if (Number.isNaN(known)) return null;
+  // Of two in one millisecond the origin was first.
+  return known <= Date.parse(at) ? (origin as string) : at;
+}
 
 /**
  * Cross-module hook on the record write path (ADR 0018 §5). One generic observer

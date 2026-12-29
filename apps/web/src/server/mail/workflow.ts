@@ -10,7 +10,6 @@ import type { ModuleApiName } from "@crm/core/records";
 import { getRecordService } from "@/lib/records";
 import { maySendMail } from "./permission";
 import { mailProvider } from "./provider";
-import { isMailRecordName, recordModules } from "./service";
 import { fillTemplate, getTemplateStore, templateSendAttachments } from "./templates";
 import { mailWriteSource } from "./write";
 
@@ -26,7 +25,7 @@ export const sendWorkflowMail: NonNullable<AutomationEngineOptions["sendMail"]> 
     const owner = members.find(({ userId }) => userId === actor.userId);
     if (!owner) return "no_mail_account";
     const ctx = { ...actor, role: owner.role };
-    if (!(await maySendMail(ctx, input.module))) return "refused";
+    if (!(await maySendMail(ctx, input.module))) return "mail_not_permitted";
     const recipients = new Set(input.recipients);
     const to = members.flatMap(({ userId, email }) =>
       recipients.has(userId) ? [{ address: email }] : [],
@@ -41,15 +40,17 @@ export const sendWorkflowMail: NonNullable<AutomationEngineOptions["sendMail"]> 
       async () => owner.email,
     );
     if (reason === "no_mail_account" || reason === "default_sender_unavailable") return reason;
-    const outbox = createMailOutbox(ctx, { ...source, ...mailProvider, requestedAt });
+    const outbox = createMailOutbox(ctx, {
+      ...source,
+      ...mailProvider,
+      requestedAt,
+      right: { kind: "email", module: input.module },
+    });
     const records = getRecordService(ctx);
     const module = input.module as ModuleApiName;
     const record = input.recordId ? await records.get(module, input.recordId) : null;
     if (record) await records.locking.assertAllowed(module, record.id, "send_email");
-    const about =
-      input.recordId && isMailRecordName(input.module)
-        ? { module: recordModules[input.module], recordId: input.recordId }
-        : undefined;
+    const about = input.recordId ? { module: input.module, recordId: input.recordId } : undefined;
     let subject = input.subject;
     let body = input.body;
     let bodyHtml: string | undefined;

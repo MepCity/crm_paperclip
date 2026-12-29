@@ -6,7 +6,7 @@ API error codec (`400` validation/conflict, `401` session, `403` ownership,
 
 | Method | Path | Request | Response `data` |
 | --- | --- | --- | --- |
-| GET | `/crm/v2.2/mail/mailboxes` | None (query ignored) | `[{ id, address, name? }]`, with sender policy in the response's `selection` |
+| GET | `/crm/v2.2/mail/mailboxes` | None (query ignored) | `[{ id, address, name? }]`, with sender policy in the response's `selection` and the name of the present permission to send in `permission` |
 | POST | `/crm/v2.2/mail/mailboxes/google/connect` | Optional `{ receive: true }` after showing the notice | `{ url }` |
 | DELETE | `/crm/v2.2/mail/mailboxes/{id}` | None, owner only | 204 |
 | POST | `/crm/v2.2/mail/messages` | Core `composeMailSchema` fields, including `replyToMessageId` for replies. Plain-text `body` replaces `bodyRef`, and optional `bodyHtml` keeps the design. | `{ id, status, scheduledAt }` |
@@ -59,16 +59,19 @@ accepted from the server only (mass e-mail), never from a request.
 everybody. Without a stored choice, or when it cannot be read, nothing is sent. ADR 0009 has the
 rule. The guard runs when a message is written and stored, when a planned time is changed, when the
 job takes the message and before every request to Gmail. A refusal is a 409 `mail_sending_closed`,
-`recipient_not_allowed` or `mail_sending_changed` for a person, and the same code is the stored
+`recipient_not_allowed` or `mail_sending_changed`, or a 403 `mail_not_permitted`, for a person, and the same code is the stored
 reason in the outbox and the histories of automatic work. Work that sends later must pass on when it
-was asked for or came due (`requestedAt`); without it nothing is sent.
+was asked for or came due (`requestedAt`), by the clock of the database; an unknown moment sends
+nothing. The composer passes on `permission` from `GET mail/mailboxes`, so that a click made while
+sending was closed is refused however late it arrives.
 
 Nothing old leaves by itself after a change: the writer moves a message to Drafts, or the creator
 starts the mass e-mail again. A repeated request that finds a failed message answers 409
 `mail_not_sent`, or `mail_delivery_unknown` when it may have left; the draft stays.
 
 `permission.ts` asks the profile's right to send e-mail from the module, on every way in which a
-person writes; mail without a record needs that right for any module.
+person writes; mail without a record needs that right for any module. The outbox stores the right
+with the message (`right`) and its worker asks again.
 
 `MAIL_TEST_RECIPIENT` is an additional brake of the server and never opens anything. When set, only
 that address can be written to, whatever the setting says; when empty, the setting decides. Never

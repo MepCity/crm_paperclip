@@ -230,7 +230,8 @@
     "action_gone": "kayıtlı eylem artık yok",
     "circuit_gone": "devre artık yok veya etkin değil",
     "too_many_runs": "aynı anda çok fazla devre çalışıyordu; başlatılmadı",
-    "mail_sending_changed": "e-posta gönderme izni bu eylemin zamanı geldikten sonra değişti"
+    "mail_sending_changed": "e-posta gönderme izni bu eylemin zamanı geldikten sonra değişti",
+    "mail_not_permitted": "gönderenin profilinde bu modülden e-posta gönderme izni yok"
   },
   "problems": "Kuralın şu bölümlerini kontrol edin:",
   "problem": {

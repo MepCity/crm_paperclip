@@ -305,7 +305,8 @@
     "actionFailed": "İşlem yapılamadı. Lütfen tekrar deneyin.",
     "stateOptedOut": "Gönderilmedi: abonelikten çıkmış",
     "stateOptedOutHelp": "Bu kişi e-posta almak istemediğini bildirdi. İleti gönderilmedi.",
-    "stateSendingChanged": "Gönderme izni sonradan değişti"
+    "stateSendingChanged": "Gönderme izni sonradan değişti",
+    "stateNotPermitted": "Gönderenin e-posta gönderme izni yok"
   },
   "calendar": {
     "calendar": "Takvim",
@@ -1108,7 +1109,7 @@
     "sendingOpenHelp": "Müşteriler dahil herkese e-posta gönderilir.",
     "sendingTestAddress": "Deneme adresi",
     "sendingBadAddress": "Geçerli bir e-posta adresi girin.",
-    "sendingWaiting": "Kapatıldığında gönderilmeyi bekleyen e-postalar gönderilmez; sonradan açılınca da kendiliğinden gitmez.",
+    "sendingWaiting": "Kapatıldığında gönderilmeyi bekleyen e-postalar gönderilmez; sonradan açılınca da kendiliğinden gitmez. Tam o anda teslim edilmekte olan bir ileti yine de gidebilir.",
     "sendingConfirmTitle": "E-posta gönderimi herkese açılsın mı?",
     "sendingConfirmMessage": "Bundan sonra gerçek müşteriler e-posta alabilir: gönder düğmeleri, toplu e-postalar ve otomatik kurallar gerçek adreslere gönderir.",
     "sendingConfirm": "Herkese Aç",

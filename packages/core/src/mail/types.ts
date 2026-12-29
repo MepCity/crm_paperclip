@@ -143,6 +143,16 @@ export const outboxItemSchema = z
     scheduledAt: instant.nullable(),
     /** When it was asked for, to the microsecond; compared with when the permission began. */
     requestedAt: z.string().max(40).nullable().optional(),
+    /** The right its writer needs, read again before it leaves; the ordinary one without it. */
+    right: z
+      .object({
+        kind: z.enum(["email", "mass_email", "none"]),
+        module: z.string().max(100).nullable(),
+      })
+      .strict()
+      .optional(),
+    /** The record of `right.module` it is about, whichever module that is. */
+    recordId: id.nullable().optional(),
   })
   .strict();
 export type OutboxItem = z.infer<typeof outboxItemSchema>;
@@ -169,6 +179,9 @@ export const PROCESSING_STOPPED = "processing_stopped";
 export const OPTED_OUT = "opted_out";
 /** The lock shared by operations that queue mail or change a connection. */
 export const mailboxOwnerKey = (userId: string) => `mailbox-owner:${userId}`;
+
+/** The queue only allows [A-Za-z0-9_-] in kinds, so the issue's `mail.send` is `mail_send`. */
+export const MAIL_SEND_JOB_KIND = "mail_send";
 
 /** The account was disconnected before the message was sent. */
 export const MAILBOX_DISCONNECTED = "mailbox_disconnected";
@@ -271,6 +284,8 @@ export interface OrganizationMailSender {
 export interface MailRepository {
   /** Whom the organization may write to; undefined when nothing is stored. */
   mailSending?(organizationId: string, asked?: MailAsked): Promise<MailSendingReading | undefined>;
+  /** Whether the writer has the right now; without it nobody's is known, as in plain memory. */
+  writerMay?(organizationId: string, writer: NonNullable<MailAsked["writer"]>): Promise<boolean>;
   senderPolicy?(organizationId: string, userId: string): Promise<MailSenderPolicy | undefined>;
   replyOrganizationSender?(
     organizationId: string,

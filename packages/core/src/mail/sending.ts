@@ -8,7 +8,9 @@ import {
 } from "./recipient-policy";
 import type { MailParticipant, MailRepository } from "./types";
 
-type Settings = Pick<MailRepository, "mailSending">;
+export { holdsMailRight } from "./right";
+
+type Settings = Pick<MailRepository, "mailSending" | "writerMay">;
 
 /**
  * The one address this server may write to, whatever the setting says; null without such a limit.
@@ -35,17 +37,23 @@ export async function readMailSending(
   return {
     state,
     askedAt: sending.askedAt,
+    since: sending.since,
     /** Refuses what no recipient could change. */
     assertOpen() {
       if (state === "closed") throw mailSendingError("mail_sending_closed");
-      if (sending.isStale) throw mailSendingError("mail_sending_changed");
+      // Unless it goes to the test address only, which is known with the recipients.
+      if (sending.isStale && (sending.testAddress === null || sending.isStaleForTest))
+        throw mailSendingError("mail_sending_changed");
     },
     assertAllowed: (recipients: readonly MailParticipant[]) =>
       assertSendingAllowed(sending, recipients, limit),
   };
 }
 
-/** The check of the outbox and its sender; answers when the mail was asked for. */
+/**
+ * The check of the outbox and its sender: the setting, the recipients and the right of the writer.
+ * Answers when the mail was asked for.
+ */
 export async function guardRecipients(
   repository: Settings,
   recipients: readonly MailParticipant[],
@@ -54,5 +62,7 @@ export async function guardRecipients(
 ): Promise<string> {
   const sending = await readMailSending(repository, organizationId, asked);
   sending.assertAllowed(recipients);
+  if (asked?.writer && (await repository.writerMay?.(organizationId, asked.writer)) === false)
+    throw mailSendingError("mail_not_permitted");
   return sending.askedAt;
 }

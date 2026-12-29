@@ -50,7 +50,8 @@
     "password_change_required": "Devam etmeden önce parolanızı değiştirmeniz gerekiyor.",
     "mail_sending_changed": "E-posta gönderme izni bu ileti istendikten sonra değişti, bu yüzden ileti gönderilmedi. Hâlâ istiyorsanız yeniden gönderin.",
     "mail_not_sent": "Bu ileti gönderilmedi. Hâlâ istiyorsanız yeniden gönderin.",
-    "mail_delivery_unknown": "Bu ileti daha önce gönderilmiş olabilir. Yeniden göndermeden önce Gönderilenler ve Zamanlanmış klasörlerine bakın."
+    "mail_delivery_unknown": "Bu ileti daha önce gönderilmiş olabilir. Yeniden göndermeden önce Gönderilenler ve Zamanlanmış klasörlerine bakın.",
+    "mail_not_permitted": "Gönderenin profilinde bu e-postayı gönderme izni yok, bu yüzden ileti gönderilmedi."
   },
   "field": {
     "invalid": "Bu değer geçerli değil."
@@ -1203,6 +1204,7 @@
     "mailSendingChangedSince": "E-posta gönderme izni bu ileti istendikten sonra değişti, bu yüzden ileti gönderilmedi. Hâlâ istiyorsanız yeniden gönderin.",
     "mailNotSent": "Bu ileti gönderilmedi. Hâlâ istiyorsanız yeniden gönderin.",
     "mailDeliveryUnknown": "Bu ileti daha önce gönderilmiş olabilir. Yeniden göndermeden önce Gönderilenler ve Zamanlanmış klasörlerine bakın.",
-    "mailNotPermitted": "Profilinizde buradan e-posta gönderme izni yok."
+    "mailNotPermitted": "Profilinizde buradan e-posta gönderme izni yok.",
+    "mailNotPermittedSince": "Gönderenin profilinde bu e-postayı gönderme izni yok, bu yüzden ileti gönderilmedi."
   }
 }

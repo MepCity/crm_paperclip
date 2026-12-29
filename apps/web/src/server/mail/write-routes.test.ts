@@ -101,6 +101,7 @@ const reading = (mode: "open" | "closed") => ({
   testAddress: null,
   askedAt: new Date().toISOString(),
   isStale: false,
+  isStaleForTest: false,
 });
 beforeEach(async () => {
   vi.stubEnv("APP_URL", "http://localhost:3000");

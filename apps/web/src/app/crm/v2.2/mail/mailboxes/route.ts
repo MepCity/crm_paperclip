@@ -25,10 +25,11 @@ export const GET = apiRoute(
     }
 
     const { data, policy, defaultId } = await composeSenders(ctx, { email, name });
-    const { state } = await mailSendingNow(ctx.orgId);
+    const { state, since: permission } = await mailSendingNow(ctx.orgId);
     return {
       data,
       ...(state === "open" ? {} : { sending: state }),
+      ...(permission ? { permission } : {}),
       ...(!policy.canChoose || policy.defaultAddressId || (data.length > 0 && defaultId === null)
         ? {
             selection: {

@@ -41,6 +41,7 @@ export const MERGED_TABLES: Readonly<Record<string, Decision>> = {
   mail_drafts: "moves",
   // By `mergedMailObserver`, together with the search for the e-mails of a record.
   mail_links: "moves",
+  mail_outbox: "moves",
   mass_mail_recipients: "moves",
   // By `partnerMergeObserver`: a company has one place in a program.
   partner_company_merges: "moves",
@@ -128,7 +129,13 @@ export async function moveMergedReferences(
         WHERE own.organization_id = ${orgId} AND own.${sql.identifier(by)} = ${module}
           AND own.record_id = ${id} AND ${same})`;
 
-    for (const table of ["feed_posts", "webform_submissions", "mail_drafts", "signals"])
+    for (const table of [
+      "feed_posts",
+      "webform_submissions",
+      "mail_drafts",
+      "mail_outbox",
+      "signals",
+    ])
       await move(table);
     await tx.execute(sql`UPDATE calendar_bookings SET parent_id = ${id}
       WHERE organization_id = ${orgId} AND parent_module = ${module} AND parent_id = ${from}`);

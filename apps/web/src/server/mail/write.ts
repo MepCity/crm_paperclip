@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { assertNotSandbox, type OrgContext } from "@crm/core";
 import {
   AppError,
+  ConflictError,
   errorText,
   ForbiddenError,
   NotFoundError,
@@ -26,10 +27,10 @@ import { z } from "zod";
 import { getRecordService } from "@/lib/records";
 import { getDraftStore } from "./drafts";
 import { composeSenders } from "./mailboxes";
-import { assertMaySendMail, maySendMail } from "./permission";
+import { assertMaySendMail } from "./permission";
 import { mailProvider } from "./provider";
 import { assertMailSendingOpen } from "./sending";
-import { isMailRecordName, mailReadSource, mailRecordNames, recordModules } from "./service";
+import { mailReadSource } from "./service";
 import { mailStates } from "./state";
 
 const MAX_BODY_BYTES = 1024 * 1024;
@@ -68,6 +69,8 @@ const aboutRequest = z.looseObject({
   record: z
     .strictObject({ module: z.string().min(1).max(100), id: z.string().min(1).max(256) })
     .nullish(),
+  /** The permission the writer saw when they clicked (`permission` of `mail/mailboxes`). */
+  permission: z.iso.datetime({ offset: true }).max(40).optional(),
 });
 
 export const mailWriteSource = {
@@ -95,7 +98,7 @@ async function ownMailbox(
 }
 
 export async function composeMail(ctx: OrgContext, request: unknown) {
-  const { record, ...input } = parseInput(aboutRequest, request);
+  const { record, permission, ...input } = parseInput(aboutRequest, request);
   await assertMaySendMail(ctx, record?.module);
   if (record)
     await getRecordService(ctx).locking.assertAllowed(
@@ -106,16 +109,11 @@ export async function composeMail(ctx: OrgContext, request: unknown) {
   // Nothing leaves a sandbox, whatever mailbox somebody has in it.
   if (ctx.sandboxOf) await assertNotSandbox(ctx.orgId);
   // Said before anything about the account or the fields.
-  const requestedAt = await assertMailSendingOpen(ctx.orgId);
+  const requestedAt = await assertMailSendingOpen(ctx.orgId, permission);
   const source = await mailWriteSource.create(ctx);
-  const target = record &&
-    isMailRecordName(record.module) && {
-      module: recordModules[record.module],
-      recordId: record.id,
-    };
   const about =
-    target && (await source.canReadRecord(ctx, target.module, target.recordId))
-      ? target
+    record && (await source.canReadRecord(ctx, record.module, record.id))
+      ? { module: record.module, recordId: record.id }
       : undefined;
   // Without an account nothing can be sent, which is said before anything about the fields.
   if (!("mailboxId" in input)) {
@@ -177,7 +175,12 @@ export async function composeMail(ctx: OrgContext, request: unknown) {
   const bodyRef = createHash("sha256")
     .update(bodyHtml ? `${body}\n${bodyHtml}` : body)
     .digest("hex");
-  const outbox = createMailOutbox(ctx, { ...source, ...mailProvider, requestedAt });
+  const outbox = createMailOutbox(ctx, {
+    ...source,
+    ...mailProvider,
+    requestedAt,
+    right: { kind: "email", module: record?.module ?? null },
+  });
   const write = (message: typeof compose) =>
     outbox.compose({ ...message, bodyRef }, { body, ...(bodyHtml ? { bodyHtml } : {}) }, about);
   const each = separately
@@ -192,15 +195,24 @@ export async function composeMail(ctx: OrgContext, request: unknown) {
           ctx.orgId,
           `${compose.idempotencyKey}:each`,
           async () => {
-            const items: OutboxItem[] = [];
-            for (const person of each) {
-              const idempotencyKey = createHash("sha256")
+            const messages = each.map((person) => ({
+              ...compose,
+              idempotencyKey: createHash("sha256")
                 .update(`${compose.idempotencyKey}:${person.address}`)
-                .digest("hex");
-              items.push(
-                await write({ ...compose, idempotencyKey, to: [person], cc: [], bcc: [] }),
-              );
+                .digest("hex"),
+              ...{ to: [person], cc: [], bcc: [] },
+            }));
+            const known: OutboxItem[] = [];
+            for (const { idempotencyKey } of messages) {
+              const item = await source.repository.findOutboxItem(ctx.orgId, idempotencyKey);
+              if (item) known.push(item);
             }
+            // An answer that is an error leaves nothing new behind.
+            if (known.length) assertAccepted(known);
+            if (known.length && known.length < messages.length)
+              throw new ConflictError("This idempotency key was used for other recipients.");
+            const items: OutboxItem[] = [];
+            for (const message of messages) items.push(await write(message));
             return items;
           },
         )
@@ -242,13 +254,7 @@ export async function markMail(ctx: OrgContext, input: unknown) {
 export async function rescheduleMail(ctx: OrgContext, messageId: string, input: unknown) {
   const { scheduledAt } = parseInput(scheduleRequest, input);
   const source = await mailWriteSource.create(ctx);
-  // From the record it belongs to; one of several is enough.
-  const links = await source.repository.links(ctx.orgId, [messageId]);
-  const modules = mailRecordNames.filter((name) =>
-    links.some(({ module }) => module === recordModules[name]),
-  );
-  const may = await Promise.all(modules.map((module) => maySendMail(ctx, module)));
-  if (!may.includes(true)) await assertMaySendMail(ctx, modules[0]);
+  // The outbox knows the record it was written on, and asks for the right there.
   const outbox = createMailOutbox(ctx, { ...source, ...mailProvider });
   const item = await outbox.reschedule(messageId, scheduledAt);
   return { data: { id: messageId, scheduledAt: item.scheduledAt } };

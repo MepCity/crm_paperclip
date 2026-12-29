@@ -29,8 +29,8 @@ export async function queueTaskNotice(
   recordId: string,
   kind: "assigned" | "reminder",
   subjectFor: TaskNoticeSubject,
-  /** When it came due; now without it. */
-  requestedAt?: string,
+  /** When it came due or was asked for; null when nobody knows. */
+  requestedAt: string | null,
 ): Promise<"queued" | "queued_without_sender" | "not_sent" | MailSendingRefusal> {
   if (ctx.sandboxOf || (await isSandbox(ctx.orgId))) return "not_sent";
   return withOrg(ctx, async (tx) => {
@@ -71,7 +71,8 @@ export async function notifyTaskAssignee(
   actorUserId: string,
   owner: string,
   recordId: string,
-  subjectFor?: TaskNoticeSubject,
+  /** `requestedAt`: when the task was asked for, which may be long before it is made. */
+  mail: { subjectFor?: TaskNoticeSubject; requestedAt: string | null },
 ): Promise<void> {
   if (owner === actorUserId) return;
   const written = await getNotificationService().notify(tx, ctx.orgId, {
@@ -80,5 +81,7 @@ export async function notifyTaskAssignee(
     actorUserId,
     subject: { recordModule: "Tasks", recordId },
   });
-  if (written && subjectFor) await queueTaskNotice(ctx, owner, recordId, "assigned", subjectFor);
+  const { subjectFor, requestedAt } = mail;
+  if (written && subjectFor)
+    await queueTaskNotice(ctx, owner, recordId, "assigned", subjectFor, requestedAt);
 }

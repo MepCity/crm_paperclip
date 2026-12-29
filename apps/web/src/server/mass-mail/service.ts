@@ -11,7 +11,7 @@ import {
   ValidationError,
 } from "@crm/core/errors";
 import { optedOutAddresses } from "@crm/core/mail/opt-out";
-import { type MailSendingRefusal, mailSendingRefusal } from "@crm/core/mail/recipient-policy";
+import { mailSendingRefusal } from "@crm/core/mail/recipient-policy";
 import { organizationAddressId } from "@crm/core/mail/sender-name";
 import { senderPolicyError, senderPolicyFailure } from "@crm/core/mail/sender-policy";
 import { type MailParticipant, mailParticipantSchema } from "@crm/core/mail/types";
@@ -154,8 +154,10 @@ function refusalOf(sending: Awaited<ReturnType<typeof mailSendingNow>>, address:
 /** The reason a list of recipients has for a message the setting holds back. */
 export function sendingSkip(
   error: unknown,
-): Exclude<MailSendingRefusal, "recipient_not_allowed"> | "test_only" | undefined {
+): "mail_sending_closed" | "mail_sending_changed" | "test_only" | undefined {
   const refusal = mailSendingRefusal(error);
+  // Of the sender, not of the setting.
+  if (refusal === "mail_not_permitted") return undefined;
   return refusal === "recipient_not_allowed" ? "test_only" : refusal;
 }
 

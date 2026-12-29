@@ -17,6 +17,7 @@ import {
   createMassMail,
   getMassMail,
   listMassMails,
+  massMails,
   previewAudience,
 } from "@/server/mass-mail/service";
 import { stickyNotes } from "@/server/sticky-notes";
@@ -48,6 +49,7 @@ beforeEach(() => {
   vi.stubEnv("GMAIL_TEST_ORIGIN", "http://127.0.0.1:8810");
 });
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllEnvs();
 });
 
@@ -351,17 +353,35 @@ it("says why to mass email, workflows and reminders", async () => {
 it("stops a mass email under way when the setting is closed between its batches", async () => {
   const { ctx, set } = await setup();
   await set("open");
-  const audience = { ids: [await lead(ctx, CUSTOMER), await lead(ctx, TEST)] };
-  const { id } = await createMassMail(ctx, "Leads", { audience, templateId: await template(ctx) });
-  // Closed without the sweep, as when the two happen at the same time.
-  await withOrg(ctx, (tx) =>
-    tx.execute(sql`UPDATE mail_sender_settings SET sending = 'closed'
+  const ids: string[] = [];
+  for (let at = 0; at < 30; at++) ids.push(await lead(ctx, `customer${at}@example.test`));
+  const { id } = await createMassMail(ctx, "Leads", {
+    audience: { ids },
+    templateId: await template(ctx),
+  });
+  const waiting = massMails.waiting.bind(massMails);
+  let batches = 0;
+  vi.spyOn(massMails, "waiting").mockImplementation(async (...args) => {
+    // Closed without the sweep, as when the two happen at the same time.
+    if (++batches === 2)
+      await withOrg(ctx, (tx) =>
+        tx.execute(sql`UPDATE mail_sender_settings SET sending = 'closed'
+          WHERE organization_id = ${ctx.orgId}`),
+      );
+    return waiting(...args);
+  });
+  await runAppJobs(ctx, {
+    replace: [{ kind: "mail_send", version: 1, isCurrent: async () => false, run: async () => {} }],
+  });
+  const { rows } = await withOrg(ctx, (tx) =>
+    tx.execute(sql`SELECT count(*)::int AS stored FROM mail_outbox
       WHERE organization_id = ${ctx.orgId}`),
   );
-  await runAppJobs(ctx);
+  expect([batches, rows[0]?.stored]).toEqual([2, 25]);
   expect(await getMassMail(ctx, id)).toMatchObject({
     status: "stopped",
     stopReason: "mail_sending_closed",
+    counts: { waiting: 5 },
   });
   expect(left).toEqual([]);
 });

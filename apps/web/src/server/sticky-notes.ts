@@ -38,6 +38,7 @@ async function sendMail(
       ...source,
       ...mailProvider,
       internalSender: true,
+      right: { kind: "email" },
       requestedAt,
     }).compose({
       idempotencyKey,

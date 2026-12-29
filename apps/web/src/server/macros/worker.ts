@@ -12,6 +12,7 @@ import {
   type MacroStop,
   macroRefusal,
 } from "@crm/core/macros";
+import { mailSendingRefusal } from "@crm/core/mail/recipient-policy";
 import type { RecordData } from "@crm/core/records";
 import { getRecordService } from "@/lib/records";
 import { taskNoticeSubject } from "@/server/automation/task-notice-messages";
@@ -62,6 +63,7 @@ async function openBench(orgId: string, run: MacroRun): Promise<Bench> {
             sender: email.sender,
             owner: email.owner,
             requestedAt: run.createdAt,
+            right: "email",
           })
         : null,
     timeZone: await getOrganizationTimeZone(orgId),
@@ -84,6 +86,7 @@ async function sendMail(
     const about = { position, index, address: verdict.address };
     return await macros.settleMail(ctx.orgId, run.id, about, write);
   } catch (error) {
+    if (mailSendingRefusal(error) === "mail_not_permitted") return refused("not_allowed");
     if (isRefusedMessage(error)) return refused(sendingSkip(error) ?? "refused");
     throw error;
   }
@@ -165,6 +168,7 @@ async function perform(
     timeZone,
     taskNoticeSubject,
     now: new Date(),
+    requestedAt: run.createdAt,
   });
   if (also) await withOrg(ctx, also);
   return reason === "already_set" ? { state: "done", reason } : { state: "done" };

@@ -58,11 +58,12 @@ export const setTestMailSending = (
   testAddress: string | null = null,
 ) =>
   getDb().execute(sql`
-    INSERT INTO mail_sender_settings (organization_id, sending, test_address, sending_since)
-    VALUES (${orgId}, ${mode}, ${testAddress}, to_timestamp(0))
+    INSERT INTO mail_sender_settings
+      (organization_id, sending, test_address, sending_since, test_address_since)
+    VALUES (${orgId}, ${mode}, ${testAddress}, to_timestamp(0), to_timestamp(0))
     ON CONFLICT (organization_id) DO UPDATE
       SET sending = excluded.sending, test_address = excluded.test_address,
-        sending_since = excluded.sending_since`);
+        sending_since = excluded.sending_since, test_address_since = excluded.test_address_since`);
 
 export async function addTestMember(ctx: OrgContext, role: "admin" | "member") {
   const { user, headers } = await createTestUser();

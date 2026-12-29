@@ -118,6 +118,7 @@ beforeEach(async () => {
     testAddress: null,
     askedAt: new Date().toISOString(),
     isStale: false,
+    isStaleForTest: false,
   });
   if ((await repository.read(ctx.orgId)).mailboxes.length === 0) {
     await repository.createMailbox(makeBox({ id: "mailbox-demo" }));

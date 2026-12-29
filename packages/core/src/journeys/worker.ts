@@ -5,6 +5,7 @@ import type { AccessSnapshot } from "../access/types";
 import { matchesCriteria } from "../approvals/criteria";
 import { callToMake, dueDateAfter } from "../cadences/delays";
 import { outgoingFields } from "../compliance/limits";
+import { databaseNow } from "../database";
 import { ForbiddenError, isAppError, NotFoundError } from "../errors";
 import {
   type Job,
@@ -165,7 +166,14 @@ function journeyRecords(
   ctx: OrgContext,
   instance: { journeyId: string; versionId: string; recordModule: string; cause?: unknown },
   deps: JourneysWorkerDeps | undefined,
+  /** What the write causes was asked for then. */
+  requestedAt?: string | null,
 ): RecordService {
+  const { askedAt: _, ...cause } = (instance.cause ?? {}) as WriteOrigin;
+  const origin = {
+    ...cause,
+    ...(requestedAt === undefined ? {} : { askedAt: requestedAt ?? "" }),
+  };
   return (
     deps?.recordServiceFor?.(
       ctx,
@@ -174,7 +182,7 @@ function journeyRecords(
         versionId: instance.versionId,
         module: instance.recordModule,
       },
-      instance.cause as WriteOrigin | null | undefined,
+      Object.keys(origin).length ? origin : null,
     ) ??
     deps?.recordService ??
     createFixtureRecordService(ctx, {
@@ -201,8 +209,10 @@ export interface ExecuteTransitionParams {
   record?: RecordData;
   /** Origin of the write behind this move, null for a person's; undefined keeps the stored one. */
   cause?: WriteOrigin | null;
-  /** When the move came due, for the mail it sends; now without it. */
-  requestedAt?: string;
+  /** When the move came due or was caused, for the mail it sends; null when nobody knows. */
+  requestedAt?: string | null;
+  /** When what caused the move happened: its delays count from there, however late this runs. */
+  happenedAt?: string | null;
 }
 
 export type TransitionExecutionResult =
@@ -314,8 +324,8 @@ export async function executeActionEffect(
   record: RecordData,
   ownerId: string,
   deps?: JourneysWorkerDeps,
-  /** When the action came due; now without it. */
-  requestedAt?: string,
+  /** When the action came due or was caused; now without it, null when nobody knows. */
+  requestedAt?: string | null,
 ): Promise<{ outcome: "completed" | "skipped"; outcomeReason?: string }> {
   const now = deps?.now?.() ?? new Date();
   // 1. Re-check owner is an active member
@@ -416,7 +426,7 @@ export async function executeActionEffect(
       if (!options) return { outcome: "skipped", outcomeReason: "no_mail_account" };
       const outbox = createMailOutbox(writer, {
         ...options,
-        ...(requestedAt ? { requestedAt } : {}),
+        ...(requestedAt === undefined ? {} : { requestedAt }),
       });
       // Said before anything about the sender.
       await options.recipientGuard?.([{ address: email }], ctx.orgId, { at: requestedAt });
@@ -444,7 +454,7 @@ export async function executeActionEffect(
       );
       if (!queued) return { outcome: "skipped", outcomeReason: "template_unavailable" };
     } else if (action.kind === "task") {
-      const recordService = journeyRecords(ctx, instance, deps);
+      const recordService = journeyRecords(ctx, instance, deps, requestedAt);
       const taskAction = action as JourneyTaskAction;
       const timeZone = deps?.timeZone ?? (await getOrganizationTimeZone(ctx.orgId));
       const isContactOrLead =
@@ -464,7 +474,7 @@ export async function executeActionEffect(
         { idempotencyKey },
       );
     } else if (action.kind === "call") {
-      const recordService = journeyRecords(ctx, instance, deps);
+      const recordService = journeyRecords(ctx, instance, deps, requestedAt);
       const callAction = action as JourneyCallAction;
       const isContactOrLead =
         instance.recordModule === "Leads" || instance.recordModule === "Contacts";
@@ -483,7 +493,7 @@ export async function executeActionEffect(
         { idempotencyKey },
       );
     } else if (action.kind === "field_update") {
-      const recordService = journeyRecords(ctx, instance, deps);
+      const recordService = journeyRecords(ctx, instance, deps, requestedAt);
       const fieldUpdate = action as JourneyFieldUpdateAction;
       await recordService.update(
         instance.recordModule,
@@ -540,9 +550,11 @@ export async function executeJourneyTransition(
   ctx: OrgContext,
   params: ExecuteTransitionParams,
 ): Promise<TransitionExecutionResult> {
-  const now = params.deps?.now?.() ?? new Date();
   const timeZone = params.deps?.timeZone ?? (await getOrganizationTimeZone(ctx.orgId));
   return withOrg(ctx, async (tx) => {
+    // What follows is due by the clock that also says since when mail may leave.
+    const now = params.deps?.now?.() ?? (await databaseNow(tx));
+    const start = params.happenedAt && !params.deps?.now ? new Date(params.happenedAt) : now;
     // 0. Job fence validation (ADR 0019 §6, ADR 0013 §3)
     if (params.jobFence) {
       if (params.jobFence.organizationId !== ctx.orgId) {
@@ -728,7 +740,7 @@ export async function executeJourneyTransition(
 
     // 9. Move instance to target state and schedule actions + deadline
     const deadlineAt = targetState.deadline
-      ? computeDueAt(now, targetState.deadline, timeZone)
+      ? computeDueAt(start, targetState.deadline, timeZone)
       : null;
 
     await tx
@@ -766,7 +778,7 @@ export async function executeJourneyTransition(
         action.timing === "immediate" ||
         (typeof action.timing === "object" && action.timing.type === "immediate");
 
-      const dueAt = isImmediate ? now : computeDueAt(now, action.timing, timeZone);
+      const dueAt = isImmediate ? now : computeDueAt(start, action.timing, timeZone);
 
       const dueRow = await addJourneyDueAction(
         tx,

@@ -305,7 +305,8 @@
     "actionFailed": "This could not be done. Please try again.",
     "stateOptedOut": "Not sent: unsubscribed",
     "stateOptedOutHelp": "This person has unsubscribed from e-mails. The message was not sent.",
-    "stateSendingChanged": "The permission to send was changed since"
+    "stateSendingChanged": "The permission to send was changed since",
+    "stateNotPermitted": "The sender may not send email"
   },
   "calendar": {
     "calendar": "Calendar",
@@ -1108,7 +1109,7 @@
     "sendingOpenHelp": "Email is sent to everybody, customers included.",
     "sendingTestAddress": "Test address",
     "sendingBadAddress": "Enter a valid email address.",
-    "sendingWaiting": "Emails waiting to be sent when this is closed are not sent, and do not leave by themselves when it is opened again.",
+    "sendingWaiting": "Emails waiting to be sent when this is closed are not sent, and do not leave by themselves when it is opened again. A message that is just being handed over at that moment may still leave.",
     "sendingConfirmTitle": "Open sending to everybody?",
     "sendingConfirmMessage": "From now on real customers can receive email: send buttons, mass email and automatic rules write to real addresses.",
     "sendingConfirm": "Open to Everybody",

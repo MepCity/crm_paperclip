@@ -3,7 +3,7 @@ import { recordSettingChanges } from "@crm/core/audit-log";
 import { ConflictError, errorText, parseInput } from "@crm/core/errors";
 import type { MailAsked, MailSending } from "@crm/core/mail/recipient-policy";
 import { guardRecipients, mailServerLimit, readMailSending } from "@crm/core/mail/sending";
-import { settleWaitingMail } from "@crm/core/mail/storage";
+import { beginMailSending } from "@crm/core/mail/storage";
 import { type MailParticipant, mailboxAddressSchema } from "@crm/core/mail/types";
 import { stopMassMails } from "@crm/core/mass-mail";
 import { sql } from "@crm/db";
@@ -19,9 +19,12 @@ export async function mailSendingNow(orgId: string, asked?: MailAsked) {
   return readMailSending(repository, orgId, asked);
 }
 
-/** Answers when it was asked, for the work that follows. */
-export async function assertMailSendingOpen(orgId: string): Promise<string> {
-  const sending = await mailSendingNow(orgId);
+/**
+ * Answers when it was asked, for the work that follows. `permission` names the one its writer saw
+ * when they clicked; without it the request counts from now.
+ */
+export async function assertMailSendingOpen(orgId: string, permission?: string): Promise<string> {
+  const sending = await mailSendingNow(orgId, permission === undefined ? {} : { at: permission });
   sending.assertOpen();
   return sending.askedAt;
 }
@@ -79,24 +82,10 @@ export async function changeMailSending(ctx: OrgContext, input: unknown) {
     // The address stays for the next trial.
     const testAddress = next.mode === "test" ? next.testAddress : before.testAddress;
     if (before.mode === next.mode && before.testAddress === testAddress) return;
-    // Waits for the mail that is being stored under the old permission, and for its workers.
-    const {
-      rows: [old],
-    } = await tx.execute(sql`SELECT sending_since::text AS since FROM mail_sender_settings
-      WHERE organization_id = ${ctx.orgId} FOR UPDATE`);
     // A new permission begins: what was asked for before it does not leave under it.
-    await tx.execute(sql`
-      INSERT INTO mail_sender_settings
-        (organization_id, sending, test_address, sending_revision, sending_since)
-      VALUES (${ctx.orgId}, ${next.mode}, ${testAddress}, ${before.revision + 1}, clock_timestamp())
-      ON CONFLICT (organization_id) DO UPDATE SET sending = excluded.sending,
-        test_address = excluded.test_address, sending_revision = excluded.sending_revision,
-        sending_since = greatest(clock_timestamp(),
-          mail_sender_settings.sending_since + interval '1 microsecond')`);
-    await settleWaitingMail(
+    await beginMailSending(
       tx,
       ctx.orgId,
-      { mode: before.mode, since: old ? String(old.since) : null },
       next.mode === "test"
         ? { mode: "test", testAddress: next.testAddress }
         : { mode: next.mode, testAddress },

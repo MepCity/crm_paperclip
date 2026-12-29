@@ -48,6 +48,7 @@ export type ErrorCode =
   | "mail_sending_closed"
   | "recipient_not_allowed"
   | "mail_sending_changed"
+  | "mail_not_permitted"
   | "mail_not_sent"
   | "mail_delivery_unknown"
   | EntryRefusal;

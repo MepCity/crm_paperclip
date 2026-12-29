@@ -50,7 +50,8 @@
     "password_change_required": "Your password has to be changed before you go on.",
     "mail_sending_changed": "The permission to send email was changed after this message was requested, so it was not sent. Send it again if you still want to.",
     "mail_not_sent": "This message was not sent. Send it again if you still want to.",
-    "mail_delivery_unknown": "This message may have been sent already. Look in Sent and Scheduled before you send it again."
+    "mail_delivery_unknown": "This message may have been sent already. Look in Sent and Scheduled before you send it again.",
+    "mail_not_permitted": "The profile of its sender does not have the permission to send this email, so it was not sent."
   },
   "field": {
     "invalid": "This value is not valid."
@@ -1203,6 +1204,7 @@
     "mailSendingChangedSince": "The permission to send email was changed after this message was requested, so it was not sent. Send it again if you still want to.",
     "mailNotSent": "This message was not sent. Send it again if you still want to.",
     "mailDeliveryUnknown": "This message may have been sent already. Look in Sent and Scheduled before you send it again.",
-    "mailNotPermitted": "Your profile does not have the permission to send email here."
+    "mailNotPermitted": "Your profile does not have the permission to send email here.",
+    "mailNotPermittedSince": "The profile of its sender does not have the permission to send this email, so it was not sent."
   }
 }

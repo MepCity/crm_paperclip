@@ -14,6 +14,7 @@ import {
   PROCESSING_STOPPED,
   type WaitingMail,
 } from "@crm/core/mail/types";
+import type { ModuleApiName } from "@crm/core/records";
 import type {
   MailConversationsResponse,
   MailRecordModule as MailRecordName,
@@ -49,10 +50,9 @@ async function mailSource(ctx: OrgContext): Promise<MailServiceOptions> {
     recordAddressLookup: { findByAddress: async () => [] },
     async canReadRecord(actor, module, id) {
       try {
-        await getRecordService(actor).get(
-          mailRecordNames.find((name) => recordModules[name] === module) as MailRecordName,
-          id,
-        );
+        // The key of a module with an Emails card, or the API name of any other.
+        const name = mailRecordNames.find((name) => recordModules[name] === module) ?? module;
+        await getRecordService(actor).get(name as ModuleApiName, id);
         return true;
       } catch (error) {
         if (error instanceof NotFoundError) return false;
@@ -93,6 +93,7 @@ const sendFailures = {
   mail_sending_closed: "mail_sending_closed",
   recipient_not_allowed: "recipient_not_allowed",
   mail_sending_changed: "mail_sending_changed",
+  mail_not_permitted: "mail_not_permitted",
   sender_address_changed: "sender_address_changed",
   sender_choice_disabled: "sender_choice_disabled",
   organization_sender_deleted: "organization_sender_deleted",

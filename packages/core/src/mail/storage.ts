@@ -1,7 +1,7 @@
 /** What keeps mailboxes beyond the process: for the server only. */
 
 export { loadSecretBoxFromEnv } from "../secrets/secret-box";
-export { settleWaitingMail } from "./organization-delivery";
+export { beginMailSending } from "./organization-delivery";
 export { createPostgresCredentialStore } from "./postgres-credentials";
 export {
   consumeGoogleAttempt,

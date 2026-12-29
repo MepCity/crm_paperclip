@@ -44,6 +44,7 @@ async function audienceOf(ctx: OrgContext, mail: MassMail): Promise<string[] | n
 /** The permission to send ended: the others wait, and only its creator can start it again. */
 function haltOf(error: unknown): Halt | undefined {
   const refusal = mailSendingRefusal(error);
+  if (refusal === "mail_not_permitted") return new Halt("not_allowed");
   return refusal && refusal !== "recipient_not_allowed" ? new Halt(refusal) : undefined;
 }
 
@@ -82,6 +83,7 @@ async function send(orgId: string, mail: MassMail, checkpoint: () => Promise<voi
       template,
       sender,
       requestedAt: mail.requestedAt,
+      right: "mass_email",
     });
     const verdicts = await sortOut(
       now,

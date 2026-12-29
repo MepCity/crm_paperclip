@@ -69,10 +69,19 @@ import { useDraft } from "./use-draft";
 
 const recipientFields = ["To", "Cc", "Bcc"] as const;
 
+const CHANGED = "mail_sending_changed";
+
+/** The same for the same words, recipients and files. */
+async function digestOf(message: object): Promise<string> {
+  const bytes = new TextEncoder().encode(JSON.stringify(message));
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+  return Array.from(digest.slice(0, 16), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
 /** Refusals whose own sentence tells the writer what is wrong. */
 const SHOWN_REASONS = new Set([
   ...["record_locked", "permission_denied", "mail_sending_closed", "recipient_not_allowed"],
-  ...["mail_sending_changed", "mail_not_sent", "mail_delivery_unknown"],
+  ...["mail_sending_changed", "mail_not_permitted", "mail_not_sent", "mail_delivery_unknown"],
 ]);
 
 export interface MailComposeProps {
@@ -80,6 +89,10 @@ export interface MailComposeProps {
   mailboxes: readonly ComposeMailbox[] | null;
   senderSelection?: ComposeSenderSelection;
   sending?: ComposeSendingLimit;
+  /** Names the permission to send that holds now; a click counts under it. */
+  permission?: string;
+  /** The server knows another setting than the one above. */
+  onSendingChanged?: () => void;
   port?: MailComposePort;
   drafts?: MailDraftsPort;
   templates?: EmailTemplatesPort;
@@ -148,6 +161,8 @@ function ComposeWindow({
   mailboxes,
   senderSelection,
   sending,
+  permission,
+  onSendingChanged,
   port,
   drafts,
   templates,
@@ -324,7 +339,8 @@ function ComposeWindow({
 
   /**
    * Names the next attempt after one that certainly did not leave. A repeated request keeps its
-   * key, so that an answer that got lost never sends the message twice.
+   * key, so that an answer that got lost never sends the message twice; an edited message is
+   * another request.
    */
   const attempt = useRef(0);
   /** `confirmed`: the user already agreed to send without a subject or text (A5-12). */
@@ -348,8 +364,11 @@ function ComposeWindow({
     setPending(true);
     setError("");
     const body = htmlToPlainText(bodyHtml);
-    const input = {
-      idempotencyKey: attempt.current ? `${id}-${attempt.current}` : id,
+    const from = mailbox && {
+      mailboxId: mailbox.id,
+      from: { address: mailbox.address, ...(mailbox.name ? { name: mailbox.name } : {}) },
+    };
+    const written = {
       to: parsed[0]?.recipients ?? [],
       cc: parsed[1]?.recipients ?? [],
       bcc: parsed[2]?.recipients ?? [],
@@ -370,15 +389,15 @@ function ComposeWindow({
         : {}),
       ...(plan.current ? { scheduledAt: plan.current } : {}),
       ...(separately.current ? { separately: true } : {}),
+      ...from,
     };
+    const idempotencyKey = [id, await digestOf(written), attempt.current || []].flat().join("-");
+    // The click is the request, however long the draft takes to be stored.
+    const input = { ...written, idempotencyKey, ...(permission ? { permission } : {}) };
     // Whatever the answer is, the message is in Drafts first.
     const kept = await store(latest.current);
     try {
-      const from = mailbox && {
-        mailboxId: mailbox.id,
-        from: { address: mailbox.address, ...(mailbox.name ? { name: mailbox.name } : {}) },
-      };
-      const result = await port.send(from ? ({ ...input, ...from } as ComposeMailInput) : input);
+      const result = await port.send(input as ComposeMailInput);
       await discard().catch(() => {});
       onSent(result);
       onClose();
@@ -386,6 +405,8 @@ function ComposeWindow({
       const needsConnection = isAppError(failure) && failure.code === "mail_not_connected";
       setConnectionNeeded(needsConnection);
       if (isAppError(failure) && failure.code === "mail_not_sent") attempt.current += 1;
+      if (isAppError(failure) && ["mail_sending_closed", CHANGED].includes(failure.code))
+        onSendingChanged?.();
       const reason = needsConnection
         ? t("modules.emails.notConnectedError")
         : isAppError(failure) && SHOWN_REASONS.has(failure.code)

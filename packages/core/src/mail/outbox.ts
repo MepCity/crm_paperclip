@@ -18,7 +18,7 @@ import { withOrg } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
 import { buildImportNotifyEmail } from "../transfer/notify-email";
 import type { ImportJob } from "../transfer/types";
-import { type MailAsked, mailSendingRefusal } from "./recipient-policy";
+import { type MailAsked, type MailRight, mailSendingRefusal } from "./recipient-policy";
 import { replyHeaders } from "./reply";
 import { mailSenderName, organizationAddressId } from "./sender-name";
 import {
@@ -32,16 +32,17 @@ import { createMailService, type MailServiceOptions } from "./service";
 import { mailSyncJobDefinition } from "./sync";
 import {
   DELIVERY_UNKNOWN,
+  MAIL_SEND_JOB_KIND,
   MAILBOX_DISCONNECTED,
   MAX_INBOUND_ATTACHMENT_BYTES,
   type MailBody,
   type MailboxAccount,
   type MailMessage,
   type MailParticipant,
-  type MailRecordRef,
   type MailRepository,
   mailboxOwnerKey,
   mailParticipantSchema,
+  mailRecordModuleSchema,
   OPTED_OUT,
   type OutboxItem,
   type OutboxState,
@@ -51,8 +52,7 @@ import {
 /** ADR 0009 Q7: total size of the attachments of one outgoing message. */
 export const MAX_OUTBOUND_ATTACHMENT_BYTES = 20 * 1024 * 1024;
 export const MAX_OUTBOUND_RECIPIENTS = 100;
-/** The queue only allows [A-Za-z0-9_-] in kinds, so the issue's `mail.send` is `mail_send`. */
-export const MAIL_SEND_JOB_KIND = "mail_send";
+export { MAIL_SEND_JOB_KIND };
 export const MAIL_SEND_JOB_VERSION = 1;
 
 export const mailSendJobDefinition = {
@@ -84,8 +84,8 @@ export interface MailSendRequest {
   messageId: string;
   organizationAddressId?: string;
   internalSender?: true;
-  /** When the mail was asked for, for the last checks of the permission. */
-  requestedAt?: string | null;
+  /** When the mail was asked for and in whose name, for the last checks of the permission. */
+  asked?: MailAsked;
   /** Stable intent key (the outbox id): use it as the provider idempotency key if supported. */
   idempotencyKey: string;
   message: Pick<MailMessage, "subject" | "from" | "to" | "cc" | "bcc" | "summary" | "bodyRef"> & {
@@ -157,8 +157,13 @@ export interface OutboxOptions extends MailServiceOptions {
   /** When the mail was asked for or came due; the moment of the call without it. */
   requestedAt?: string | null;
   /**
+   * The right the writer needs; for this module instead of the one of the record, if it names one.
+   * The ordinary one without it, and none for a notice.
+   */
+  right?: { kind: MailRight["kind"]; module?: string | null };
+  /**
    * Throws a `mailSendingError` when the organization may not write to these people, or not any
-   * more since the mail was asked for; answers that moment. Asked with every envelope recipient
+   * more since the mail was asked for, or when the writer lacks the right; answers that moment. Asked with every envelope recipient
    * when a message is written, when it is stored, when it is taken to be sent, and before every
    * request to the provider.
    */
@@ -259,6 +264,19 @@ const assertMayReceive = async (
   });
 };
 
+const NO_RIGHT: MailRight = { kind: "none", module: null };
+/** Of a message that says nothing about it. */
+const ORDINARY_RIGHT: MailRight = { kind: "email", module: null };
+/** What is stored with a message about who asked for it. */
+interface Asked {
+  /** Null when nobody knows, which keeps it from leaving. */
+  requestedAt: string | null;
+  right?: MailRight;
+  record?: { module: string; recordId: string };
+  addressId?: string;
+  replyTo?: MailMessage;
+}
+
 const SYSTEM_NOTICE_MAILBOX = "system-notices";
 // System notices have their own transport. A personal mailbox sender cannot send them.
 const systemNoticeTransport: { sender?: MailSender } = {};
@@ -301,18 +319,19 @@ export function createMailOutbox(
   }
 
   /** Refuses at once what may not be sent, and says when the mail was asked for. */
-  const askedNow = async ({ to, cc, bcc }: Pick<MailMessage, "to" | "cc" | "bcc">) =>
+  const askedNow = async (
+    { to, cc, bcc }: Pick<MailMessage, "to" | "cc" | "bcc">,
+    right: MailRight = NO_RIGHT,
+  ) =>
     (await options.recipientGuard?.([...to, ...cc, ...bcc], ctx.orgId, {
       ...(options.requestedAt === undefined ? {} : { at: options.requestedAt }),
+      writer: { userId: ctx.userId, right },
     })) ?? null;
 
   async function store(
     body: z.output<typeof composeMailSchema> & { mailboxId: string },
     content: MailBody | undefined,
-    record: MailRecordRef | undefined,
-    addressId?: string,
-    replyTo?: MailMessage,
-    requestedAt?: string | null,
+    { requestedAt, record, right = NO_RIGHT, addressId, replyTo }: Asked,
   ): Promise<OutboxItem> {
     const outboxId = body.idempotencyKey;
     if (body.replyToMessageId && (!replyTo || replyTo.mailboxId !== body.mailboxId))
@@ -349,8 +368,9 @@ export function createMailOutbox(
     let draftId = `${outboxId}-draft`;
     if (!existing)
       await options.recipientGuard?.([...body.to, ...body.cc, ...body.bcc], ctx.orgId, {
-        at: requestedAt ?? null,
+        at: requestedAt,
         hold: true,
+        writer: { userId: ctx.userId, right },
       });
     if (existing) {
       const stored = await repo.findMessage(ctx.orgId, existing.messageId);
@@ -425,12 +445,17 @@ export function createMailOutbox(
       nextAttemptAt: null,
       lastError: null,
       scheduledAt: body.scheduledAt,
-      requestedAt: requestedAt ?? null,
+      requestedAt,
+      right,
+      recordId: record?.recordId ?? null,
     };
     if (!existing) await repo.putOutboxItem(item);
-    if (!existing && record)
+    // Only the modules with an Emails card list their messages.
+    const listed = mailRecordModuleSchema.safeParse(record?.module.toLowerCase());
+    if (!existing && record && listed.success)
       await repo.putLink({
-        ...record,
+        module: listed.data,
+        recordId: record.recordId,
         organizationId: ctx.orgId,
         messageId: draftId,
         source: "manual",
@@ -485,7 +510,7 @@ export function createMailOutbox(
           (organization_id, id, status, sync_window_days, folders)
           VALUES (${ctx.orgId}, ${SYSTEM_NOTICE_MAILBOX}, 'disconnected', 30, ARRAY['draft'])
           ON CONFLICT DO NOTHING`);
-        await store(message, { body }, undefined, undefined, undefined, requestedAt);
+        await store(message, { body }, { requestedAt });
       });
       return systemNoticeTransport.sender ? "queued" : "queued_without_sender";
     },
@@ -493,12 +518,12 @@ export function createMailOutbox(
     /**
      * Validate, write the message, its text and the outbox intent, and enqueue `mail.send`: all of it
      * or, in durable storage, none. Replay-safe by key. `content` is what `bodyRef` stands for,
-     * `record` one the writer may read and the message belongs to.
+     * `record` one the writer may read and the message belongs to, of any module.
      */
     async compose(
       input: ComposeMail,
       content?: MailBody,
-      record?: MailRecordRef,
+      record?: { module: string; recordId: string },
     ): Promise<OutboxItem> {
       const parsed = composeMailSchema.safeParse(withoutNul(input));
       if (!parsed.success) {
@@ -529,7 +554,10 @@ export function createMailOutbox(
       ) {
         throw invalid("attachments", "Attachments exceed the 20 MB limit.", "limit");
       }
-      const requestedAt = await askedNow(body);
+      const right: MailRight = options.internalSender
+        ? { ...NO_RIGHT, ...options.right }
+        : { kind: "email", module: record?.module ?? null, ...options.right };
+      const requestedAt = await askedNow(body, right);
       await assertMayReceive(ctx, body);
       return repo.transaction(ctx.orgId, mailboxOwnerKey(ctx.userId), async () => {
         const policy = options.internalSender
@@ -594,14 +622,13 @@ export function createMailOutbox(
           body.from = { address, ...(name ? { name } : {}) };
         }
         return repo.transaction(ctx.orgId, body.idempotencyKey, () =>
-          store(
-            { ...body, mailboxId },
-            content,
-            record,
-            addressId ?? undefined,
-            replyTo,
+          store({ ...body, mailboxId }, content, {
             requestedAt,
-          ),
+            record,
+            right,
+            addressId: addressId ?? undefined,
+            replyTo,
+          }),
         );
       });
     },
@@ -611,8 +638,9 @@ export function createMailOutbox(
       record: { module: string; id: string },
       templateId: string | null | undefined,
     ): Promise<boolean> {
+      const about = { module: record.module, recordId: record.id };
       if (!options.renderAutomationTemplate) {
-        await this.compose(input);
+        await this.compose(input, undefined, about);
         return true;
       }
       const rendered = await options.renderAutomationTemplate(ctx, record, templateId);
@@ -627,6 +655,7 @@ export function createMailOutbox(
           attachments,
         },
         { body, bodyHtml, templateId: rendered.templateId },
+        about,
       );
       return true;
     },
@@ -644,7 +673,10 @@ export function createMailOutbox(
           (await options.recipientGuard?.(
             [...message.to, ...message.cc, ...message.bcc],
             ctx.orgId,
-            { hold: true },
+            {
+              hold: true,
+              writer: { userId: ctx.userId, right: item.right ?? ORDINARY_RIGHT },
+            },
           )) ?? null;
         const moved = await repo.moveOutboxItem(
           ctx.orgId,
@@ -857,13 +889,18 @@ export function createMailSendHandler(options: OutboxOptions) {
         );
         return;
       }
-      const requestedAt = item.requestedAt ?? null;
+      const asked: MailAsked = {
+        at: item.requestedAt ?? null,
+        ...(ownerUserId
+          ? { writer: { userId: ownerUserId, right: item.right ?? ORDINARY_RIGHT } }
+          : {}),
+      };
       const permitted = async <T>(hold: boolean, work: () => Promise<T>): Promise<T> => {
         try {
           await options.recipientGuard?.(
             [...draft.to, ...draft.cc, ...draft.bcc],
             c.organizationId,
-            { at: requestedAt, hold },
+            { ...asked, hold },
           );
         } catch (error) {
           // Without a refusal the setting could not be read: the message waits for another try.
@@ -909,7 +946,7 @@ export function createMailSendHandler(options: OutboxOptions) {
           ? { organizationAddressId: item.organizationAddressId }
           : {}),
         ...(item.internalSender ? { internalSender: true } : {}),
-        requestedAt,
+        asked,
         messageId: draft.id,
         message: {
           subject: draft.subject,

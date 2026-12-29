@@ -4,6 +4,7 @@ import type { TaskNoticeSubject } from "../activity-automation/task-notices";
 import { isUuid, rowsOf } from "../approvals/shared";
 import { moduleInstalled } from "../apps";
 import type { CircuitStarter } from "../circuits/service";
+import { databaseNow } from "../database";
 import { isDatabaseFailure } from "../database-failure";
 import { isAppError } from "../errors";
 import type { JobQueue } from "../jobs";
@@ -40,7 +41,7 @@ import {
   type StoredWorkflowRule,
 } from "./model";
 import { changedFields, type RuleRecordsFactory, sameFieldValue } from "./records";
-import { runRow, type StoredRun, workflowRow } from "./rows";
+import { askedSql, requestOf, runRow, type StoredRun, workflowRow } from "./rows";
 import { automationJobQueue, scheduleDate, scheduleRun } from "./schedule";
 import { fieldInstant, nextDateRun, shift, type WorkDays } from "./time";
 import { NO_RULES } from "./types";
@@ -97,9 +98,10 @@ const turns = (path: readonly string[]) =>
  * of the write that moved it, so a rule that already had its turn does not start over.
  */
 export function automatedOrigin(step: string, cause?: WriteOrigin | null): WriteOrigin {
-  const { rootId, path } = cause ?? {};
+  const { rootId, path, askedAt } = cause ?? {};
   return {
     kind: "rules",
+    ...(askedAt === undefined ? {} : { askedAt }),
     rootId: typeof rootId === "string" ? rootId : randomUUID(),
     path: [...(Array.isArray(path) ? path : []), step],
   };
@@ -137,6 +139,8 @@ interface Occurrence {
   chain: Chain;
   /** When a date rule came due; an event is due when it happens. */
   dueAt?: Date;
+  /** As in `RecordWriteEvent`. */
+  askedAt?: string | null;
 }
 
 /** Rules may trigger each other this deep, and one original change may start this many runs. */
@@ -204,7 +208,7 @@ export class AutomationEngine {
 
   private async afterDelete(
     ctx: OrgContext,
-    { module, records = [], eventId = randomUUID() }: RecordSet,
+    { module, records = [], eventId = randomUUID(), askedAt }: RecordSet,
     chain: Chain,
     start: Start,
   ) {
@@ -222,6 +226,7 @@ export class AutomationEngine {
           changed: new Set(),
           actorUserId: ctx.userId,
           chain,
+          askedAt,
         },
         start,
         rules,
@@ -309,11 +314,12 @@ export class AutomationEngine {
       const [row] = rowsOf(
         await tx.execute(sql`INSERT INTO automation_runs (organization_id, event_key, blueprint_id,
             rule_name, module, record_id, record_label, trigger, branch, status, actions,
-            actor_user_id, root_id, path, created_at)
+            actor_user_id, root_id, path, created_at, asked_at)
           VALUES (${orgId}, ${key}, ${transition.blueprintId}, ${transition.blueprintName},
             ${event.module}, ${event.record.id}, ${event.label || labelOf(event.record)},
             'transition', 0, 'pending', ${JSON.stringify(actions)}::jsonb, ${userId},
-            ${chain.rootId}, ${JSON.stringify(path)}::jsonb, ${this.now().toISOString()}::timestamptz)
+            ${chain.rootId}, ${JSON.stringify(path)}::jsonb, ${this.now().toISOString()}::timestamptz,
+            ${askedSql(event.askedAt)})
           ON CONFLICT (organization_id, event_key) WHERE blueprint_id IS NOT NULL
           DO NOTHING RETURNING id`),
       );
@@ -388,7 +394,7 @@ export class AutomationEngine {
     chain: Chain,
     start: Start,
   ): Promise<void> {
-    const base = { key, actorUserId: ctx.userId, chain };
+    const base = { key, actorUserId: ctx.userId, chain, askedAt: event.askedAt };
     if (event.module === "Notes") {
       const parent = event.record.fields.Parent_Id as { module?: string; id?: string } | null;
       if (event.kind !== "create" || !parent?.module || !parent.id) return;
@@ -545,6 +551,11 @@ export class AutomationEngine {
     const snapshot = occurrence.event === "delete" ? JSON.stringify(record.fields) : null;
     const now = this.now();
     return automationTx(orgId, async (tx) => {
+      const { askedAt } = occurrence;
+      // Other moments count from when it happened, by the clock that also says when mail may leave.
+      const from =
+        this.options.now?.() ??
+        (askedAt ? new Date(askedAt) : branch.scheduled.length ? await databaseNow(tx) : now);
       if ("repeat" in rule.trigger && !rule.trigger.repeat && trigger !== "create") {
         // Serialise per rule and record, or two edits at once would both be the first.
         await tx.execute(
@@ -562,7 +573,7 @@ export class AutomationEngine {
         items: readonly ActionItem[],
         scheduled: ScheduledActions | null,
       ): Promise<string | null> => {
-        const due = scheduled ? await this.dueAt(orgId, scheduled, record, now) : null;
+        const due = scheduled ? await this.dueAt(orgId, scheduled, record, from) : null;
         const status: RunStatus = stopped ? "skipped" : scheduled ? "scheduled" : "pending";
         const reason: RunReason | null = stopped
           ? "loop_limit"
@@ -573,7 +584,8 @@ export class AutomationEngine {
         const inserted = rowsOf(
           await tx.execute(sql`INSERT INTO automation_runs (organization_id, event_key, rule_id,
               rule_name, module, record_id, record_label, trigger, branch, status, reason, actions,
-              snapshot, scheduled_id, due_at, actor_user_id, root_id, path, created_at, finished_at)
+              snapshot, scheduled_id, due_at, actor_user_id, root_id, path, created_at, finished_at,
+              asked_at)
             VALUES (${orgId}, ${scheduled ? `${occurrence.key}:${scheduled.id}` : occurrence.key},
               ${rule.id}, ${rule.name}, ${occurrence.module}, ${record.id}, ${occurrence.label},
               ${trigger}, ${branchIndex}, ${status}, ${reason},
@@ -583,7 +595,7 @@ export class AutomationEngine {
               ${occurrence.actorUserId || rule.updatedBy},
               ${chain.rootId}, ${JSON.stringify([...chain.path, rule.id])}::jsonb,
               ${now.toISOString()}::timestamptz,
-              ${stopped ? now.toISOString() : null}::timestamptz)
+              ${stopped ? now.toISOString() : null}::timestamptz, ${askedSql(askedAt)})
             ON CONFLICT (organization_id, event_key, rule_id) DO NOTHING RETURNING id`),
         )[0]?.id as string | undefined;
         if (inserted && due && !stopped)
@@ -972,7 +984,12 @@ export class AutomationEngine {
   private async perform(ctx: OrgContext, run: StoredRun, timeZone: string): Promise<void> {
     const { orgId } = ctx;
     const observer = this.observer(ctx, {
-      origin: { kind: "rule", rootId: run.rootId, path: run.path },
+      origin: {
+        kind: "rule",
+        rootId: run.rootId,
+        path: run.path,
+        askedAt: requestOf(run) ?? "",
+      },
     });
     const records = this.options.records(ctx, {
       name: run.ruleName,

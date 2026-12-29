@@ -3,6 +3,7 @@ import { and, eq, lte, sql } from "drizzle-orm";
 import { can, canOnRecord, fieldAccess } from "../access/evaluate";
 import type { AccessSnapshot } from "../access/types";
 import { outgoingFields } from "../compliance/limits";
+import { databaseNow } from "../database";
 import { ForbiddenError, isAppError, NotFoundError } from "../errors";
 import {
   type Job,
@@ -23,6 +24,7 @@ import { recordTerritories } from "../records/access-policy";
 import { listedAccess } from "../records/deal-team";
 import { createFixtureRecordService } from "../records/fixture";
 import { isOptedOut, isRestricted } from "../records/restrictions";
+import type { WriteOrigin } from "../records/write-observer";
 import {
   getOrganizationTimeZone,
   organizationSystemContext,
@@ -47,6 +49,8 @@ export interface CadenceWorkerDeps {
   recordServiceFor?: (
     ctx: OrgContext,
     cadence: { id: string; name: string; versionId: string; module: string },
+    /** What its writes cause was asked for when the step came due. */
+    cause: WriteOrigin,
   ) => RecordService;
   mailRepository?: MailRepository;
   outboxOptions?: OutboxOptions;
@@ -143,9 +147,10 @@ export async function executeCadenceStep(
   ctx: OrgContext,
   params: ExecuteStepParams,
 ): Promise<StepExecutionResult> {
-  const now = params.deps?.now?.() ?? new Date();
   const timeZone = params.deps?.timeZone ?? (await getOrganizationTimeZone(ctx.orgId));
   return withOrg(ctx, async (tx) => {
+    // The next step is due by the clock that also says since when mail may leave.
+    const now = params.deps?.now?.() ?? (await databaseNow(tx));
     // 0. Job fence validation (ADR 0019 §6, ADR 0013 §3)
     if (params.jobFence) {
       if (params.jobFence.organizationId !== ctx.orgId) {
@@ -208,12 +213,16 @@ export async function executeCadenceStep(
     }
 
     const recordService =
-      params.deps?.recordServiceFor?.(ctx, {
-        id: cadence.id,
-        name: cadence.name,
-        versionId: enrollment.versionId,
-        module: enrollment.recordModule,
-      }) ?? params.deps?.recordService;
+      params.deps?.recordServiceFor?.(
+        ctx,
+        {
+          id: cadence.id,
+          name: cadence.name,
+          versionId: enrollment.versionId,
+          module: enrollment.recordModule,
+        },
+        { askedAt: enrollment.nextDueAt?.toISOString() ?? "" },
+      ) ?? params.deps?.recordService;
 
     // 3. Idempotency: verify step has not already run for this (enrollmentId, stepId, generation)
     const [existingRun] = await tx
@@ -696,7 +705,7 @@ export async function sweepAudienceCustomViews(
   deps: CadenceWorkerDeps & { recordService: RecordService },
 ): Promise<{ enrolledCount: number }> {
   let enrolledCount = 0;
-  const now = deps.now?.() ?? new Date();
+  const now = deps.now?.() ?? (await databaseNow());
   const timeZone = deps.timeZone ?? (await getOrganizationTimeZone(ctx.orgId));
 
   const activeViewCadences = await withOrg(ctx, async (tx) => {

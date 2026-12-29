@@ -506,7 +506,8 @@ describe("who may send and change a mass e-mail", () => {
     expect(await getMassMail(ctx, id)).toMatchObject({
       status: "stopped",
       stopReason: "not_allowed",
-      counts: { sent: 25, waiting: 5 },
+      // The right is asked for again before every message.
+      counts: { sent: 0, waiting: 30 },
     });
   });
 

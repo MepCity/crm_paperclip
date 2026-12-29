@@ -318,7 +318,8 @@ export function NotificationBell({ orgSlug }: { orgSlug: string }) {
                               ? "feeds.bellEmailTestOnly"
                               : item.subject.emailReason === "mail_sending_changed"
                                 ? "feeds.bellEmailChanged"
-                                : item.subject.emailReason === "not_allowed"
+                                : item.subject.emailReason === "not_allowed" ||
+                                    item.subject.emailReason === "mail_not_permitted"
                                   ? "feeds.bellEmailNotAllowed"
                                   : "feeds.bellEmailNotSent",
                         )}

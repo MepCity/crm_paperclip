@@ -141,7 +141,7 @@ describe("Gmail MailSender", () => {
       { recipientGuard },
     );
     const at = "2026-01-01T00:00:00Z";
-    expect(await sender.send({ ...request, requestedAt: at })).toEqual({
+    expect(await sender.send({ ...request, asked: { at } })).toEqual({
       status: "rejected",
       reason: "mail_sending_closed",
       retryable: false,

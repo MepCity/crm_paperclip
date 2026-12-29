@@ -370,6 +370,7 @@ it("binds, consumes and persists a grant while exposing only the public mailbox"
   expect(result).toEqual({
     data: [{ id: box.id, address: account, name: admin.user.name }],
     sending: "test",
+    permission: expect.any(String),
   });
   const publicData = JSON.stringify([requests, result, pending.url.href, pending.cookie]);
   for (const secret of [code, google.calls.verifier, refresh, access, providerBody, clientSecret])
@@ -818,8 +819,9 @@ async function publicSenders(actor: Actor, slug: string) {
     {},
   );
   expect(response.status).toBe(200);
-  const { sending, ...senders } = await response.json();
+  const { sending, permission, ...senders } = await response.json();
   expect(sending).toBe("test");
+  expect(Number.isNaN(Date.parse(permission))).toBe(false);
   return senders;
 }
 

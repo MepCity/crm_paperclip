@@ -3,9 +3,10 @@ import { cloneProfile, getAccessSnapshot, listProfiles, updateProfile } from "@c
 import type { MailSendRequest, MailSendResult } from "@crm/core/mail/outbox";
 import { addAccessTestMember, createTestOrganization } from "@crm/core/testing";
 import { sql } from "@crm/db";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as compose } from "@/app/crm/v2.2/mail/messages/route";
-import { getAutomationRules } from "@/lib/automation";
+import { getAutomation, getAutomationRules } from "@/lib/automation";
+import { getMadeModules } from "@/lib/made-modules";
 import { getRecordService } from "@/lib/records";
 import { jobQueue } from "@/server/automation/queue";
 import { runAppJobs } from "@/server/automation/testing";
@@ -18,8 +19,9 @@ import {
   massMails,
 } from "@/server/mass-mail/service";
 import { stickyNotes } from "@/server/sticky-notes";
-import { changeMailSending, mailSendingSettings } from "./sending";
+import { changeMailSending, mailSendingNow, mailSendingSettings } from "./sending";
 import { mailState } from "./state";
+import { storeRecords } from "./stored-records-testing";
 import { getTemplateStore } from "./templates";
 import { sendWorkflowMail } from "./workflow";
 import { rescheduleMail } from "./write";
@@ -27,13 +29,26 @@ import { rescheduleMail } from "./write";
 /** What reached the provider, and what it answers. Nothing leaves. */
 const { left, provider } = vi.hoisted(() => ({
   left: [] as MailSendRequest[],
-  provider: { answer: undefined as undefined | (() => Promise<MailSendResult>) },
+  provider: {
+    answer: undefined as undefined | (() => Promise<MailSendResult>),
+    /** Something that happens between the worker's check and the last one. */
+    before: undefined as undefined | (() => Promise<unknown>),
+  },
 }));
 vi.mock("@/server/mail/provider", async () => ({
   mailProvider: {
     recipientGuard: (await import("@/server/mail/sending")).recipientGuard,
     sender: {
       send: async (request: MailSendRequest) => {
+        const { before } = provider;
+        provider.before = undefined;
+        if (before) {
+          await before();
+          // As the real sender asks directly before each request.
+          const { recipientGuard } = await import("@/server/mail/sending");
+          const { to, cc, bcc } = request.message;
+          await recipientGuard([...to, ...cc, ...bcc], request.organizationId, request.asked);
+        }
         left.push(request);
         const { answer } = provider;
         provider.answer = undefined;
@@ -47,6 +62,7 @@ vi.mock("@/server/mail/provider", async () => ({
 beforeEach(() => {
   left.length = 0;
   provider.answer = undefined;
+  provider.before = undefined;
   vi.stubEnv("MAIL_TEST_RECIPIENT", "");
   vi.stubEnv("GMAIL_TEST_ORIGIN", "http://127.0.0.1:8810");
 });
@@ -141,6 +157,229 @@ const template = async (ctx: OrgContext) =>
 const later = (hours = 1) => new Date(Date.now() + hours * 3_600_000).toISOString();
 /** Everything that could still run, however late. */
 const work = (ctx: OrgContext) => runAppJobs(ctx, { ahead: 7_200_000 });
+
+/** A person who may send from these modules, and the right as it changes. */
+async function memberOf(ctx: OrgContext, modules: readonly string[]) {
+  const standard = (await listProfiles(ctx)).find(({ kind }) => kind === "standard");
+  const profile = await cloneProfile(ctx, {
+    sourceProfileId: standard?.id ?? "",
+    name: `Mail ${crypto.randomUUID()}`,
+  });
+  const allow = (send: readonly string[]) =>
+    updateProfile(ctx, {
+      profileId: profile.id,
+      permissions: {
+        ...profile.permissions,
+        email: { ...profile.permissions.email, send: [...send] },
+      } as typeof profile.permissions,
+    });
+  await allow(modules);
+  const member = await addAccessTestMember(ctx, { profile: profile.id });
+  await connect(member.ctx);
+  const person = { ctx: member.ctx, headers: member.headers };
+  return { ctx: member.ctx, allow, write: (more?: object) => send(person, more) };
+}
+/** A rule that writes to its administrator about every new lead. */
+const mailRule = (ctx: OrgContext, minutes: readonly number[] = []) => {
+  const actions = [
+    {
+      ...{ kind: "email" as const, subject: "Rule", body: "Text" },
+      recipients: [{ kind: "user" as const, id: ctx.userId }],
+    },
+  ];
+  return getAutomationRules().saveWorkflow(ctx, {
+    ...{ module: "Leads", name: "Mail", description: "", active: true },
+    trigger: { kind: "record", on: "create", repeat: true },
+    branches: [
+      {
+        criteria: null,
+        actions: minutes.length ? [] : actions,
+        scheduled: minutes.map((amount) => ({
+          ...{ id: crypto.randomUUID(), amount, unit: "minutes", from: "trigger" },
+          ...{ direction: "after", actions },
+        })),
+      },
+    ],
+  });
+};
+const runs = async (ctx: OrgContext) =>
+  (
+    await withOrg(ctx, (tx) =>
+      tx.execute(sql`SELECT id, status, actions->0->>'reason' AS reason FROM automation_runs
+        WHERE organization_id = ${ctx.orgId} ORDER BY created_at`),
+    )
+  ).rows;
+type Inside = {
+  now(): Date;
+  runAll(...args: unknown[]): Promise<void>;
+  afterWrite(...args: unknown[]): Promise<void>;
+};
+/** The parts of the engine a test stops or gives another clock. */
+const engine = () => getAutomation() as unknown as Inside;
+
+describe("when a request counts", () => {
+  let release = async () => {};
+  beforeAll(async () => {
+    release = await storeRecords();
+  });
+  afterAll(() => release());
+
+  it("does not mail about a record that was stored while it was closed", async () => {
+    const { ctx, set } = await setup();
+    await mailRule(ctx);
+    await set("closed");
+    // The server stops before the rules hear of the record; they do when it is open again.
+    const heard = vi.spyOn(engine(), "afterWrite").mockRejectedValueOnce(new Error("stopped"));
+    await lead(ctx);
+    expect(heard).toHaveBeenCalledTimes(1);
+    await set("open");
+    await vi.waitFor(
+      async () => expect(await runs(ctx)).toMatchObject([{ status: "not_sent", reason: CHANGED }]),
+      { timeout: 20_000, interval: 250 },
+    );
+    await work(ctx);
+    expect(left).toEqual([]);
+  }, 40_000);
+
+  it.each([-5, 5])("does not depend on a server whose clock is %i minutes off", async (minutes) => {
+    const { ctx, reopen } = await setup();
+    await mailRule(ctx);
+    const clock = vi
+      .spyOn(engine(), "now")
+      .mockImplementation(() => new Date(Date.now() + minutes * 60_000));
+    // Stored, but the server stopped before it did anything.
+    vi.spyOn(engine(), "runAll").mockResolvedValueOnce();
+    await lead(ctx);
+    await getAutomation().idle();
+    await reopen();
+    clock.mockRestore();
+    const [first] = await runs(ctx);
+    await getAutomation().runScheduled(ctx.orgId, String(first?.id));
+    await work(ctx);
+    expect(left).toEqual([]);
+    expect(await runs(ctx)).toMatchObject([{ status: "not_sent", reason: CHANGED }]);
+
+    vi.spyOn(engine(), "now").mockImplementation(() => new Date(Date.now() + minutes * 60_000));
+    await lead(ctx, "second@example.test");
+    await getAutomation().idle();
+    await work(ctx);
+    expect(left).toHaveLength(1);
+  });
+
+  it("refuses a click made before the present permission, however late it arrives", async () => {
+    const { ctx, set, write } = await setup();
+    await set("closed");
+    const permission = async () => (await mailSendingNow(ctx.orgId)).since;
+    const closed = await permission();
+    await set("open");
+    expect(await write({ permission: closed })).toMatchObject({
+      status: 409,
+      body: { code: CHANGED },
+    });
+    expect((await write({ permission: await permission() })).status).toBe(200);
+    await work(ctx);
+    expect(left).toHaveLength(1);
+  });
+
+  it("goes on with what every setting since allowed", async () => {
+    const { ctx, set, write } = await setup();
+    await write({ scheduledAt: later() });
+    // The provider asks for a new grant while the setting narrows to the very address.
+    provider.before = () => set("test", CUSTOMER);
+    await dueNow(ctx);
+    await work(ctx);
+    expect(left).toHaveLength(1);
+    await write();
+    await set("open");
+    await set("test", CUSTOMER);
+    await work(ctx);
+    expect(left).toHaveLength(2);
+    // Closed in between, it is another permission also for this address.
+    await write();
+    await set("closed");
+    await set("test", CUSTOMER);
+    await work(ctx);
+    expect(left).toHaveLength(2);
+  });
+
+  it("ends the jobs of what waits together with it", async () => {
+    const { ctx, set, write } = await setup();
+    for (let at = 0; at < 5; at++) await write({ scheduledAt: later() });
+    const waiting = async () =>
+      Number(
+        (
+          await withOrg(ctx, (tx) =>
+            tx.execute(sql`SELECT count(*) AS count FROM jobs WHERE organization_id = ${ctx.orgId}
+              AND kind = 'mail_send' AND status = 'queued'`),
+          )
+        ).rows[0]?.count,
+      );
+    expect(await waiting()).toBe(5);
+    await set("closed");
+    expect(await waiting()).toBe(0);
+  });
+});
+
+describe("the right of the writer", () => {
+  it("is asked for again when a planned message leaves", async () => {
+    const { ctx } = await setup();
+    const writer = await memberOf(ctx, ["Leads"]);
+    const record = { module: "Leads", id: await lead(writer.ctx) };
+    const planned = { record, scheduledAt: later() };
+    expect((await writer.write(planned)).status).toBe(200);
+    // Another module is not the one it was written in.
+    await writer.allow(["Contacts"]);
+    await dueNow(ctx);
+    await work(ctx);
+    expect(left).toEqual([]);
+    expect(await outbox(ctx)).toEqual([{ status: "failed", last_error: "mail_not_permitted" }]);
+    await writer.allow(["Leads"]);
+    expect((await writer.write({ record })).status).toBe(200);
+    await work(ctx);
+    expect(left).toHaveLength(1);
+  });
+
+  it("is the one of the module of the record, also of a module somebody made", async () => {
+    const { ctx } = await setup();
+    const profileIds = (await listProfiles(ctx)).map(({ id }) => id);
+    const { apiName } = await getMadeModules(ctx).create({
+      ...{ singular: "Site", plural: "Sites", profileIds },
+    });
+    const writer = await memberOf(ctx, [apiName]);
+    const { id } = await getRecordService(ctx).create(
+      apiName as "Leads",
+      {
+        Name: "Bridge",
+        Owner: writer.ctx.userId,
+      } as never,
+    );
+    const about = { record: { module: apiName, id }, scheduledAt: later() };
+    const planned = await writer.write(about);
+    expect(planned.status).toBe(200);
+    const again = () => rescheduleMail(writer.ctx, planned.body.data.id, { scheduledAt: later(3) });
+    await again();
+    await writer.allow(["Leads"]);
+    await expect(again()).rejects.toMatchObject({ code: "mail_not_permitted" });
+    await dueNow(ctx);
+    await runAppJobs(ctx, { ahead: 4 * 7_200_000 });
+    expect(left).toEqual([]);
+    expect(await outbox(ctx)).toEqual([{ status: "failed", last_error: "mail_not_permitted" }]);
+  });
+});
+
+it("stores one message to each recipient for all of them or for none", async () => {
+  const { ctx, reopen, write } = await setup();
+  const to = (...names: string[]) => ({
+    ...{ idempotencyKey: "same-draft", separately: true },
+    to: names.map((name) => ({ address: `${name}@example.test` })),
+  });
+  expect((await write(to("a", "b"))).status).toBe(200);
+  await reopen();
+  expect(await write(to("a", "c"))).toMatchObject({ status: 409 });
+  await work(ctx);
+  expect(left).toEqual([]);
+  expect(await outbox(ctx)).toHaveLength(2);
+});
 
 describe("after sending was closed and opened again", () => {
   it("does not send again what was on its way when the provider answers 503", async () => {
@@ -331,14 +570,30 @@ describe("after sending was closed and opened again", () => {
     );
     // The first came due while it was closed; no worker ran until it was open again.
     await set("closed");
-    await withOrg(ctx, (tx) =>
-      tx.execute(sql`UPDATE automation_runs SET due_at = now() - interval '1 second'
-        WHERE organization_id = ${ctx.orgId} AND due_at < now() + interval '30 minutes'`),
-    );
+    // With its job, which names the due time: a job of another time does nothing.
+    await withOrg(ctx, async (tx) => {
+      const { rows } = await tx.execute(sql`UPDATE automation_runs
+        SET due_at = date_trunc('milliseconds', now() - interval '1 second')
+        WHERE organization_id = ${ctx.orgId} AND due_at < now() + interval '30 minutes'
+        RETURNING id, extract(epoch FROM due_at) * 1000 AS due`);
+      const [run] = rows;
+      const moved = await tx.execute(sql`UPDATE jobs SET run_at = now(),
+          payload = payload || jsonb_build_object('dueRef', ${String(Math.round(Number(run?.due)))}::text)
+        WHERE organization_id = ${ctx.orgId} AND payload->>'runId' = ${String(run?.id)} RETURNING id`);
+      expect([rows.length, moved.rows.length]).toEqual([1, 1]);
+    });
     await set("open");
     await stickyNotes.remind(ctx.orgId, note.id, String(due));
     await work(ctx);
     expect(left.map(({ message }) => message.subject)).toEqual(["After 90"]);
+    const runs = await withOrg(ctx, (tx) =>
+      tx.execute(sql`SELECT status, actions->0->>'reason' AS reason FROM automation_runs
+        WHERE organization_id = ${ctx.orgId} ORDER BY due_at`),
+    );
+    expect(runs.rows).toEqual([
+      { status: "not_sent", reason: CHANGED },
+      { status: "done", reason: null },
+    ]);
     const { rows } = await withOrg(ctx, (tx) =>
       tx.execute(sql`SELECT subject->>'emailReason' AS reason FROM notifications
         WHERE organization_id = ${ctx.orgId} AND subject->>'noteId' = ${note.id}`),
@@ -434,7 +689,7 @@ it("sends nothing for a person whose profile may not send e-mail", async () => {
   await allow([]);
   await expect(
     rescheduleMail(member.ctx, planned.body.data.id, { scheduledAt: later(3) }),
-  ).rejects.toMatchObject({ code: "permission_denied" });
+  ).rejects.toMatchObject({ code: "mail_not_permitted" });
 
   // A note is mail too, and a macro writes in the name of whoever starts it.
   const note = await stickyNotes.create(member.ctx, {
@@ -463,5 +718,5 @@ it("sends nothing for a person whose profile may not send e-mail", async () => {
       requestedAt: new Date().toISOString(),
       ...{ recipients: [ctx.userId], subject: "Subject", body: "Text" },
     }),
-  ).toBe("refused");
+  ).toBe("mail_not_permitted");
 });

@@ -230,7 +230,8 @@
     "action_gone": "the saved action is gone",
     "circuit_gone": "the circuit is gone or switched off",
     "too_many_runs": "too many circuits were running; it was not started",
-    "mail_sending_changed": "the permission to send email was changed after this action was due"
+    "mail_sending_changed": "the permission to send email was changed after this action was due",
+    "mail_not_permitted": "the profile of its sender may not send email from this module"
   },
   "problems": "Check these parts of the rule:",
   "problem": {

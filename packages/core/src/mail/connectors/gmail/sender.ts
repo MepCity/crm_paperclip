@@ -53,7 +53,8 @@ export function createGmailMailSender(options: GmailMailSenderOptions): Required
       const recipients = [...request.message.to, ...request.message.cc, ...request.message.bcc];
       const permit = async () => {
         await options.recipientGuard(recipients, request.organizationId, {
-          at: request.requestedAt ?? null,
+          at: null,
+          ...request.asked,
         });
       };
       try {

@@ -12,19 +12,33 @@ export type MailSendingRefusal =
   | "mail_sending_closed"
   | "recipient_not_allowed"
   /** The permission it was asked for under has ended; there may be another one since. */
-  | "mail_sending_changed";
+  | "mail_sending_changed"
+  /** The person it would leave in the name of may not send it, or not any more. */
+  | "mail_not_permitted";
+/** The right a mail needs; without a module any one will do. */
+export interface MailRight {
+  kind: "email" | "mass_email" | "none";
+  /** API name of the module of the record it is about. */
+  module: string | null;
+}
 /** The setting as one mail finds it. */
 export type MailSendingReading = MailSending & {
   /** When the mail was asked for, to be stored with it and given again before it is sent. */
   askedAt: string;
   /** Asked for before the present permission began. */
   isStale: boolean;
+  /** When the present permission began, which names it. */
+  since?: string;
+  /** Asked for before `testAddress` could be written to without a break since. */
+  isStaleForTest: boolean;
 };
 /** `at`: when the mail was asked for or came due; now without it, and null when nobody knows. */
 export interface MailAsked {
   at?: string | null;
   /** Keeps the setting as it is until the surrounding transaction ends. */
   hold?: boolean;
+  /** In whose name it leaves and the right they need for it. */
+  writer?: { userId: string; right: MailRight };
 }
 
 const REFUSALS: Record<MailSendingRefusal, ErrorText> = {
@@ -39,6 +53,10 @@ const REFUSALS: Record<MailSendingRefusal, ErrorText> = {
   mail_sending_changed: errorText(
     "mailSendingChangedSince",
     "The permission to send email was changed after this message was requested, so it was not sent. Send it again if you still want to.",
+  ),
+  mail_not_permitted: errorText(
+    "mailNotPermittedSince",
+    "The profile of its sender does not have the permission to send this email, so it was not sent.",
   ),
 };
 export const mailSendingError = (refusal: MailSendingRefusal) =>
@@ -65,6 +83,7 @@ export async function mailSending(
       testAddress: null,
       askedAt: new Date().toISOString(),
       isStale: true,
+      isStaleForTest: true,
     }
   );
 }
@@ -74,7 +93,7 @@ export async function mailSending(
  * including Cc and Bcc. `limit` narrows it further: the only address this server may write to.
  */
 export function assertSendingAllowed(
-  sending: MailSending & { isStale?: boolean },
+  sending: MailSending & { isStale?: boolean; isStaleForTest?: boolean },
   recipients: readonly (string | MailParticipant)[],
   limit?: string | null,
 ): void {
@@ -82,8 +101,22 @@ export function assertSendingAllowed(
     throw mailSendingError("mail_sending_closed");
   if (sending.mode === "test") assertRecipientAllowed(recipients, [sending.testAddress]);
   if (typeof limit === "string") assertRecipientAllowed(recipients, [limit]);
-  if (sending.isStale) throw mailSendingError("mail_sending_changed");
+  // What was allowed all the time since it was asked for goes on, whichever setting allowed it.
+  const { testAddress } = sending;
+  const isStale =
+    testAddress !== null && areOnly(recipients, testAddress)
+      ? (sending.isStale ?? false) && (sending.isStaleForTest ?? true)
+      : sending.isStale;
+  if (isStale) throw mailSendingError("mail_sending_changed");
 }
+
+const areOnly = (recipients: readonly (string | MailParticipant)[], address: string) =>
+  recipients.length > 0 &&
+  recipients.every(
+    (recipient) =>
+      normalizeMailAddress(typeof recipient === "string" ? recipient : recipient.address) ===
+      normalizeMailAddress(address),
+  );
 
 /** Refuses unless the list holds one address and every recipient is that address. */
 export function assertRecipientAllowed(
@@ -98,15 +131,7 @@ export function assertRecipientAllowed(
     .safeParse(recipients);
   if (allowed.success && targets.success) {
     const permitted = allowed.data[0];
-    if (
-      permitted !== undefined &&
-      targets.data.every(
-        (recipient) =>
-          normalizeMailAddress(typeof recipient === "string" ? recipient : recipient.address) ===
-          normalizeMailAddress(permitted),
-      )
-    )
-      return;
+    if (permitted !== undefined && areOnly(targets.data, permitted)) return;
   }
   // Never echo addresses, provider errors or configuration into a public error.
   throw mailSendingError("recipient_not_allowed");
