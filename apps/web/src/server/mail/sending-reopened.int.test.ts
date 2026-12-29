@@ -47,7 +47,10 @@ vi.mock("@/server/mail/provider", async () => ({
           // As the real sender asks directly before each request.
           const { recipientGuard } = await import("@/server/mail/sending");
           const { to, cc, bcc } = request.message;
-          await recipientGuard([...to, ...cc, ...bcc], request.organizationId, request.asked);
+          await recipientGuard([...to, ...cc, ...bcc], request.organizationId, {
+            at: null,
+            ...request.asked,
+          });
         }
         left.push(request);
         const { answer } = provider;
