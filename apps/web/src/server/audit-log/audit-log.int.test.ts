@@ -3,6 +3,7 @@ import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { handleAuthRequest } from "@crm/core";
+import { cloneProfile, listProfiles, updateProfile } from "@crm/core/access";
 import { type AuditQuery, listAudit, listLogins, recordSettingChanges } from "@crm/core/audit-log";
 import { ForbiddenError, ValidationError } from "@crm/core/errors";
 import { addAccessTestMember, createTestOrganization } from "@crm/core/testing";
@@ -232,6 +233,57 @@ describe("audit log", () => {
       expect([noted.includes(late.id), noted.includes(back.id)]).toEqual([true, false]);
       expect([await fileOf(contacts), await fileOf(leads)]).toEqual(["erased", "stored"]);
     });
+  });
+
+  it("names records only to those who may see their module", async () => {
+    const [standard] = (await listProfiles(org.ctx)).filter(({ kind }) => kind === "standard");
+    const clone = await cloneProfile(org.ctx, {
+      sourceProfileId: standard?.id ?? "",
+      name: "Security without leads",
+    });
+    const permissions = structuredClone(clone.permissions);
+    permissions.admin.userManagement = true;
+    permissions.modules.Leads.view = false;
+    await updateProfile(org.ctx, { profileId: clone.id, permissions });
+    const reader = await addAccessTestMember(org.ctx, { profile: clone.id });
+    await recordSettingChanges(org.ctx, [
+      ...["Leads", "Contacts"].flatMap((module) => [
+        {
+          ...{ area: "recycle_bin" as const, action: "purged" as const, module },
+          ...{ targetId: `${module}-1`, targetName: "Somebody" },
+        },
+        {
+          ...{ area: "field_masking" as const, action: "revealed" as const, module },
+          ...{ targetId: `${module}-1`, targetName: "Somebody · Phone" },
+        },
+      ]),
+      { area: "tags", action: "created", module: "Leads", targetId: "t1", targetName: "Hot" },
+    ]);
+    const read = async (ctx: typeof org.ctx) =>
+      (await entries({ limit: 5 }, ctx))
+        .map(({ area, module, targetId, targetName }) => [area, module, targetId, targetName])
+        .sort();
+    const contacts = [
+      ["field_masking", "Contacts", "Contacts-1", "Somebody · Phone"],
+      ["recycle_bin", "Contacts", "Contacts-1", "Somebody"],
+    ];
+    const setting = ["tags", "Leads", "t1", "Hot"];
+    expect(await read(reader.ctx)).toEqual(
+      [
+        ...contacts,
+        ["field_masking", "Leads", null, null],
+        ["recycle_bin", "Leads", null, null],
+        setting,
+      ].sort(),
+    );
+    expect(await read(org.ctx)).toEqual(
+      [
+        ...contacts,
+        ["field_masking", "Leads", "Leads-1", "Somebody · Phone"],
+        ["recycle_bin", "Leads", "Leads-1", "Somebody"],
+        setting,
+      ].sort(),
+    );
   });
 
   it("stays inside the organization and closed to members without the right", async () => {
