@@ -9,6 +9,7 @@ import {
   changeMemberRole,
   createInvitation,
   requireOrgContext,
+  withOrg,
 } from "../tenancy";
 import {
   addAccessTestMember,
@@ -244,6 +245,12 @@ describe("profiles", () => {
     });
     const moved = await addAccessTestMember(s.ctx, { profile: clone.id });
     const other = await addAccessTestMember(s.ctx);
+    const guest = await createTestUser();
+    const { token } = await createInvitation(s.ctx, {
+      email: guest.user.email,
+      role: "member",
+      profileId: clone.id,
+    });
     await admin.deleteProfile(s.ctx, {
       profileId: clone.id,
       replacementProfileId: s.administratorId,
@@ -252,10 +259,57 @@ describe("profiles", () => {
     expect((await getAccessSnapshot(ctx)).profileKind).toBe("administrator");
     expect(ctx.role).toBe("admin");
     expect((await requireOrgContext(other.headers, s.ctx.orgSlug)).role).toBe("member");
+    await acceptInvitation(guest.user, { token });
+    const joined = await requireOrgContext(guest.headers, s.ctx.orgSlug);
+    expect([joined.role, (await getAccessSnapshot(joined)).profileKind]).toEqual([
+      "admin",
+      "administrator",
+    ]);
     // Taking the role back takes the profile back as well.
     await changeMemberRole(s.ctx, { userId: moved.user.id, role: "member" });
     const after = await requireOrgContext(moved.headers, s.ctx.orgSlug);
     expect((await getAccessSnapshot(after)).profileKind).toBe("standard");
+  });
+
+  it("shows and changes what a member can do, also where role and profile disagree", async () => {
+    const s = await setup();
+    const { user, headers } = await addAccessTestMember(s.ctx);
+    // An earlier version moved the members of a deleted profile without their role.
+    const broken = () =>
+      withOrg(s.ctx, async (tx) => {
+        await tx
+          .update(schema.memberAccess)
+          .set({ profileId: s.administratorId })
+          .where(eq(schema.memberAccess.userId, user.id));
+        await tx
+          .update(schema.memberships)
+          .set({ role: "member" })
+          .where(
+            and(
+              eq(schema.memberships.organizationId, s.ctx.orgId),
+              eq(schema.memberships.userId, user.id),
+            ),
+          );
+      });
+    const state = async () => {
+      const ctx = await requireOrgContext(headers, s.ctx.orgSlug);
+      return [ctx.role, (await getAccessSnapshot(ctx)).profileKind];
+    };
+    await broken();
+    await changeMemberRole(s.ctx, { userId: user.id, role: "member" });
+    expect(await state()).toEqual(["member", "standard"]);
+
+    await broken();
+    await changeMemberRole(s.ctx, { userId: user.id, role: "admin" });
+    expect(await state()).toEqual(["admin", "administrator"]);
+
+    await broken();
+    await admin.setMemberAccess(s.ctx, { userId: user.id, profileId: s.administratorId });
+    expect(await state()).toEqual(["admin", "administrator"]);
+
+    await broken();
+    const listed = (await admin.listMemberAccess(s.ctx)).find((row) => row.userId === user.id);
+    expect([listed?.role, ...(await state())]).toEqual(["admin", "member", "administrator"]);
   });
 
   it("requires a replacement only for invitations that can still be accepted", async () => {

@@ -730,8 +730,22 @@ export async function changeMemberRole(
     await lockOrganization(tx, ctx);
     await requireCurrentAdmin(tx, ctx);
     const [target] = await tx
-      .select({ role: schema.memberships.role })
+      .select({ role: schema.memberships.role, profile: schema.accessProfiles.kind })
       .from(schema.memberships)
+      .leftJoin(
+        schema.memberAccess,
+        and(
+          eq(schema.memberAccess.organizationId, schema.memberships.organizationId),
+          eq(schema.memberAccess.userId, schema.memberships.userId),
+        ),
+      )
+      .leftJoin(
+        schema.accessProfiles,
+        and(
+          eq(schema.accessProfiles.organizationId, schema.memberAccess.organizationId),
+          eq(schema.accessProfiles.id, schema.memberAccess.profileId),
+        ),
+      )
       .where(
         and(
           eq(schema.memberships.organizationId, ctx.orgId),
@@ -739,12 +753,14 @@ export async function changeMemberRole(
         ),
       );
     if (!target) throw new NotFoundError();
+    // The profile decides what somebody may do; an earlier version could leave the role behind it.
+    const current: OrgRole = target.profile === "administrator" ? "admin" : "member";
     await withinOwnRights(tx, ctx, async (actor, state) => {
-      if (target.role !== values.role) {
+      if (target.role !== values.role || current !== values.role) {
         assertNotOwnAccess(actor, values.userId);
         assertPersonWithin(actor, state, values.userId);
       }
-      if (target.role === "admin" && values.role !== "admin") {
+      if ((target.role === "admin" || current === "admin") && values.role !== "admin") {
         await assertNotOwner(tx, ctx, values.userId);
         await preserveAdmin(tx, ctx, target.role);
       }
@@ -759,7 +775,7 @@ export async function changeMemberRole(
         );
       // Keep the compatibility column and the access profile in step (ADR 0017 §2), only when
       // the admin/member side changes; a custom profile must survive member -> member.
-      if ((target.role === "admin") !== (values.role === "admin"))
+      if (current !== values.role)
         await tx
           .update(schema.memberAccess)
           .set({

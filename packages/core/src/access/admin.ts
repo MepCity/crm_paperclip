@@ -12,7 +12,7 @@ import {
 } from "../errors";
 import { sharedMadeModules } from "../records/fixture/made/service";
 import { MAX_MADE_MODULES } from "../records/made-modules";
-import { type OrgContext, pendingInvitation, withOrg } from "../tenancy";
+import { type OrgContext, type OrgRole, pendingInvitation, withOrg } from "../tenancy";
 import { userNameFor } from "../tenancy/personal-settings";
 import type { Transaction } from "../tenancy/types";
 import { compareText } from "../text";
@@ -116,6 +116,8 @@ export type MemberAccessRow = {
   name: string;
   email: string;
   isOwner: boolean;
+  /** By the profile, which decides what the member may do. */
+  role: OrgRole;
   profileId: string;
   roleId: string;
   /** The manager; it decides only while the reporting hierarchy is on. */
@@ -1463,16 +1465,25 @@ export async function listMemberAccess(ctx: OrgContext): Promise<MemberAccessRow
         profile: schema.users.profile,
         email: schema.users.email,
         profileId: schema.memberAccess.profileId,
+        kind: schema.accessProfiles.kind,
         roleId: schema.memberAccess.roleId,
         reportsTo: schema.memberAccess.reportsTo,
       })
       .from(schema.memberAccess)
+      .innerJoin(
+        schema.accessProfiles,
+        and(
+          eq(schema.accessProfiles.organizationId, schema.memberAccess.organizationId),
+          eq(schema.accessProfiles.id, schema.memberAccess.profileId),
+        ),
+      )
       .innerJoin(schema.users, eq(schema.users.id, schema.memberAccess.userId))
       .where(eq(schema.memberAccess.organizationId, ctx.orgId))
       .orderBy(asc(schema.users.name), asc(schema.users.id));
     const nameOf = userNameFor(ctx.format);
-    return rows.map(({ profile, ...r }) => ({
+    return rows.map(({ profile, kind, ...r }) => ({
       ...r,
+      role: kind === "administrator" ? ("admin" as const) : ("member" as const),
       name: nameOf({ name: r.name, profile }),
       isOwner: r.userId === org?.owner,
     }));
@@ -1526,9 +1537,10 @@ export async function setMemberAccess(
     assertPersonWithin(actor, state, values.userId);
     const patch: { profileId?: string; roleId?: string; reportsTo?: string | null } = {};
     let legacy: "admin" | "member" | undefined;
-    if (values.profileId && values.profileId !== current.profileId) {
+    if (values.profileId) {
       const profile = await loadProfile(tx, ctx.orgId, values.profileId);
-      patch.profileId = profile.id;
+      if (profile.id !== current.profileId) patch.profileId = profile.id;
+      // Also for the same profile: an earlier version could leave the role behind it.
       legacy = profile.kind === "administrator" ? "admin" : "member";
     }
     if (values.roleId && values.roleId !== current.roleId) {
@@ -1544,16 +1556,16 @@ export async function setMemberAccess(
       if (values.reportsTo) assertManager(state.people, values.userId, values.reportsTo);
       patch.reportsTo = values.reportsTo;
     }
-    if (Object.keys(patch).length === 0) return;
-    await tx
-      .update(schema.memberAccess)
-      .set(patch)
-      .where(
-        and(
-          eq(schema.memberAccess.organizationId, ctx.orgId),
-          eq(schema.memberAccess.userId, values.userId),
-        ),
-      );
+    if (Object.keys(patch).length)
+      await tx
+        .update(schema.memberAccess)
+        .set(patch)
+        .where(
+          and(
+            eq(schema.memberAccess.organizationId, ctx.orgId),
+            eq(schema.memberAccess.userId, values.userId),
+          ),
+        );
     if (legacy) {
       await tx
         .update(schema.memberships)
