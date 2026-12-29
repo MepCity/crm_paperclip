@@ -9,7 +9,7 @@ import type {
 import { lookupTargetModules } from "./contract";
 import { criteriaRows } from "./criteria-pattern";
 import { EXCHANGE_RATE_FIELD, homeAmount } from "./currencies";
-import { roundTo } from "./formula/functions";
+import { AmountSum, Decimal } from "./decimal";
 import { subformColumns } from "./subform";
 
 /** `latest` is the last of all days, `recent` the last one gone by, `upcoming` the next to come. */
@@ -183,7 +183,7 @@ export function rollupValue(
   // Rows of the record are in its own currency already.
   const money = field.dataType === "currency" && !rollup.subform;
   let count = 0;
-  let sum = 0;
+  const sum = new AmountSum();
   let least = Number.POSITIVE_INFINITY;
   let most = Number.NEGATIVE_INFINITY;
   for (const child of children) {
@@ -191,16 +191,21 @@ export function rollupValue(
     if (typeof value !== "number") continue;
     const amount = money ? homeAmount(child, value) : value;
     count++;
-    sum += amount;
+    sum.add(amount);
     least = Math.min(least, amount);
     most = Math.max(most, amount);
   }
   // Nothing adds up to nothing, but it has no average, largest or smallest value.
   if (!count && rollup.function !== "sum") return null;
-  const result = { sum, average: sum / count, minimum: least, maximum: most }[
-    rollup.function as "sum" | "average" | "minimum" | "maximum"
-  ];
+  const took = rollup.function;
+  const result =
+    took === "minimum" || took === "maximum"
+      ? Decimal.of(took === "minimum" ? least : most)
+      : sum.total();
   const rate = parent[EXCHANGE_RATE_FIELD];
-  const own = money && typeof rate === "number" && rate > 0 ? result / rate : result;
-  return roundTo(own, field.decimalPlaces ?? 2);
+  const parts = Decimal.of(took === "average" ? count : 1);
+  return result.dividedBy(
+    money && typeof rate === "number" && rate > 0 ? parts.times(rate) : parts,
+    field.decimalPlaces ?? 2,
+  );
 }

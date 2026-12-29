@@ -1,5 +1,5 @@
 import type { FieldValue } from "./contract";
-import { roundMoneyTwoDecimals } from "./rounding";
+import { Decimal } from "./decimal";
 
 /**
  * Currencies of an organization. Client-safe.
@@ -66,5 +66,5 @@ export function recordCurrency(fields: Fields | undefined): string | undefined {
 /** An amount of the record in the home currency, at the rate the record was saved with. */
 export function homeAmount(fields: Fields, amount: number): number {
   const rate = fields[EXCHANGE_RATE_FIELD];
-  return typeof rate === "number" && rate !== 1 ? roundMoneyTwoDecimals(amount * rate) : amount;
+  return typeof rate === "number" && rate !== 1 ? Decimal.of(amount).times(rate).round(2) : amount;
 }
