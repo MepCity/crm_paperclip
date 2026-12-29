@@ -476,8 +476,14 @@ it("finds the one of an account among very many of the same name, without readin
   const counted = (context: OrgContext) => {
     const service = createFixtureRecordService(context);
     const { get, list } = service;
-    service.get = (...input) => (calls.push("get"), get(...input));
-    service.list = (...input) => (calls.push("list"), list(...input));
+    service.get = (...input) => {
+      calls.push("get");
+      return get(...input);
+    };
+    service.list = (...input) => {
+      calls.push("list");
+      return list(...input);
+    };
     return service;
   };
   const { ctx, records, transfers } = await organization("Contacts", { records: counted });
