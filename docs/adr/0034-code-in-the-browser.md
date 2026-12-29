@@ -194,7 +194,10 @@ A file goes into a field only if the person uploaded it and no record holds it y
 see a field that holds it: for a file of the record itself, or of the one it is copied, merged or
 converted from, that field; for an upload of their own, any. This is checked wherever files are
 named, by a form, the API, an import or code. A file in a field they may not see is answered as one
-that does not exist.
+that does not exist. What the server itself carries from a lead to the records it is converted into
+is no such naming: an administrator chose the pairs of fields, and the server fills them with the
+rights of the system (ADR 0017), also from a field the person may not see. A file goes along there
+like any other value, and whoever may see the target field sees it.
 
 The bytes come beside the text of a message as an `ArrayBuffer` that changes hands. The frame still
 has no network, origin or cookies: our page sends the file on. The server does it with the same

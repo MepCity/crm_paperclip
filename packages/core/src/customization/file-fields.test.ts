@@ -304,6 +304,57 @@ describe("image and file fields", () => {
     expect(conversionFits(of("Papers"), of("Costs"))).toBe(false);
   });
 
+  it("follow the administrator's mapping out of a hidden field, as a text does", async () => {
+    const { ctx, service } = await setup("files-mapped", [files("Papers", "fileupload", 2)]);
+    const text = { ...fieldBase, dataType: "text", maxLength: 50 } as const;
+    await addTestFields(ctx, "Accounts", [{ ...text, apiName: "Shown", label: "Shown" }]);
+    await addTestFields(ctx, "Leads", [
+      files("Secret", "fileupload", 2),
+      { ...text, apiName: "Hidden", label: "Hidden" },
+    ]);
+    const port = fixtureCustomizationPort();
+    await new CustomizationService(ctx, port, true).execute(
+      "Leads",
+      {
+        expectedRevision: (await service.getModuleProjection("Leads")).revision,
+        command: {
+          type: "conversion.patch",
+          mapping: { Accounts: { Papers: "Secret", Shown: "Hidden" }, Contacts: {}, Deals: {} },
+        },
+      },
+      ["conversion.patch"],
+    );
+    const lead = await service.create("Leads", {
+      ...{ Last_Name: "L", Company: "C", Secret: ids("p1"), Hidden: "text" },
+    });
+    const data: AccessData = {
+      ...{ orgId: ctx.orgId, userId: "rep", version: 1, groupMembers: [], rules: [] },
+      fieldRows: ["Secret", "Hidden"].map((field) => ({
+        ...{ module: "Leads", field, access: "hidden" as const },
+      })),
+      defaults: ["Accounts", "Leads", "Contacts", "Deals"].map((module) => ({
+        ...{ module, level: "public_read_write_delete" as const },
+      })),
+      profile: { id: "p", kind: "standard", permissions: standardPermissions() },
+      roles: [{ id: "r", name: "R", parentRoleId: null, shareWithPeers: false }],
+      members: [{ userId: "rep", roleId: "r", profileId: "p" }],
+    };
+    const limited = createFixtureRecordService(ctx, {
+      access: async () => buildAccessSnapshot(data),
+    });
+    const seen = (await limited.get("Leads", lead.id)).fields;
+    expect(seen).not.toHaveProperty("Secret");
+    expect(seen).not.toHaveProperty("Hidden");
+    const convert = (create: RecordInput) =>
+      limited.convertLead(lead.id, { account: { create }, contact: { create: {} } });
+    // The person naming it is refused; the mapping carries both values alike.
+    expect(await errorsOf(convert({ Papers: ids("p1") }))).toHaveProperty("Papers");
+    const { accountId } = await convert({});
+    expect((await limited.get("Accounts", accountId ?? "")).fields).toMatchObject({
+      ...{ Papers: [paper("p1")], Shown: "text" },
+    });
+  });
+
   it("can be required, and keep their files when the field is deleted", async () => {
     const { ctx, service } = await setup("files-required", [
       files("Papers", "fileupload", 1, { required: true }),
