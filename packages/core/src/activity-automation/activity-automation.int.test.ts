@@ -704,6 +704,22 @@ describe("activity automation", () => {
       );
     });
 
+    it("leaves a series finished that had made its last date before the change", async () => {
+      await task({
+        Due_Date: "2027-01-10",
+        Recurring_Activity: { RRULE: "FREQ=MONTHLY;BYMONTHDAY=15;COUNT=2" },
+      });
+      await run();
+      await withOrg(ctx, (tx) =>
+        tx
+          .update(schema.activitySeries)
+          .set({ clampsShortMonths: false })
+          .where(eq(schema.activitySeries.organizationId, ctx.orgId)),
+      );
+      await dailyUntil("2027-04-01T08:00:00.000Z");
+      expect(await days()).toEqual(["2027-01-10", "2027-01-15"]);
+    });
+
     it("a crash between the record and its row makes no second record", async () => {
       await task({ Recurring_Activity: DAILY });
       let crash = true;

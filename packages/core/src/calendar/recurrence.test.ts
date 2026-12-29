@@ -310,7 +310,7 @@ describe("expandRecurrence", () => {
       // February was still to come and has no date: the series is older than that rule.
       expect(
         made("FREQ=MONTHLY;COUNT=4", ["2027-01-31T00:00", "2027-05-31T00:00"], "2027-01-31", true),
-      ).toEqual(["01-31", "05-31", "06-30", "07-31"]);
+      ).toEqual(["01-31", "05-31", "07-31", "08-31"]);
       expect(
         made("FREQ=MONTHLY;BYMONTHDAY=31;BYSETPOS=1;COUNT=4", ["2027-05-31T00:00"], "2027-04-01"),
       ).toEqual(["01-31", "03-31", "05-31", "07-31"]);
@@ -338,7 +338,32 @@ describe("expandRecurrence", () => {
         windowEnd: "2028-01-01T00:00",
       };
       expect(expandRecurrence({ ...offRule, older: true })).toHaveLength(2);
+      // It was made when the start counted already: there was nothing left to make.
+      const storedOccurrences = ["2027-01-10T00:00", "2027-01-15T00:00"];
+      const finished = { ...offRule, storedOccurrences, older: true, ended: true };
+      expect(expandRecurrence(finished)).toEqual([]);
       expect(expandRecurrence(offRule)).toHaveLength(1);
+    });
+
+    it("goes on without short months where an older series left them out", () => {
+      const going = (start: string, rrule: string, stored: string[]) =>
+        expandRecurrence({
+          ...{ rrule, start: `${start}T00:00`, older: true },
+          storedOccurrences: stored.map((day) => `${day}T00:00`),
+          windowStart: "2027-11-01T00:00",
+          windowEnd: "2029-01-01T00:00",
+        }).map((wall) => wall.slice(0, 10));
+      const old = ["01-31", "03-31", "05-31", "07-31", "08-31", "10-31"].map(
+        (day) => `2027-${day}`,
+      );
+      const eight = "FREQ=MONTHLY;COUNT=8";
+      expect(going("2027-01-31", eight, old)).toEqual(["2027-12-31", "2028-01-31"]);
+      // Its start on another day than the rule's was no date that counted either.
+      expect(
+        going("2027-01-10", "FREQ=MONTHLY;BYMONTHDAY=31;COUNT=8", ["2027-01-10", ...old]),
+      ).toEqual(["2027-12-31", "2028-01-31"]);
+      // A day in between it got the last day of September as well: it goes on like that.
+      expect(going("2027-01-31", eight, [...old, "2027-09-30"])).toEqual(["2027-11-30"]);
     });
 
     it("handles BYMONTHDAY=-1 (last day of each month)", () => {
