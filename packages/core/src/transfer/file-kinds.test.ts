@@ -69,6 +69,49 @@ const number = (reference: string, value: number, style: number) =>
   `<c r="${reference}" s="${style}"><v>${value}</v></c>`;
 
 describe("importing a spreadsheet", () => {
+  it("shows and gives back a number exactly as the import used it", async () => {
+    const [plain, padded] = [
+      await records.create("Accounts", { Account_Name: "123", Description: "Keep this" }),
+      await records.create("Accounts", { Account_Name: "00123" }),
+    ];
+    const text = (cell: string, value: string) =>
+      `<c r="${cell}" t="inlineStr"><is><t>${value}</t></is></c>`;
+    const file = workbook([
+      {
+        name: "Accounts",
+        rows: [
+          textRow(1, "Account_Name", "Description", "Annual_Revenue", "Note"),
+          `<row r="2"><c r="A2"><v>00123</v></c>${text("B2", "First")}</row>`,
+          `<row r="3"><c r="A3"><v>00123</v></c><c r="B3"><v>4.5</v></c><c r="C3"><v>4.5</v></c><c r="D3"><v>007</v></c></row>`,
+        ].join(""),
+      },
+    ]);
+    const preview = await upload("Accounts", "a.xlsx", file);
+    expect(preview.sampleRows).toEqual([
+      ["00123", "First", "", ""],
+      ["00123", "4.5", "4,5", "007"],
+    ]);
+    const job = await run("Accounts", preview, { mode: "update" });
+    expect(job.counts).toMatchObject({ updated: 1 });
+    const { headers, rows } = await service.refusedRows(ctx, job.id);
+    expect(rows.map(({ cells }) => cells)).toEqual([["00123", "4.5", "4,5", "007"]]);
+
+    const again = await upload(
+      "Accounts",
+      "b.csv",
+      serializeCsv(
+        [...headers],
+        rows.map(({ cells }) => [...cells]),
+      ),
+    );
+    await run("Accounts", again, { mode: "update" });
+    expect((await records.get("Accounts", plain.id)).fields.Description).toBe("Keep this");
+    expect((await records.get("Accounts", padded.id)).fields).toMatchObject({
+      Description: "4.5",
+      Annual_Revenue: 4.5,
+    });
+  });
+
   const deals = () =>
     workbook([
       { name: "Notlar", rows: textRow(1, "Not") },
