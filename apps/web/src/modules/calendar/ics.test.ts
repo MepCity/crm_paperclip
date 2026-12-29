@@ -309,6 +309,23 @@ describe("iCalendar files", () => {
     expect(readIcs(file, "Europe/Istanbul", "Europe/Berlin").events[0]?.rule).toBeNull();
   });
 
+  it("compares the same time on both clocks when they start in different years", () => {
+    for (const [start, zone] of [
+      ["20271231T220000Z", "Europe/Istanbul"],
+      ["20280101T030000Z", "America/Bogota"],
+    ] as const)
+      for (const repeat of [
+        "FREQ=DAILY",
+        "FREQ=WEEKLY",
+        "FREQ=WEEKLY;INTERVAL=3",
+        "FREQ=DAILY;COUNT=9",
+      ])
+        expect(
+          readIcs(wrap(event(`DTSTART:${start}`, `RRULE:${repeat}`)), zone, zone).events[0]?.rule,
+          `${start} ${repeat}`,
+        ).toBe(repeat);
+  });
+
   it("does not cut an emoji in two where a long line is folded", () => {
     for (let lead = 60; lead < 72; lead++) {
       const title = `${"a".repeat(lead)}🎉🎉 İstanbul`;

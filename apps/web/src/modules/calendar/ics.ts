@@ -357,15 +357,16 @@ const COMPARED_YEARS = 10;
 const COMPARED_MEETINGS = 20_000;
 
 function momentsOf(rrule: string, clock: Clock, last = Number.POSITIVE_INFINITY): number[] {
-  const from = Math.max(Number(clock.wall.slice(0, 4)), new Date().getUTCFullYear());
-  const end = `${from + COMPARED_YEARS}-01-01T00:00`;
-  // The other clock may be on another day at the end of these years.
-  const compared = Math.min(last, Date.parse(`${end}Z`) - 2 * 86_400_000);
+  // One moment for both clocks, whose start may be in different years.
+  const from = Math.max(new Date(clock.start).getUTCFullYear(), new Date().getUTCFullYear());
+  const end = Date.UTC(from + COMPARED_YEARS, 0, 1);
+  const compared = Math.min(last, end);
   const walls = expandRecurrence({
     rrule,
     start: clock.wall,
     windowStart: clock.wall,
-    windowEnd: end,
+    // Every reading of a clock before that moment is before this one.
+    windowEnd: new Date(end + 2 * 86_400_000).toISOString().slice(0, 16),
     maxOccurrences: COMPARED_MEETINGS,
   });
   // The first meeting is there also when the rule does not name its day.
