@@ -34,7 +34,6 @@ import {
   useCreateRecord,
   useModule,
   useRecord,
-  useRefreshModuleListData,
   useUpdateRecord,
   useUserNames,
   useUsers,

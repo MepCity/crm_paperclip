@@ -912,7 +912,7 @@ describe("activity automation", () => {
 
     it("leaves record, series and later ones as they were when the approval is refused", async () => {
       await storeRecords();
-      const saved = await task({ Recurring_Activity: DAILY, Priority: "High" });
+      await task({ Recurring_Activity: DAILY, Priority: "High" });
       await run();
       const before = await titled("Tasks", "Write offer");
       const tables = async () =>
