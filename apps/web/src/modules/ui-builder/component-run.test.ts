@@ -330,3 +330,79 @@ it("fills start values that name the person when the person arrives, never over 
   run.meet({ id: "u1", name: "Ada" });
   expect(run.snapshot().inputs).toEqual({ id: "u1", name: "Ada", typed: "Mine", emptied: "" });
 });
+
+/** Two queries, the second with what the first gives; a table of each. */
+const chained = (second: Partial<ComponentQuery>, between: readonly ComponentQuery[] = []) => {
+  const last = between.at(-1)?.name ?? "one";
+  return {
+    ...component([
+      query("one", { params: { text: "{{ search.value }}" }, delay: 300 }),
+      ...between,
+      query("two", { params: { name: `{{ ${last}.result[0].Name }}` }, ...second }),
+    ]),
+    design: build({ gap: 8, maxWidth: null }, [
+      elementDraft({
+        ...{ kind: "input", key: "search", label: { text: "Search" }, input: "text" },
+        ...{ options: [], start: "" },
+      }),
+      elementDraft({ kind: "table", key: "rows", query: "one", columns: [], rows: 10 }),
+      elementDraft({ kind: "table", key: "more", query: "two", columns: [], rows: 10 }),
+    ]),
+  };
+};
+
+it.each<[string, Partial<ComponentQuery>, readonly ComponentQuery[]]>([
+  ["the query before it", {}, []],
+  ["a query two steps before it", {}, [query("mid", { params: { n: "{{ one.count }}" } })]],
+  ["the query before it, though a button starts it", { run: "event" }, []],
+  ["the row chosen in another table", { params: { id: "{{ rows.selected.Name }}" } }, []],
+])("forgets a chosen row while %s is asked anew", async (_, second, between) => {
+  const { ask, asked } = server();
+  const run = new ComponentRun(chained(second, between), {}, ask);
+  const answerAll = async () => {
+    for (let at = 0; at < asked.length; at++) {
+      asked[at]?.done(answer("Ada"));
+      await settle();
+    }
+  };
+  run.start();
+  await settle();
+  await answerAll();
+  run.select("rows", "0", { Name: "Ada" });
+  await settle();
+  await answerAll();
+  run.select("more", "0", { Name: "Old" });
+  expect(run.snapshot().scope.more).toEqual({ selected: { Name: "Old" } });
+
+  run.set("search", "Ali");
+  expect(run.snapshot().scope.more).toEqual({ selected: null });
+  // Chosen from the old rows while the new ones are on their way: over once they are there.
+  await vi.advanceTimersByTimeAsync(300);
+  run.select("more", "0", { Name: "Old" });
+  await answerAll();
+  expect(run.snapshot().scope.more).toEqual({ selected: null });
+  // Nothing it builds on changes any more: this one stays.
+  run.select("more", "0", { Name: "New" });
+  await vi.advanceTimersByTimeAsync(1_000);
+  expect(run.snapshot().scope.more).toEqual({ selected: { Name: "New" } });
+});
+
+const LONGEST_CHAIN = 20;
+it("looks at each query once, however many ways lead to it", () => {
+  const { ask } = server();
+  const queries = Array.from({ length: LONGEST_CHAIN }, (_, at) =>
+    query(`q${at}`, {
+      onLoad: false,
+      params: Object.fromEntries(
+        ["a", "b", "c", "d"].map((name) => [name, at ? `{{ q${at - 1}.count }}` : "1"]),
+      ),
+    }),
+  );
+  const run = new ComponentRun(component(queries), {}, ask);
+  const began = process.cpuUsage().user;
+  run.start();
+  run.set("search", "Ada");
+  // Twenty steps with four ways each took hours.
+  expect(process.cpuUsage().user - began).toBeLessThan(1_000_000);
+  expect(ask).not.toHaveBeenCalled();
+});
