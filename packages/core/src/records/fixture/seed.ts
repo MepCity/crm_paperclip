@@ -1,3 +1,4 @@
+import { formatPersonName, nameParts } from "../../format";
 import type { FieldValue, RecordData } from "../contract";
 import { NO_PARTNER } from "../partners";
 import { leadsMetadata } from "./metadata";
@@ -16,9 +17,7 @@ const STATUS_CYCLE: readonly (string | null)[] = [
 ];
 
 export function fullName(fields: Readonly<Record<string, FieldValue>>): string {
-  return [fields.Salutation, fields.First_Name, fields.Last_Name]
-    .filter((value) => typeof value === "string" && value.length > 0)
-    .join(" ");
+  return formatPersonName(nameParts(fields));
 }
 
 function iso(ms: number | null): string | null {

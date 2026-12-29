@@ -2,6 +2,7 @@ import {
   formatPersonName,
   type NameParts,
   type NameSort,
+  nameParts,
   type PersonalFormat,
   personNameSortKey,
 } from "../../format";
@@ -25,7 +26,7 @@ function partsOf(
   const fields = state.modules.get(module)?.records.get(id)?.fields;
   if (typeof fields?.[NAME] !== "string" || !fields.Last_Name) return undefined;
   return {
-    parts: { salutation: fields.Salutation, first: fields.First_Name, last: fields.Last_Name },
+    parts: nameParts(fields),
     stored: fields[NAME],
   };
 }

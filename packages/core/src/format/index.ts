@@ -76,6 +76,7 @@ export {
   isCountryCode,
   NAME_ORDER_IDS,
   NAME_ORDERS,
+  NAME_PART_FIELDS,
   NAME_SORTS,
   type NameOrder,
   type NameParts,
@@ -83,8 +84,10 @@ export {
   NUMBER_FORMAT_IDS,
   NUMBER_FORMATS,
   type NumberFormatId,
+  nameParts,
   type PersonalFormat,
   personNameSortKey,
+  withoutSalutation,
   withPersonalFormat,
 } from "./personal";
 export {

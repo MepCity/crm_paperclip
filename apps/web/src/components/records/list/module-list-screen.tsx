@@ -194,7 +194,6 @@ import { writeRecordListContext } from "@/lib/records/record-list-context";
 import { appliedFromSaved, sameSavedValue, savedValueOf } from "@/lib/records/saved-filters";
 import { resolveSortFieldLabels } from "@/lib/records/sort-fields";
 import { rememberSettingsReturn } from "@/lib/settings-return";
-import { salutationLabelsFrom } from "./person-name";
 import { RecordTable } from "./record-table";
 import { ViewSettingsMenu } from "./view-settings-menu";
 import { ViewTabStrip } from "./view-tab-strip";
@@ -777,15 +776,6 @@ function ModuleListScreenLoaded({
       adapter.adaptField(config.module, field),
     );
   }, [adapter, config.module, moduleQuery.data?.fields]);
-  const salutations = useMemo(
-    () => [
-      ...new Set([
-        ...salutationLabelsFrom(moduleQuery.data?.fields),
-        ...salutationLabelsFrom(adaptedFields),
-      ]),
-    ],
-    [moduleQuery.data?.fields, adaptedFields],
-  );
 
   const columns = useMemo((): FieldDefinition[] => {
     return effectiveColumns(columnApiNames, adaptedFields);
@@ -2306,7 +2296,6 @@ function ModuleListScreenLoaded({
               linkWebsite={config.linkWebsite}
               numericDates={config.listVariant === "activities"}
               module={config.module}
-              salutations={salutations}
               rowTools={config.rowTools}
               relatedToPictogram={config.relatedToPictogram}
               allDayField={config.allDayField}

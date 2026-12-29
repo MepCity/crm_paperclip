@@ -35,7 +35,7 @@ import { ListActivityBadge, type ListActivitySummary } from "./activity-ribbon";
 import { CellValue } from "./cell-value";
 import { ColumnResizeHandle } from "./column-resize-handle";
 import type { ColumnWidths } from "./column-widths";
-import { listPersonName } from "./person-name";
+import { listCellValue } from "./person-name";
 import { RecordTableFooter, type RecordTableFooterProps } from "./record-table-footer";
 
 export interface RecordTableProps {
@@ -61,8 +61,6 @@ export interface RecordTableProps {
   phoneCallModule?: ModuleApiName;
   /** The records' module: row tools the reader has no right to are left out. */
   module?: ModuleApiName;
-  /** Salutation picklist labels of the module, stripped from Leads/Contacts name cells. */
-  salutations?: readonly string[];
   linkWebsite?: boolean;
   /** Columns in screen order. Labels come from the field, not from a module. */
   columns: readonly FieldDefinition[];
@@ -160,7 +158,6 @@ export function RecordTable({
   onColumnResize,
   phoneCallModule,
   module,
-  salutations,
   linkWebsite = false,
   columns: givenColumns,
   records,
@@ -523,14 +520,12 @@ export function RecordTable({
                               laterInventory && field.dataType === "email" ? "M10" : undefined
                             }
                             field={field}
-                            value={listPersonName(
-                              module,
+                            value={listCellValue(
+                              record,
                               field.apiName,
                               masks.value(record, field.apiName) ??
                                 record.fields[field.apiName] ??
                                 null,
-                              record.fields.Salutation,
-                              salutations,
                             )}
                             href={field.apiName === openField ? rowHref(record) : undefined}
                             linkWebsite={linkWebsite}
