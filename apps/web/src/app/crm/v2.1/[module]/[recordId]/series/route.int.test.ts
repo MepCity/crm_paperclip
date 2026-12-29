@@ -1,36 +1,14 @@
 import { systemOrgContext, withOrg } from "@crm/core";
 import { topUpSeries } from "@crm/core/activity-automation";
-import { createRecordPersistence, installRecordPersistence } from "@crm/core/records/persistence";
 import { createTestOrganization } from "@crm/core/testing";
-import { closeDb, createDb, schema } from "@crm/db";
-import { createRecordStoreRepository } from "@crm/db/record-store";
-import { createTenantDatabase } from "@crm/db/tenancy";
+import { schema } from "@crm/db";
 import { expect, it, onTestFinished } from "vitest";
 import { getRecordService } from "@/lib/records";
 import { activityAutomation } from "@/server/automation/records";
+import { storeRecords } from "@/server/mail/stored-records-testing";
 import * as series from "./route";
 
 const appOrigin = new URL(process.env.APP_URL ?? "http://127.0.0.1:3000").origin;
-
-/** Keeps the records in the database, as in use; a write is then one commit with one report. */
-async function storeRecords() {
-  const url = new URL(process.env.DATABASE_URL ?? "");
-  url.username = "crm_app";
-  url.password = "test-runtime";
-  const db = createDb(url.toString());
-  onTestFinished(async () => {
-    installRecordPersistence(undefined);
-    await closeDb(db);
-  });
-  const repository = createRecordStoreRepository(await createTenantDatabase(db.$client, []));
-  installRecordPersistence(
-    createRecordPersistence({
-      repository: async () => repository,
-      demoRecords: false,
-      firstUser: async (ctx) => ctx.userId,
-    }),
-  );
-}
 
 it.each([
   ["stored records", true],
@@ -38,7 +16,7 @@ it.each([
 ])(
   "saves an occurrence and the later ones in one request, or none of them: %s",
   async (_, stored) => {
-    if (stored) await storeRecords();
+    if (stored) onTestFinished(await storeRecords());
     const { ctx, admin } = await createTestOrganization();
     const records = getRecordService(ctx);
     const far = (day: number) => `2080-01-0${day}`;
