@@ -33,8 +33,8 @@ export function useRecordEmails(
   recordId: string | undefined,
   tab: "mails" | "scheduled" | null,
 ) {
-  // Without a record there is no request, so there is no loading state either.
-  const idle = loader === loadRecordEmails && !(module && recordId);
+  // Without a record or a tab there is no request, so there is no loading state either.
+  const idle = tab === null || (loader === loadRecordEmails && !(module && recordId));
   const waiting = tab === "scheduled";
   const key = `${module}/${recordId}/${tab}`;
   const [state, setState] = useState<State | null>(null);
@@ -43,7 +43,7 @@ export function useRecordEmails(
 
   const reload = useCallback(async () => {
     turn.current += 1;
-    if (tab === null || idle) return;
+    if (idle) return;
     const mine = turn.current;
     // The same list again stays on the screen until the answer is there.
     setState((now) =>
@@ -56,7 +56,7 @@ export function useRecordEmails(
       (): State => ({ key, status: "error", conversations: [] }),
     );
     if (mine === turn.current) setState(next);
-  }, [loader, module, recordId, tab, idle, waiting, key]);
+  }, [loader, module, recordId, idle, waiting, key]);
 
   useEffect(() => {
     void reload();

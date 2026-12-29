@@ -10,6 +10,8 @@ const ATTEMPTS = 5;
 /**
  * Every page of a list as one. A row that is added or removed while the pages are read moves the
  * others between them, so when the number of rows does not fit, all is read again from the start.
+ * The limit of this: one row removed and another added during one reading leave the number as it
+ * was and are not noticed; only reading every long list twice would show them.
  */
 export async function readAllPages<Page extends Part<unknown>>(
   read: (page: number) => Promise<Page>,

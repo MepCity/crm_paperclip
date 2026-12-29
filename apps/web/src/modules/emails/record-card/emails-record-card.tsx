@@ -63,6 +63,7 @@ function RecordDrafts({
   onOpen: (id: string) => void;
 }) {
   const state = useDrafts(module, recordId);
+  usePrintLoad(state.status);
   return <DraftList state={state} emptyText={emptyText} onOpen={onOpen} />;
 }
 
