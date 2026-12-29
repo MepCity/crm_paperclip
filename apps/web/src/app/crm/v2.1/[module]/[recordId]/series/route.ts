@@ -40,10 +40,10 @@ export const POST = apiRoute<Params>(
     if (!parsed.success) return invalid("fields");
     const { fields, data, seen } = parsed.data;
     const { module, recordId } = params;
-    const records = getRecordService(ctx);
+    const records = getRecordService(ctx, { coverWriteConflicts: true });
     const work = async () => {
       if (data)
-        await runOperation(operations.update, () => operationDeps(ctx), {
+        await runOperation(operations.update, () => operationDeps(ctx, records), {
           params,
           query: {},
           body: { data, ...(seen === undefined ? {} : { seen }) },

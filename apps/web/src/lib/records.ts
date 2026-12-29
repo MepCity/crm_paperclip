@@ -164,12 +164,14 @@ export function getRecordService(
 
 /**
  * The records a page shows: with the names as its reader wants them, and with the masks that they
- * can lift there (ADR 0053).
+ * can lift there (ADR 0053). Whoever writes more in one unit with the page brings the service of
+ * the unit along: all writes of a commit report to one observer.
  */
-export const getPageRecords = (ctx: OrgContext): ReturnType<typeof getRecordService> =>
-  coveredRecords(namedRecords(getRecordService(ctx, { coverWriteConflicts: true })), () =>
-    channelAccess(ctx),
-  );
+export const getPageRecords = (
+  ctx: OrgContext,
+  records = getRecordService(ctx, { coverWriteConflicts: true }),
+): ReturnType<typeof getRecordService> =>
+  coveredRecords(namedRecords(records), () => channelAccess(ctx));
 
 /**
  * Ends what teams of deals, territories, projects and shared records gave to somebody who was

@@ -16,9 +16,13 @@ import { apiRoute, errorLanguage } from "./server";
 import type { Operation, OperationDeps, OperationRequest } from "./wire/operations";
 
 /** What the operations of the API work with: everything has the rights of the signed-in person. */
-export const operationDeps = (ctx: OrgContext): OperationDeps => ({
+export const operationDeps = (
+  ctx: OrgContext,
+  /** The service of the unit that the operation is a part of. */
+  unit?: ReturnType<typeof getPageRecords>,
+): OperationDeps => ({
   // A page offers to lift the masks its reader may lift; a program gets those values at once.
-  records: getPageRecords(ctx),
+  records: getPageRecords(ctx, unit),
   members: () => listMembers(ctx),
   formerMembers: () => listFormerMembers(ctx),
   pickableUserIds: () => pickableUserIds(ctx),
