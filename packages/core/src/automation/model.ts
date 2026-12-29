@@ -359,6 +359,10 @@ export type RunStatus = "scheduled" | "pending" | "done" | "failed" | "not_sent"
 /** Why something was not done; the interface has a sentence for each. */
 export type RunReason =
   | "default_sender_unavailable"
+  | "mail_sending_closed"
+  | "recipient_not_allowed"
+  | "mail_sending_changed"
+  | "mail_not_permitted"
   | "no_mail_account"
   | "delivery_off"
   | "processing_stopped"

@@ -15,6 +15,7 @@ import { sql } from "@crm/db";
 import { z } from "zod";
 import { noteSettings } from "@/server/audit-log/record";
 import { googleMailConfig } from "./google-connection";
+import { changeMailSending } from "./sending";
 import { mailStates } from "./state";
 
 const settingsInput = z.strictObject({
@@ -81,6 +82,8 @@ async function saveSenderSettings(ctx: OrgContext, settings: z.infer<typeof sett
 
 /** The settings route checks emailSettings before calling this service. */
 export async function changeOrganizationAddress(ctx: OrgContext, input: unknown) {
+  if ((input as { action?: unknown } | null)?.action === "sending")
+    return changeMailSending(ctx, input);
   const change = parseInput(addressChange, input);
   if (change.action === "sender_policy") return saveSenderSettings(ctx, change);
   const { id } = change;

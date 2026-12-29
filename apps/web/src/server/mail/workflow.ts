@@ -1,15 +1,15 @@
 import { isSandbox, listMembers } from "@crm/core";
-import { getAccessSnapshot } from "@crm/core/access";
 import { type AutomationEngineOptions, mergeFields } from "@crm/core/automation";
 import { outgoingFields } from "@crm/core/compliance";
 import { isAppError } from "@crm/core/errors";
 import { htmlToPlainText } from "@crm/core/mail/html-text";
 import { createMailOutbox } from "@crm/core/mail/outbox";
+import { mailSendingRefusal } from "@crm/core/mail/recipient-policy";
 import { automaticSender } from "@crm/core/mail/sender-policy";
 import type { ModuleApiName } from "@crm/core/records";
 import { getRecordService } from "@/lib/records";
+import { maySendMail } from "./permission";
 import { mailProvider } from "./provider";
-import { isMailRecordName, recordModules } from "./service";
 import { fillTemplate, getTemplateStore, templateSendAttachments } from "./templates";
 import { mailWriteSource } from "./write";
 
@@ -25,13 +25,13 @@ export const sendWorkflowMail: NonNullable<AutomationEngineOptions["sendMail"]> 
     const owner = members.find(({ userId }) => userId === actor.userId);
     if (!owner) return "no_mail_account";
     const ctx = { ...actor, role: owner.role };
-    const access = await getAccessSnapshot(ctx);
-    const allowed: readonly string[] = access.permissions.email.send;
-    if (access.profileKind !== "administrator" && !allowed.includes(input.module)) return "refused";
+    if (!(await maySendMail(ctx, input.module))) return "mail_not_permitted";
     const recipients = new Set(input.recipients);
     const to = members.flatMap(({ userId, email }) =>
       recipients.has(userId) ? [{ address: email }] : [],
     );
+    const { requestedAt } = input;
+    await mailProvider.recipientGuard(to, actor.orgId, { at: requestedAt });
     // Without a sender nothing can be sent, whoever the recipients are.
     const { reason } = await automaticSender(
       source.repository,
@@ -40,16 +40,17 @@ export const sendWorkflowMail: NonNullable<AutomationEngineOptions["sendMail"]> 
       async () => owner.email,
     );
     if (reason === "no_mail_account" || reason === "default_sender_unavailable") return reason;
-    mailProvider.recipientGuard(to);
-    const outbox = createMailOutbox(ctx, { ...source, ...mailProvider });
+    const outbox = createMailOutbox(ctx, {
+      ...source,
+      ...mailProvider,
+      requestedAt,
+      right: { kind: "email", module: input.module },
+    });
     const records = getRecordService(ctx);
     const module = input.module as ModuleApiName;
     const record = input.recordId ? await records.get(module, input.recordId) : null;
     if (record) await records.locking.assertAllowed(module, record.id, "send_email");
-    const about =
-      input.recordId && isMailRecordName(input.module)
-        ? { module: recordModules[input.module], recordId: input.recordId }
-        : undefined;
+    const about = input.recordId ? { module: input.module, recordId: input.recordId } : undefined;
     let subject = input.subject;
     let body = input.body;
     let bodyHtml: string | undefined;
@@ -82,6 +83,8 @@ export const sendWorkflowMail: NonNullable<AutomationEngineOptions["sendMail"]> 
     );
     return "queued";
   } catch (error) {
+    const refusal = mailSendingRefusal(error);
+    if (refusal) return refusal;
     if (isAppError(error)) {
       if (error.code === "mail_not_connected") return "no_mail_account";
       if (error.code === "default_sender_unavailable") return "default_sender_unavailable";

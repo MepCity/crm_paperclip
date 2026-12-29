@@ -198,8 +198,10 @@ describe("record locking over HTTP", () => {
     // Not even whether it is locked is told about a record nobody of this organization has.
     expect((await send({ module: "Leads", id: "404404" })).status).toBe(404);
     const free = await lead(locker.user.id);
-    // Past the lock, the missing account is what stops it.
-    expect(JSON.stringify((await send({ module: "Leads", id: free })).body)).toContain("connected");
+    // Past the lock, the permission to send is what stops it.
+    expect((await send({ module: "Leads", id: free })).body).toMatchObject({
+      code: "mail_sending_closed",
+    });
   });
 
   it("removes the configuration with its locks", async () => {

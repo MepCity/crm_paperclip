@@ -142,7 +142,15 @@ export function PersonalMailbox({
       {!settings.available && settings.result !== "unavailable" && (
         <p className="text-sm text-text-muted">{t("modules.emailSettings.googleUnavailable")}</p>
       )}
-      <p className="mt-3 text-sm text-text-muted">{t("modules.emailSettings.googleTrial")}</p>
+      {(settings.sending === "closed" || settings.sending === "test") && (
+        <p className="mt-3 text-sm text-text-muted">
+          {t(
+            settings.sending === "closed"
+              ? "serverErrors.messages.mailSendingClosed"
+              : "modules.emailSettings.googleTrial",
+          )}
+        </p>
+      )}
       {disconnected ? (
         <p role="status" className="mt-3 text-sm">
           {t("modules.emailSettings.googleDisconnected")}

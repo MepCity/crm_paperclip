@@ -23,6 +23,7 @@ function setup(
     draftId?: string;
     initialMessage?: MailComposeProps["initialMessage"];
     senderSelection?: MailComposeProps["senderSelection"];
+    sending?: MailComposeProps["sending"];
     record?: { module: string; id: string };
     templates?: ReturnType<typeof createFixtureTemplatesPort>;
     signatures?: () => Promise<ComposeSignature[]>;
@@ -365,10 +366,79 @@ test("HTTP compose retains content and window key after failure, then closes on 
     }),
   );
   expect(onClose).toHaveBeenCalledOnce();
-  expect(fetcher.mock.calls[0]?.[1].body.idempotencyKey).toBe(
+  // An edited message is another one.
+  expect(fetcher.mock.calls[0]?.[1].body.idempotencyKey).not.toBe(
     fetcher.mock.calls[1]?.[1].body.idempotencyKey,
   );
   expect(fetcher.mock.calls[1]?.[1].body.body).toBe("Retain this body");
+});
+
+test("an edited draft is another request, the same words are not, also when it is opened again", async () => {
+  const send = vi.fn().mockRejectedValue(new Error("The answer got lost."));
+  const first = setup({ send });
+  const press = async (times: number) => {
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(times));
+    await screen.findByText(/^Unable to send your message/);
+  };
+  fill("To", "person@example.test");
+  fillSubjectAndText();
+  await press(1);
+  fill("Subject", "Another subject");
+  await press(2);
+  await press(3);
+  const [stored] = await first.drafts.list();
+  first.view.unmount();
+  setup({ send }, { drafts: first.drafts, draftId: stored?.id });
+  await screen.findByDisplayValue("Another subject");
+  await press(4);
+  const keys = send.mock.calls.map(([input]) => input.idempotencyKey);
+  expect(keys[1]).not.toBe(keys[0]);
+  expect(keys.slice(2)).toEqual([keys[1], keys[1]]);
+});
+
+test("a click counts under the permission it was made with, however long the draft takes", async () => {
+  const drafts = createMemoryDraftsPort();
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const save = drafts.save.bind(drafts);
+  drafts.save = async (...args) => {
+    await held;
+    return save(...args);
+  };
+  const send = vi
+    .fn()
+    .mockRejectedValue(new AppError("mail_sending_changed", "The permission was changed."));
+  const onSendingChanged = vi.fn();
+  const window = (permission: string) => (
+    <MailCompose
+      mailboxes={fixtureComposeMailboxes}
+      port={{ send }}
+      drafts={drafts}
+      permission={permission}
+      onSendingChanged={onSendingChanged}
+      onClose={() => {}}
+      onSent={() => {}}
+    />
+  );
+  const { rerender } = render(window("while closed"));
+  fill("To", "person@example.test");
+  fillSubjectAndText();
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  // Opened while the draft is still being stored.
+  rerender(window("since opened"));
+  release();
+  await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+  expect(send.mock.calls[0]?.[0].permission).toBe("while closed");
+  await waitFor(() => expect(onSendingChanged).toHaveBeenCalledOnce());
+  await waitFor(() =>
+    expect(screen.getByRole("alert").textContent).toContain("The permission was changed."),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  await waitFor(() => expect(send).toHaveBeenCalledTimes(2));
+  expect(send.mock.calls[1]?.[0].permission).toBe("since opened");
 });
 
 test("existing fixture mounts use HTTP in organization routes", async () => {
@@ -741,4 +811,55 @@ test("requires an explicit organization sender when there is no usable personal 
   });
   expect(screen.getByRole("button", { name: /Choose a sender.*From/ })).toBeTruthy();
   expect(screen.getByRole("button", { name: "Send" })).toHaveProperty("disabled", true);
+});
+
+test("says on opening that sending is closed or in trial", () => {
+  setup(undefined, { sending: "closed" });
+  expect(screen.getByRole("alert").textContent).toContain("Sending email is switched off.");
+  cleanup();
+  setup(undefined, { sending: "test" });
+  expect(screen.getByText(/^Trial stage: mail can be sent only/)).toBeTruthy();
+  cleanup();
+  setup();
+  expect(screen.queryByText(/Trial stage|switched off/)).toBeNull();
+});
+
+test.each([
+  "mail_sending_closed",
+  "recipient_not_allowed",
+  "mail_sending_changed",
+  "permission_denied",
+] as const)("shows the sentence of the server for %s and keeps the draft", async (code) => {
+  const { drafts, onClose } = setup({
+    send: vi.fn().mockRejectedValue(new AppError(code, `Reason ${code}.`)),
+  });
+  fill("To", "person@example.test");
+  fillSubjectAndText();
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  expect((await screen.findByRole("alert")).textContent).toContain(`Reason ${code}.`);
+  expect(await drafts.list()).toHaveLength(1);
+  expect(onClose).not.toHaveBeenCalled();
+});
+
+test("gives an attempt after a message that did not leave its own key, and only then", async () => {
+  const send = vi
+    .fn()
+    .mockRejectedValueOnce(new Error("The answer got lost."))
+    .mockRejectedValueOnce(new AppError("mail_not_sent", "Not sent."))
+    .mockRejectedValueOnce(new AppError("mail_delivery_unknown", "Perhaps sent."))
+    .mockRejectedValue(new AppError("mail_delivery_unknown", "Perhaps sent."));
+  const { drafts, onClose } = setup({ send });
+  fill("To", "person@example.test");
+  fillSubjectAndText();
+  for (const [at, text] of ["", "Not sent.", "Perhaps sent.", "Perhaps sent."].entries()) {
+    fireEvent.click(await screen.findByRole("button", { name: "Send" }));
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(at + 1));
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toContain(text));
+  }
+  const keys = send.mock.calls.map(([input]) => input.idempotencyKey);
+  expect(keys[1]).toBe(keys[0]);
+  expect(keys[2]).toBe(`${keys[0]}-1`);
+  expect(keys[3]).toBe(keys[2]);
+  expect(await drafts.list()).toHaveLength(1);
+  expect(onClose).not.toHaveBeenCalled();
 });

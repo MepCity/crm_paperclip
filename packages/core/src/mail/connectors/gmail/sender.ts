@@ -1,5 +1,6 @@
 import { composeMime, type MimeAttachment } from "../../mime";
-import type { MailRejected, MailSender, MailSendRequest } from "../../outbox";
+import type { MailRejected, MailSender, MailSendRequest, OutboxOptions } from "../../outbox";
+import { mailSendingRefusal } from "../../recipient-policy";
 import type { MailParticipant } from "../../types";
 import { withUnsubscribeLinks } from "../../unsubscribe";
 import type { createGmailConnector } from "./gmail-connector";
@@ -20,7 +21,7 @@ export interface GmailMailSenderOptions {
     providerThreadId?: string;
     providerAccount?: string;
   }>;
-  recipientGuard(recipients: readonly MailParticipant[]): void;
+  recipientGuard: NonNullable<OutboxOptions["recipientGuard"]>;
 }
 
 /** Provider submission only; composeMime and stored/rendered copies remain BCC-free. */
@@ -50,10 +51,17 @@ export function createGmailMailSender(options: GmailMailSenderOptions): Required
     async prepare(request, signal) {
       if (signal?.aborted) return rejected("send_cancelled", true);
       const recipients = [...request.message.to, ...request.message.cc, ...request.message.bcc];
+      const permit = async () => {
+        await options.recipientGuard(recipients, request.organizationId, {
+          at: null,
+          ...request.asked,
+        });
+      };
       try {
-        options.recipientGuard(recipients);
-      } catch {
-        return rejected("recipient_not_allowed");
+        await permit();
+      } catch (error) {
+        const refusal = mailSendingRefusal(error);
+        return refusal ? rejected(refusal) : rejected("not_sent", true, error);
       }
       let mailbox: Awaited<ReturnType<GmailMailSenderOptions["resolveMailbox"]>>;
       let content: Awaited<ReturnType<GmailMailSenderOptions["loadContent"]>>;
@@ -114,6 +122,12 @@ export function createGmailMailSender(options: GmailMailSenderOptions): Required
               raw,
               signal,
               sameMailbox ? content.providerThreadId : undefined,
+              () =>
+                permit().catch((error: unknown) => {
+                  // Not read: this request is not made, and nothing was accepted before it.
+                  if (mailSendingRefusal(error)) throw error;
+                  throw new ConnectorError("retryable", null, error);
+                }),
             );
             const providerThreadKey =
               sameMailbox && sent.providerThreadKey && content.providerAccount
@@ -125,6 +139,8 @@ export function createGmailMailSender(options: GmailMailSenderOptions): Required
               ...(providerThreadKey ? { providerThreadKey } : {}),
             };
           } catch (error) {
+            const refusal = mailSendingRefusal(error);
+            if (refusal) return rejected(refusal);
             return error instanceof ConnectorError ? refused(error) : { status: "unknown" };
           }
         },

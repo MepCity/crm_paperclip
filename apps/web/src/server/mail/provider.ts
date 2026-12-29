@@ -1,13 +1,7 @@
 import { systemOrgContext, withOrg } from "@crm/core";
 import type { MailParticipant } from "@crm/core/mail";
 import { createGmailConnector, createGmailMailSender } from "@crm/core/mail/gmail";
-import type {
-  MailRejected,
-  MailSender,
-  MailSendRequest,
-  OutboxOptions,
-} from "@crm/core/mail/outbox";
-import { assertRecipientAllowed } from "@crm/core/mail/recipient-policy";
+import type { MailRejected, MailSender, MailSendRequest } from "@crm/core/mail/outbox";
 import { mailSenderName } from "@crm/core/mail/sender-name";
 import { mailSenderPolicy, senderPolicyFailure } from "@crm/core/mail/sender-policy";
 import { normalizeMailAddress } from "@crm/core/mail/service";
@@ -20,14 +14,8 @@ import { MAILBOX_DISCONNECTED, type MailRepository } from "@crm/core/mail/types"
 import { sql } from "@crm/db";
 import { blobs } from "@/server/documents/service";
 import { googleMailConfig } from "./google-connection";
+import { recipientGuard } from "./sending";
 import { mailStates } from "./state";
-
-/** Checked when a message is written and again just before it is sent. */
-const recipientGuard: NonNullable<OutboxOptions["recipientGuard"]> = (targets) =>
-  assertRecipientAllowed(
-    targets,
-    process.env.MAIL_TEST_RECIPIENT ? [process.env.MAIL_TEST_RECIPIENT] : [],
-  );
 
 export async function organizationSenderFailure(orgId: string, id: string) {
   const {

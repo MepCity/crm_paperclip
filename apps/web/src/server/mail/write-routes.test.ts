@@ -35,6 +35,11 @@ vi.mock("@/lib/records", async (original) => ({
   getRecordService: () => ({ locking: { assertAllowed: async () => {} } }),
 }));
 
+vi.mock("./permission", () => ({
+  maySendMail: async () => true,
+  assertMaySendMail: async () => {},
+}));
+
 import { getSession } from "@crm/core";
 import { errorText, ValidationError } from "@crm/core/errors";
 import { MAX_OUTBOUND_ATTACHMENT_BYTES, MAX_OUTBOUND_RECIPIENTS } from "@crm/core/mail/outbox";
@@ -47,6 +52,7 @@ import { createMailState, keepMailInMemory, type MemoryMailState } from "./memor
 import { mailProvider } from "./provider";
 import { createMailSeed } from "./seed";
 import { mailReadSource } from "./service";
+import { mailStates } from "./state";
 import { mailWriteSource } from "./write";
 
 let state: Awaited<ReturnType<typeof createMailState>>;
@@ -90,6 +96,13 @@ const link = (body: unknown, id = "message-demo-1") =>
     { params: Promise.resolve({ id }) },
   );
 
+const reading = (mode: "open" | "closed") => ({
+  mode,
+  testAddress: null,
+  askedAt: new Date().toISOString(),
+  isStale: false,
+  isStaleForTest: false,
+});
 beforeEach(async () => {
   vi.stubEnv("APP_URL", "http://localhost:3000");
   vi.stubEnv("DATABASE_URL", "postgres://localhost/example");
@@ -99,6 +112,8 @@ beforeEach(async () => {
   state = await createMailState(actor, { includeMessages: true });
   putBody = vi.spyOn(state.repository, "putBody");
   canReadRecord = vi.fn(async () => true);
+  state.repository.mailSending = async () => reading("open");
+  vi.spyOn(mailStates, "open").mockImplementation(async () => state);
   vi.spyOn(mailWriteSource, "create").mockImplementation(async () => ({
     ...state,
     recordAddressLookup: { findByAddress: async () => [] },
@@ -174,7 +189,7 @@ describe("mail write HTTP routes", () => {
     ).toHaveLength(0);
   });
   it("asks for one message to each recipient when several would share an unsubscribe link", async () => {
-    vi.spyOn(mailProvider, "recipientGuard").mockImplementation(() => {});
+    vi.spyOn(mailProvider, "recipientGuard").mockResolvedValue(new Date().toISOString());
     const message = {
       ...payload(),
       bodyHtml: '<p><a href="${Unsubscribe.Default}">Leave</a></p>',
@@ -233,8 +248,6 @@ describe("mail write HTTP routes", () => {
         address: "recipient@example.test",
       })),
     },
-    { cc: [{ address: "other@example.test" }] },
-    { bcc: "other@example.test" },
     { body: "é".repeat(524289) },
     { bodyRef: "client-private-reference" },
     { scheduledAt: "not-a-date" },
@@ -287,9 +300,37 @@ describe("mail write HTTP routes", () => {
     });
     expect((await state.repository.read(actor.orgId)).outbox).toHaveLength(0);
   });
-  it("fails closed without a configured test recipient", async () => {
+  it.each([[{ cc: [{ address: "other@example.test" }] }], [{ bcc: "other@example.test" }]])(
+    "refuses a message when one recipient is not allowed",
+    async (change) => {
+      const response = await call("POST", { ...payload(), ...change });
+      expect(response.status).toBe(409);
+      const body = await response.json();
+      expect(body).toMatchObject({ code: "recipient_not_allowed" });
+      expect(body.message).toContain("only the allowed test address");
+      expect((await state.repository.read(actor.orgId)).outbox).toHaveLength(0);
+    },
+  );
+  it("reaches nobody outside production without a test recipient, even when sending is open", async () => {
     vi.stubEnv("MAIL_TEST_RECIPIENT", "");
-    expect((await call()).status).toBe(400);
+    expect((await call()).status).toBe(409);
+    vi.stubEnv("NODE_ENV", "production");
+    expect((await call()).status).toBe(200);
+  });
+  it.each([
+    ["closed", async () => reading("closed"), 409],
+    ["never chosen", async () => undefined, 409],
+    ["unreadable", async () => Promise.reject(new Error("database")), 500],
+  ])("sends nothing while the permission is %s", async (_name, mailSending, status) => {
+    state.repository.mailSending = mailSending;
+    const response = await call();
+    expect(response.status).toBe(status);
+    if (status === 409) {
+      const body = await response.json();
+      expect(body.code).toBe("mail_sending_closed");
+      expect(body.message).toContain("Settings > Channels > Email > Organization Emails");
+    }
+    expect((await state.repository.read(actor.orgId)).outbox).toHaveLength(0);
   });
   it("accepts the UTF-8 body boundary and outbound total attachment boundary", async () => {
     const attachments = [1, 2].map((id) => ({

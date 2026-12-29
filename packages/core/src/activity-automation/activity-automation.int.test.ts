@@ -1,6 +1,6 @@
 import { schema } from "@crm/db";
 import { and, eq, sql } from "drizzle-orm";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { addTestFields, fieldBase } from "../customization/test-fields";
 import { fence, InMemoryJobQueue, JobCatalog, type JobHandler, PostgresJobQueue } from "../jobs";
 import { runDueJobs } from "../jobs/testing";
@@ -16,7 +16,7 @@ import {
   systemOrgContext,
   withOrg,
 } from "../tenancy";
-import { addTestMember, createTestOrganization } from "../testing";
+import { addTestMember, createTestOrganization, setTestMailSending } from "../testing";
 import {
   type ActivityAutomationDeps,
   activityJobDefinitions,
@@ -85,8 +85,14 @@ describe("activity automation", () => {
   const days = async (title = "Write offer") =>
     (await titled("Tasks", title)).map((record) => record.fields.Due_Date);
 
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
   beforeEach(async () => {
+    // Nobody is written to outside production unless a fake stands in for the mail service.
+    vi.stubEnv("GMAIL_TEST_ORIGIN", "http://127.0.0.1:8810");
     ({ ctx } = await createTestOrganization());
+    await setTestMailSending(ctx);
     at("2026-12-01T08:00:00.000Z");
     deps = {
       jobQueue: new PostgresJobQueue(
@@ -315,6 +321,28 @@ describe("activity automation", () => {
       expect(row).toMatchObject({ emailOutcome: "not_sent", reason: "no_mail_account" });
     });
 
+    it.each([
+      ["closed", null, "mail_sending_closed"],
+      ["test", "test@example.test", "recipient_not_allowed"],
+    ] as const)("says why nothing was sent while sending is %s", async (mode, address, reason) => {
+      deps.sendMail = taskReminderMail(() => "Task reminder");
+      await setTestMailSending(ctx, mode, address);
+      await task({ Remind_At: { ALARM: "FREQ=NONE;ACTION=EMAIL;TRIGGER=-P1D;TIME=09:00" } });
+      at("2026-12-09T06:00:00.000Z");
+      await run();
+      expect((await inbox())[0]?.subject).toMatchObject({
+        emailNotSent: true,
+        emailReason: reason,
+      });
+      const [row] = await withOrg(systemOrgContext(ctx.orgId), (tx) =>
+        tx
+          .select()
+          .from(schema.activityReminders)
+          .where(eq(schema.activityReminders.organizationId, ctx.orgId)),
+      );
+      expect(row).toMatchObject({ emailOutcome: "not_sent", reason });
+    });
+
     it("puts an email reminder in the outbox of an owner with a mailbox, without a pop-up", async () => {
       const repository = createInMemoryMailRepository();
       await repository.createMailbox({
@@ -384,6 +412,7 @@ describe("activity automation", () => {
           record,
           to: [{ userId: elsewhere.userId, address: null }],
           idempotencyKey: "outsider",
+          requestedAt: new Date().toISOString(),
         }),
       ).toBe("not_sent");
       const unsendable = { userId: null, address: "ıletişim@örnek.test" };
@@ -393,6 +422,7 @@ describe("activity automation", () => {
           record,
           to: [unsendable],
           idempotencyKey: "unsendable",
+          requestedAt: new Date().toISOString(),
         }),
       ).resolves.toBe("not_sent");
       const member = await addTestMember(ctx, "member");
@@ -406,6 +436,7 @@ describe("activity automation", () => {
             { userId: elsewhere.userId, address: null },
           ],
           idempotencyKey: "member",
+          requestedAt: new Date().toISOString(),
         }),
       ).toBe("queued");
       const { messages } = await repository.read(ctx.orgId);

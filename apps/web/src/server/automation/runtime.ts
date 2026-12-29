@@ -67,17 +67,21 @@ const RECONCILE_MS = 60_000;
 
 const cadenceDeps: CadenceWorkerDeps = {
   jobQueue,
-  recordServiceFor: (ctx, cadence) =>
-    automationRecords(ctx, {
-      name: cadence.name,
-      step: `cadence:${cadence.id}`,
-      actor: {
-        kind: "cadence",
-        id: cadence.id,
-        versionId: cadence.versionId,
-        module: cadence.module,
+  recordServiceFor: (ctx, cadence, cause) =>
+    automationRecords(
+      ctx,
+      {
+        name: cadence.name,
+        step: `cadence:${cadence.id}`,
+        actor: {
+          kind: "cadence",
+          id: cadence.id,
+          versionId: cadence.versionId,
+          module: cadence.module,
+        },
       },
-    }),
+      cause,
+    ),
   outboxOptions: automationOutbox,
   signal: (orgId, source, { id, generation, recordModule, recordId }) =>
     getSignals().raise(orgId, [

@@ -89,6 +89,8 @@ export type MacroReason =
   | "no_edit"
   | "no_field"
   | "not_allowed"
+  /** The runner's profile sends no e-mail from the module. */
+  | "no_send"
   /** What the action names is not there any more. */
   | "field_gone"
   | "template_gone"

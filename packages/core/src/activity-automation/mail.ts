@@ -2,6 +2,7 @@ import { schema } from "@crm/db";
 import { and, eq, inArray } from "drizzle-orm";
 import { outgoingFields } from "../compliance/limits";
 import { connectedMailbox, createMailOutbox, type OutboxOptions } from "../mail/outbox";
+import { mailSendingRefusal } from "../mail/recipient-policy";
 import { mailParticipantSchema } from "../mail/types";
 import { withOrg } from "../tenancy";
 import { type ActivityAutomationDeps, TITLE_FIELDS } from "./reminders";
@@ -11,10 +12,10 @@ import { queueTaskNotice, type TaskNoticeSubject } from "./task-notices";
 export function taskReminderMail(
   subjectFor: TaskNoticeSubject,
 ): NonNullable<ActivityAutomationDeps["sendMail"]> {
-  return async (ctx, { module, record, to }) => {
+  return async (ctx, { module, record, to, requestedAt }) => {
     const owner = to[0]?.userId;
     return module === "Tasks" && owner
-      ? queueTaskNotice(ctx, owner, record.id, "reminder", subjectFor)
+      ? queueTaskNotice(ctx, owner, record.id, "reminder", subjectFor, requestedAt)
       : "not_sent";
   };
 }
@@ -26,7 +27,7 @@ export function taskReminderMail(
 export function outboxReminderMail(
   options: OutboxOptions,
 ): NonNullable<ActivityAutomationDeps["sendMail"]> {
-  return async (ctx, { module, record, to, idempotencyKey }) => {
+  return async (ctx, { module, record, to, idempotencyKey, requestedAt }) => {
     const owner = record.fields.Owner;
     if (typeof owner !== "string") return "not_sent";
     const mailbox = await connectedMailbox(options.repository, ctx.orgId, owner);
@@ -59,16 +60,24 @@ export function outboxReminderMail(
     // The mail leaves the application: a title that may not is left out, the reminder still arrives.
     const outgoing = await outgoingFields(ctx, module, record, "external");
     const title = outgoing?.[TITLE_FIELDS[module] ?? ""];
-    await createMailOutbox({ ...ctx, userId: owner }, { ...options, internalSender: true }).compose(
-      {
+    try {
+      const outbox = createMailOutbox(
+        { ...ctx, userId: owner },
+        { ...options, internalSender: true, requestedAt },
+      );
+      await outbox.compose({
         idempotencyKey,
         mailboxId: mailbox.id,
         from: { address: from },
         to: recipients,
         subject: typeof title === "string" ? title : "",
         summary: "Activity reminder",
-      },
-    );
-    return "queued";
+      });
+      return "queued";
+    } catch (error) {
+      const refusal = mailSendingRefusal(error);
+      if (refusal) return refusal;
+      throw error;
+    }
   };
 }

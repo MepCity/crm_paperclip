@@ -8,6 +8,7 @@ import { automationTx } from "../database";
 import { resolveActions } from "../library";
 import type { RuleCriteria } from "../pattern";
 import { changedFields } from "../records";
+import { askedSql } from "../rows";
 import { NO_RULES } from "../types";
 import {
   CONNECTED_LIMITS,
@@ -213,14 +214,14 @@ export async function followConnected(
         const [row] = rowsOf(
           await tx.execute(sql`INSERT INTO automation_runs (organization_id, event_key,
               connected_id, rule_name, module, record_id, record_label, trigger, branch, status,
-              reason, actions, actor_user_id, root_id, path, created_at, finished_at)
+              reason, actions, actor_user_id, root_id, path, created_at, finished_at, asked_at)
             VALUES (${orgId}, ${`${key}:${trigger.id}`}, ${workflow.id}, ${workflow.name},
               ${event.module}, ${event.record.id}, ${event.label || event.record.id},
               ${trigger.on === "field" ? "field" : event.kind}, ${index},
               ${stopped ? "skipped" : "pending"}, ${stopped ? "loop_limit" : null},
               ${JSON.stringify(actions)}::jsonb, ${actor}, ${chain.rootId},
               ${JSON.stringify(path)}::jsonb, ${now}::timestamptz,
-              ${stopped ? now : null}::timestamptz)
+              ${stopped ? now : null}::timestamptz, ${askedSql(event.askedAt)})
             ON CONFLICT (organization_id, event_key, connected_id) WHERE connected_id IS NOT NULL
             DO NOTHING RETURNING id`),
         );

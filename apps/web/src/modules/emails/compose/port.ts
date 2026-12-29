@@ -7,6 +7,8 @@ export type ComposeMailInput = Omit<ComposeMail, "bodyRef"> & {
   bodyHtml?: string;
   /** One message to each recipient instead of one to all of them. */
   separately?: boolean;
+  /** The permission to send that held at the click, as `fetchComposeSenders` named it. */
+  permission?: string;
   /** The record it is written on; its lock may forbid email. */
   record?: RecordRef;
 };
@@ -17,6 +19,8 @@ export interface MailComposePort {
     input: ComposeMailInput | UnconnectedMailInput,
   ): Promise<{ id: string; scheduledAt?: string | null }>;
 }
+/** Nobody, or only the test address, can be written to; absent when everybody can. */
+export type ComposeSendingLimit = "closed" | "test";
 export type ComposeSenderSelection = {
   canChoose: boolean;
   defaultId: string | null;

@@ -45,6 +45,12 @@ export type ErrorCode =
   | "mail_not_connected"
   | "sender_choice_disabled"
   | "default_sender_unavailable"
+  | "mail_sending_closed"
+  | "recipient_not_allowed"
+  | "mail_sending_changed"
+  | "mail_not_permitted"
+  | "mail_not_sent"
+  | "mail_delivery_unknown"
   | EntryRefusal;
 
 /** Why a signed-in member is not let into an organization by its security policies. */

@@ -9,6 +9,7 @@ import {
 } from "../errors";
 import { addDays, startOfZonedDay, zonedDay } from "../format";
 import { type JobDefinition, type JobQueue, jobKey } from "../jobs";
+import { holdMailSending } from "../mail/organization-delivery";
 import { assertNotSandbox, getOrganizationTimeZone, systemOrgContext, withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
 import {
@@ -119,6 +120,7 @@ const massMailOf = (row: Row): MassMail => {
     finishedAt: isoOrNull(row.finished_at),
     createdBy: String(row.created_by),
     createdAt: isoOrNull(row.created_at) ?? "",
+    requestedAt: row.requested_at === null ? null : String(row.requested_at),
     generation: Number(row.generation),
     counts: {
       total: Object.values(counts).reduce((sum, count) => sum + count, 0),
@@ -158,6 +160,8 @@ export interface CreateMassMail {
   /** Null: at once. */
   scheduledAt: string | null;
   audience: { ids: readonly string[] } | { viewId: string; name: string };
+  /** When it was asked for; refused when the permission to send changed since. */
+  askedAt?: string;
 }
 
 export function createMassMailStore(deps: { jobQueue: JobQueue; now?: () => Date }) {
@@ -254,14 +258,17 @@ export function createMassMailStore(deps: { jobQueue: JobQueue; now?: () => Date
         throw new ValidationError({ ids: [errorText("massMailNobody", "Choose a record first.")] });
       if (chosen && chosen.length > MASS_MAIL_RECORDS) throw tooMany();
       return withOrg(ctx, async (tx) => {
+        const requestedAt = await holdMailSending(tx, ctx.orgId, input.askedAt);
         if (input.scheduledAt !== null) await assertRoom(tx, ctx.orgId, input.module);
         const [row] = rowsOf(
           await tx.execute(sql`INSERT INTO mass_mails (organization_id, module, template_id,
-              template_name, view_id, list_name, mailbox_id, status, scheduled_at, created_by)
+              template_name, view_id, list_name, mailbox_id, status, scheduled_at, created_by,
+              requested_at)
             VALUES (${ctx.orgId}, ${input.module}, ${input.templateId}, ${input.templateName},
               ${"viewId" in input.audience ? input.audience.viewId : null},
               ${"viewId" in input.audience ? input.audience.name : ""}, ${input.mailboxId},
-              'scheduled', ${at.toISOString()}, ${ctx.userId}) RETURNING id, generation`),
+              'scheduled', ${at.toISOString()}, ${ctx.userId}, ${requestedAt}::timestamptz)
+            RETURNING id, generation`),
         );
         const id = String(row?.id);
         if (chosen) await addRecipients(tx, ctx.orgId, id, chosen);
@@ -271,16 +278,22 @@ export function createMassMailStore(deps: { jobQueue: JobQueue; now?: () => Date
     },
 
     /** Only what has not started yet has a time to change. */
-    async reschedule(ctx: OrgContext, id: string, scheduledAt: string): Promise<void> {
+    async reschedule(
+      ctx: OrgContext,
+      id: string,
+      scheduledAt: string,
+      askedAt?: string,
+    ): Promise<void> {
       await assertNotSandbox(ctx.orgId);
       const at = timeOf(scheduledAt, now());
       await withOrg(ctx, async (tx) => {
+        const requestedAt = await holdMailSending(tx, ctx.orgId, askedAt);
         const row = await lockOf(tx, ctx.orgId, id);
         own(ctx, row);
         if (row.started_at !== null || !["scheduled", "stopped"].includes(String(row.status)))
           throw changed();
         if (row.status === "stopped") await assertRoom(tx, ctx.orgId, String(row.module));
-        await run(tx, ctx.orgId, id, "scheduled", at);
+        await run(tx, ctx.orgId, id, "scheduled", at, requestedAt);
       });
     },
 
@@ -295,16 +308,18 @@ export function createMassMailStore(deps: { jobQueue: JobQueue; now?: () => Date
     },
 
     /** Goes on where it stopped, or at its time when that is still ahead. */
-    async start(ctx: OrgContext, id: string): Promise<void> {
+    async start(ctx: OrgContext, id: string, askedAt?: string): Promise<void> {
       await assertNotSandbox(ctx.orgId);
       await withOrg(ctx, async (tx) => {
+        const requestedAt = await holdMailSending(tx, ctx.orgId, askedAt);
         const row = await lockOf(tx, ctx.orgId, id);
         own(ctx, row);
         if (row.status !== "stopped") throw changed();
         const planned = new Date(row.scheduled_at as string);
         const at = planned > now() ? planned : now();
         if (planned > now()) await assertRoom(tx, ctx.orgId, String(row.module));
-        await run(tx, ctx.orgId, id, row.started_at === null ? "scheduled" : "sending", at);
+        const status = row.started_at === null ? "scheduled" : "sending";
+        await run(tx, ctx.orgId, id, status, at, requestedAt);
       });
     },
 
@@ -382,6 +397,8 @@ export function createMassMailStore(deps: { jobQueue: JobQueue; now?: () => Date
     ): Promise<"done" | "over" | "limit"> {
       const timeZone = await getOrganizationTimeZone(orgId);
       return withOrg(systemOrgContext(orgId), async (tx) => {
+        // Before the row, as whoever changes the permission does it.
+        if ("write" in what) await holdMailSending(tx, orgId, mail.requestedAt);
         const [row] = rowsOf(
           await tx.execute(sql`SELECT status, generation FROM mass_mails
             WHERE organization_id = ${orgId} AND id::text = ${mail.id} FOR UPDATE`),
@@ -459,10 +476,18 @@ export function createMassMailStore(deps: { jobQueue: JobQueue; now?: () => Date
     },
   };
 
-  async function run(tx: Transaction, orgId: string, id: string, status: string, at: Date) {
+  async function run(
+    tx: Transaction,
+    orgId: string,
+    id: string,
+    status: string,
+    at: Date,
+    requestedAt: string,
+  ) {
     const [row] = rowsOf(
       await tx.execute(sql`UPDATE mass_mails SET status = ${status}, stop_reason = NULL,
-          scheduled_at = ${at.toISOString()}, generation = generation + 1
+          scheduled_at = ${at.toISOString()}, requested_at = ${requestedAt}::timestamptz,
+          generation = generation + 1
         WHERE organization_id = ${orgId} AND id::text = ${id} RETURNING generation`),
     );
     await enqueue(orgId, id, Number(row?.generation), at);
@@ -485,6 +510,12 @@ const halt = (tx: Transaction, orgId: string, id: string, reason: MassMailStop) 
   tx.execute(sql`UPDATE mass_mails SET status = 'stopped', stop_reason = ${reason},
       generation = generation + 1
     WHERE organization_id = ${orgId} AND id::text = ${id}`);
+
+/** Every mass e-mail that is planned or on its way; each goes on only when its creator starts it. */
+export const stopMassMails = (tx: Transaction, orgId: string, reason: MassMailStop) =>
+  tx.execute(sql`UPDATE mass_mails SET status = 'stopped', stop_reason = ${reason},
+      generation = generation + 1
+    WHERE organization_id = ${orgId} AND status IN ('scheduled', 'sending')`);
 
 const addRecipients = (tx: Transaction, orgId: string, id: string, records: readonly string[]) =>
   tx.execute(sql`INSERT INTO mass_mail_recipients

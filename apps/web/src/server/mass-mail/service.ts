@@ -11,6 +11,7 @@ import {
   ValidationError,
 } from "@crm/core/errors";
 import { optedOutAddresses } from "@crm/core/mail/opt-out";
+import { mailSendingRefusal } from "@crm/core/mail/recipient-policy";
 import { organizationAddressId } from "@crm/core/mail/sender-name";
 import { senderPolicyError, senderPolicyFailure } from "@crm/core/mail/sender-policy";
 import { type MailParticipant, mailParticipantSchema } from "@crm/core/mail/types";
@@ -30,7 +31,7 @@ import { permissionAllows } from "@/lib/access/route-permission";
 import { getRecordService } from "@/lib/records";
 import { jobQueue } from "@/server/automation/queue";
 import { composeSenders } from "@/server/mail/mailboxes";
-import { mailProvider } from "@/server/mail/provider";
+import { assertMailSendingOpen, mailSendingNow } from "@/server/mail/sending";
 import { getTemplateStore } from "@/server/mail/templates";
 import { recordName } from "@/server/record-name";
 
@@ -113,6 +114,7 @@ export async function sortOut(
     new Set(await optedOutAddresses(ctx, all, { members: true })),
     new Set(await addressesWithoutMail(ctx, all)),
   ];
+  const sending = await mailSendingNow(ctx.orgId);
   for (const { id, fields } of found) {
     const address = addresses.get(id);
     if (!address) continue;
@@ -125,9 +127,7 @@ export async function sortOut(
           ? { skip: "restricted" }
           : fields[LOCK_FIELD] === true && (await isLocked(service, module, id))
             ? { skip: "locked" }
-            : isRefusedHere(address)
-              ? { skip: "test_only" }
-              : { address },
+            : refusalOf(sending, address),
     );
   }
   return verdicts;
@@ -141,14 +141,24 @@ async function isLocked(service: Records, module: ModuleApiName, id: string): Pr
     throw error;
   }
 }
-/** The Gmail trial allows one test address (ADR 0009). */
-function isRefusedHere(address: string): boolean {
+function refusalOf(sending: Awaited<ReturnType<typeof mailSendingNow>>, address: string): Verdict {
   try {
-    mailProvider.recipientGuard([{ address }]);
-    return false;
-  } catch {
-    return true;
+    sending.assertAllowed([{ address }]);
+    return { address };
+  } catch (error) {
+    const skip = sendingSkip(error);
+    if (skip) return { skip };
+    throw error;
   }
+}
+/** The reason a list of recipients has for a message the setting holds back. */
+export function sendingSkip(
+  error: unknown,
+): "mail_sending_closed" | "mail_sending_changed" | "test_only" | undefined {
+  const refusal = mailSendingRefusal(error);
+  // Of the sender, not of the setting.
+  if (refusal === "mail_not_permitted") return undefined;
+  return refusal === "recipient_not_allowed" ? "test_only" : refusal;
 }
 
 /** The records of a list view as it is now, in its order, as far as the person may see them. */
@@ -200,6 +210,7 @@ export async function previewAudience(ctx: OrgContext, module: ModuleApiName, in
     canChoose: policy.canChoose,
     defaultUnavailable: policy.defaultUnavailable,
     senders,
+    sending: (await mailSendingNow(ctx.orgId)).state,
   };
 }
 
@@ -213,6 +224,7 @@ const createSchema = z.strictObject({
 export async function createMassMail(ctx: OrgContext, module: ModuleApiName, input: unknown) {
   await assertMaySend(ctx, module);
   await assertNotSandbox(ctx.orgId);
+  const askedAt = await assertMailSendingOpen(ctx.orgId);
   const { audience, templateId, mailboxId, scheduledAt } = parseInput(createSchema, input);
   await addressField(getRecordService(ctx), module);
   const sender = await senderOf(ctx, mailboxId);
@@ -234,6 +246,7 @@ export async function createMassMail(ctx: OrgContext, module: ModuleApiName, inp
     mailboxId: sender.mailboxId,
     scheduledAt,
     audience: "ids" in audience ? audience : { ...audience, name },
+    askedAt,
   });
   await templates.markUsed(template.id);
   return { id };
@@ -245,7 +258,15 @@ const shown = (
   names: ReadonlyMap<string, string>,
   isAdmin: boolean,
 ) => {
-  const { viewId, mailboxId: _, generation: __, createdBy, templateId, ...rest } = mail;
+  const {
+    viewId,
+    mailboxId: _,
+    generation: __,
+    requestedAt: ___,
+    createdBy,
+    templateId,
+    ...rest
+  } = mail;
   return {
     ...rest,
     isList: viewId !== null,
@@ -268,6 +289,7 @@ export async function listMassMails(ctx: OrgContext, module: ModuleApiName) {
   return {
     data: (await massMails.list(ctx, module)).map(show),
     left: await massMails.left(ctx),
+    sending: (await mailSendingNow(ctx.orgId)).state,
   };
 }
 
@@ -288,8 +310,13 @@ const changeSchema = z.union([
 export async function changeMassMail(ctx: OrgContext, id: string, input: unknown) {
   const change = parseInput(changeSchema, input);
   await open(ctx, id);
-  if ("scheduledAt" in change) await massMails.reschedule(ctx, id, change.scheduledAt);
-  else await massMails[change.action](ctx, id);
+  if ("action" in change && change.action === "stop") await massMails.stop(ctx, id);
+  else {
+    await assertNotSandbox(ctx.orgId);
+    const askedAt = await assertMailSendingOpen(ctx.orgId);
+    if ("scheduledAt" in change) await massMails.reschedule(ctx, id, change.scheduledAt, askedAt);
+    else await massMails.start(ctx, id, askedAt);
+  }
   return getMassMail(ctx, id);
 }
 export async function removeMassMail(ctx: OrgContext, id: string): Promise<void> {

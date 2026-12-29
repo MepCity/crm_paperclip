@@ -393,7 +393,7 @@ Personal Google mailboxes use authorization code with PKCE, a ten-minute attempt
 organization and session, and the existing sealed refresh-token store. The Gmail profile provides
 the address, with login email as the fallback for legacy rows. Reconnection keeps the mailbox id.
 Disconnect deletes the grant locally, requests revocation and cancels queued sends. Outbound uses
-the existing outbox and single test recipient policy. A lost submission response stays unknown.
+the existing outbox and the permission to send (below). A lost submission response stays unknown.
 Inbound synchronization and calendar remain outside this stage.
 
 ## Implementation, stage 2
@@ -433,6 +433,41 @@ Customer automation uses the effective default. Cadence and journey actions use
 their configured active template and skip delivery if it is unavailable. Staff notices keep their own
 mailbox. Sender settings stay in their environment, alongside the address
 definitions and delivery grants.
+
+### Permission to send
+
+Migration 0380 adds a switch the reference does not have, so that sending can be opened without a
+new release: closed, only to one test address, or to everybody. Every organization starts closed.
+Only administrators of the email settings change it; the change and its entry in the audit log are
+one transaction. `MAIL_TEST_RECIPIENT` on the server can only narrow the setting.
+
+While sending is closed nothing leaves, and nothing from before leaves by itself after it is opened
+again, because old messages must not surprise customers. One rule does this for every kind of mail:
+
+- `sending_since` is when the present permission began, on the clock of the database. Every change of
+  the setting moves it. `test_address_since` is since when the test address may be written to without
+  a break: a change between the trial and everybody takes nothing away from it.
+- All mail carries when it was asked for, on the same clock and never on the one of a server. A
+  record write carries the moment it was stored (`askedAt`), and what follows from it, also through
+  other automations or after a crash, keeps that moment. A click in the composer names the
+  permission it was made under. A mail whose moment is unknown is from before every permission.
+- A person asks when they send, plan or start something; an automation with a time of its own asks
+  when that time comes. A step that comes due after sending was opened is sent, one
+  that came due before is not, whenever a worker gets to it.
+- Mail may be stored, taken by a worker and handed to the provider only while its time is not before
+  that. Storing and taking hold the setting, so a change waits for them and then ends what
+  they stored. The provider is asked only after one more check before each single request, also one
+  that repeats a request with a new token.
+- The outbox stores which right the writer needs, for the module of the record whichever that is, and
+  the same checks ask for it again. Notices of the system to members need none.
+- On a change, a waiting message that was allowed all the time goes on. Every other waiting message
+  ends with its reason and its job with it, and every planned or running mass e-mail stops until its creator starts it.
+- A message whose delivery is in doubt stays in doubt and is never sent again by itself. The last
+  check comes directly before the request, and the setting is not held while the provider answers: a
+  message that is just being handed over when sending is closed may still leave.
+
+Functions, widgets and webhooks call addresses of their own. When one of them asks another mail
+service to write to somebody, this setting does not know of it.
 
 ## Alternatives not chosen now
 

@@ -7,23 +7,28 @@ import type { RecordRef } from "./drafts-port";
 import { fetchComposeSenders } from "./http-port";
 import { MailCompose, type MailComposeProps } from "./mail-compose";
 
+/** From before every permission: the server refuses the click, and the next one knows it. */
+const UNKNOWN = new Date(0).toISOString();
+
 /** The connected accounts; null until they are known, and nothing can be sent before that. */
 function useComposeSenders() {
   const [senders, setSenders] = useState<Awaited<ReturnType<typeof fetchComposeSenders>> | null>(
     null,
   );
+  const [reading, setReading] = useState(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: another number reads them again.
   useEffect(() => {
     let live = true;
     fetchComposeSenders().then(
       (rows) => live && setSenders(rows),
       // The server decides on Send.
-      () => live && setSenders({ data: [] }),
+      () => live && setSenders((known) => known ?? { data: [], permission: UNKNOWN }),
     );
     return () => {
       live = false;
     };
-  }, []);
-  return senders;
+  }, [reading]);
+  return { senders, readAgain: () => setReading((times) => times + 1) };
 }
 
 /** Whom a message about a record goes to: its own address, or the person it is linked to. */
@@ -74,11 +79,14 @@ function PersonCompose({ person, ...props }: { person: RecordRef } & Omit<Props,
 }
 
 function ConnectedCompose(props: Omit<MailComposeProps, "mailboxes">) {
-  const senders = useComposeSenders();
+  const { senders, readAgain } = useComposeSenders();
   return (
     <MailCompose
       mailboxes={senders?.data ?? null}
       senderSelection={senders?.selection}
+      sending={senders?.sending}
+      permission={senders?.permission}
+      onSendingChanged={readAgain}
       {...props}
     />
   );

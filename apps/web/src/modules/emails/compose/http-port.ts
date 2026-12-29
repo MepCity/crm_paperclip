@@ -3,6 +3,7 @@ import { type ApiFetchFn, apiFetch } from "@/lib/api/client/fetch";
 import type {
   ComposeMailbox,
   ComposeSenderSelection,
+  ComposeSendingLimit,
   ComposeSignature,
   MailComposePort,
 } from "./port";
@@ -32,7 +33,7 @@ export function readComposeMailboxesResponse(response: unknown): ComposeMailbox[
     throw new Error("Malformed compose mailboxes response");
   }
   const keys = Object.keys(response);
-  if (keys.some((key) => key !== "data" && key !== "selection")) {
+  if (keys.some((key) => !["data", "selection", "sending", "permission"].includes(key))) {
     throw new Error("Malformed compose mailboxes response");
   }
   const { data } = response as { data?: unknown };
@@ -65,11 +66,33 @@ export function readComposeMailboxesResponse(response: unknown): ComposeMailbox[
   });
 }
 
-export async function fetchComposeSenders(fetchFn: ApiFetchFn = browserFetch) {
+export async function fetchComposeSenders(fetchFn: ApiFetchFn = browserFetch): Promise<{
+  data: ComposeMailbox[];
+  selection?: ComposeSenderSelection;
+  sending?: ComposeSendingLimit;
+  /** Names the present permission to send; a later one has another name. */
+  permission?: string;
+}> {
   const response = await fetchFn("/crm/v2.2/mail/mailboxes");
   const data = readComposeMailboxesResponse(response);
-  const value = (response as { selection?: Partial<ComposeSenderSelection> | null }).selection;
-  if (value === undefined) return { data };
+  const {
+    selection: value,
+    sending,
+    permission,
+  } = response as {
+    selection?: Partial<ComposeSenderSelection> | null;
+    sending?: unknown;
+    permission?: unknown;
+  };
+  if (sending !== undefined && sending !== "closed" && sending !== "test")
+    throw new Error("Malformed compose sending state");
+  if (permission !== undefined && typeof permission !== "string")
+    throw new Error("Malformed compose permission");
+  const limit = {
+    ...(sending ? { sending: sending as ComposeSendingLimit } : {}),
+    ...(permission ? { permission } : {}),
+  };
+  if (value === undefined) return { data, ...limit };
   if (
     !value ||
     typeof value.canChoose !== "boolean" ||
@@ -84,7 +107,8 @@ export async function fetchComposeSenders(fetchFn: ApiFetchFn = browserFetch) {
       defaultId: value.defaultId,
       canChoose: value.canChoose,
       defaultUnavailable: value.defaultUnavailable,
-    } satisfies ComposeSenderSelection,
+    },
+    ...limit,
   };
 }
 

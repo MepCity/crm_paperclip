@@ -5,9 +5,9 @@ import type { EmailTemplateContent } from "@crm/core/mail";
 import { htmlToPlainText } from "@crm/core/mail/html-text";
 import { escapeHtml, hasUnsubscribeLink, unsubscribeToken } from "@crm/core/mail/merge";
 import { createMailOutbox } from "@crm/core/mail/outbox";
+import { mailSendingRefusal } from "@crm/core/mail/recipient-policy";
 import { translator } from "@/i18n/catalogs";
 import { mailProvider } from "@/server/mail/provider";
-import { isMailRecordName, recordModules } from "@/server/mail/service";
 import { mailStates } from "@/server/mail/state";
 import { fillTemplate, templateSendAttachments } from "@/server/mail/templates";
 import { mailWriteSource } from "@/server/mail/write";
@@ -21,7 +21,9 @@ export const isRefusal = (error: unknown) =>
   );
 /** Whether the outbox refused a message, so that trying again would not help. */
 export const isRefusedMessage = (error: unknown) =>
-  isRefusal(error) || (isAppError(error) && error.code === "record_locked");
+  isRefusal(error) ||
+  mailSendingRefusal(error) !== undefined ||
+  (isAppError(error) && error.code === "record_locked");
 
 /** The body as it leaves: with a way out of the mailings, whatever the template says. */
 async function withWayOut(ctx: OrgContext, bodyHtml: string): Promise<string> {
@@ -41,10 +43,16 @@ export async function openTemplateWriter(
     template,
     sender,
     owner = ctx,
+    requestedAt,
+    right,
   }: {
     template: EmailTemplateContent;
     sender: NonNullable<Awaited<ReturnType<typeof senderOf>>>;
     owner?: OrgContext;
+    /** When the work was asked for; null when nobody knows, which sends nothing. */
+    requestedAt: string | null;
+    /** The right that writing them needs. */
+    right: "email" | "mass_email";
   },
 ) {
   const content = { ...template, bodyHtml: await withWayOut(ctx, template.bodyHtml) };
@@ -52,6 +60,8 @@ export async function openTemplateWriter(
     ...(await mailWriteSource.create(ctx)),
     ...(await mailStates.open(ctx)),
     ...mailProvider,
+    requestedAt,
+    right: { kind: right },
   });
   const attachments = await templateSendAttachments(owner, template.id);
   /** Fills in the record; the answer puts the message into the outbox and gives its id. */
@@ -71,9 +81,7 @@ export async function openTemplateWriter(
           attachments,
         },
         { body, bodyHtml, templateId: template.id },
-        isMailRecordName(template.module)
-          ? { module: recordModules[template.module], recordId }
-          : undefined,
+        { module: template.module, recordId },
       );
       return item.id;
     };

@@ -19,3 +19,12 @@ export async function createOrganization(
   await expect(page).toHaveURL(`/crm/${slug}`, { timeout: AUTH_NAVIGATION_TIMEOUT_MS });
   return { name: organizationName, slug };
 }
+
+/** Lets the organization write to people; a new one starts closed. No test has a mail account. */
+export async function openMailSending(page: Page, slug: string) {
+  const response = await page.request.patch(`/api/definitions/${slug}/organization-addresses`, {
+    headers: { "X-CRM-ORG": slug, Origin: new URL(page.url()).origin },
+    data: { action: "sending", mode: "open", revision: 0 },
+  });
+  expect(response.ok(), await response.text()).toBe(true);
+}

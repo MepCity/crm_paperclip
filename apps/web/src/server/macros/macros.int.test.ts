@@ -17,7 +17,7 @@ import { getNotificationService } from "@crm/core/notifications";
 import type { RecordData, RecordInput } from "@crm/core/records";
 import { createRecordPersistence, installRecordPersistence } from "@crm/core/records/persistence";
 import { createSandbox } from "@crm/core/sandbox";
-import { addAccessTestMember, createTestOrganization } from "@crm/core/testing";
+import { addAccessTestMember, createTestOrganization, setTestMailSending } from "@crm/core/testing";
 import { closeDb, createDb, type Database, sql } from "@crm/db";
 import { createRecordStoreRepository } from "@crm/db/record-store";
 import { createTenantDatabase } from "@crm/db/tenancy";
@@ -51,9 +51,9 @@ import { macroRunHandler } from "./worker";
 
 /** What would have left the application. Nothing does. */
 const { left } = vi.hoisted(() => ({ left: [] as MailSendRequest[] }));
-vi.mock("@/server/mail/provider", () => ({
+vi.mock("@/server/mail/provider", async () => ({
   mailProvider: {
-    recipientGuard: () => {},
+    recipientGuard: (await import("@/server/mail/sending")).recipientGuard,
     sender: {
       send: async (request: MailSendRequest) => {
         left.push(request);
@@ -63,6 +63,8 @@ vi.mock("@/server/mail/provider", () => ({
   },
 }));
 beforeEach(() => {
+  // Nobody is written to outside production unless a fake stands in for the mail service.
+  vi.stubEnv("GMAIL_TEST_ORIGIN", "http://127.0.0.1:8810");
   left.length = 0;
 });
 
@@ -89,8 +91,9 @@ afterAll(async () => {
 
 const work = (ctx: OrgContext) => runAppJobs(ctx);
 
-const connect = (ctx: OrgContext) =>
-  mailState.repository.createMailbox({
+const connect = async (ctx: OrgContext) => {
+  await setTestMailSending(ctx);
+  await mailState.repository.createMailbox({
     organizationId: ctx.orgId,
     id: `box-${ctx.userId}`,
     ownerUserId: ctx.userId,
@@ -100,6 +103,7 @@ const connect = (ctx: OrgContext) =>
     lastSyncAt: null,
     lastError: null,
   });
+};
 const template = async (ctx: OrgContext, text = "") =>
   (
     await getTemplateStore(ctx).create({
@@ -462,8 +466,35 @@ describe("running a macro", () => {
     expect(left).toHaveLength(0);
   });
 
+  it("says before a run and in its results that sending is closed, or the recipient not allowed", async () => {
+    const { ctx, templateId } = await setup();
+    const id = await make(ctx, [{ kind: "email", templateId }, task("Bir")]);
+    const ids = [
+      await lead(ctx, "Bir", { Email: "bir@example.test" }),
+      await lead(ctx, "Iki", { Email: "iki@example.test" }),
+    ];
+    const { id: started } = await startMacro(ctx, id, { ids });
+    await setTestMailSending(ctx, "closed");
+    expect((await getMacro(ctx, id)).steps.map(({ problem }) => problem)).toEqual([
+      "mail_sending_closed",
+      null,
+    ]);
+    expect((await work(ctx)).failures).toEqual([]);
+    expect(await outcomes(ctx, started)).toEqual([
+      ["mail_sending_closed", "done"],
+      ["mail_sending_closed", "done"],
+    ]);
+    await setTestMailSending(ctx, "test", "bir@example.test");
+    expect(await outcomes(ctx, await run(ctx, id, ids))).toEqual([
+      ["done", "done"],
+      ["test_only", "done"],
+    ]);
+    expect(left).toHaveLength(1);
+  });
+
   it("takes at most 500 records, and sends nothing without a mail account", async () => {
     const { ctx } = await createTestOrganization();
+    await setTestMailSending(ctx);
     const id = await make(ctx, [{ kind: "email", templateId: await template(ctx) }, task("Bir")]);
     await expect(
       startMacro(ctx, id, { ids: Array.from({ length: MACRO_RECORDS + 1 }, (_, at) => `${at}`) }),

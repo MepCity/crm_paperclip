@@ -62,6 +62,14 @@ const choose = async (user: ReturnType<typeof userEvent.setup>) => {
   await user.click(await screen.findByRole("option", { name: "Newsletter" }));
 };
 
+it("tells at once that sending is closed", async () => {
+  await dialog({ sending: "closed", ready: 0, skipped: { mail_sending_closed: 1204 } });
+  expect((await screen.findByRole("alert")).textContent).toContain(
+    "Sending email is switched off. An administrator can switch it on",
+  );
+  expect(screen.getByRole("status").textContent).toContain("Sending email is switched off: 1,204");
+});
+
 it("tells beforehand who gets the message, and sends to the chosen records", async () => {
   const { port, onCreated, templateId, user } = await dialog();
   await screen.findByText(/records get the message/);
@@ -157,6 +165,12 @@ it("keeps planned, sent and stopped apart and shows the result of each record", 
           reason: "something_new",
           record: { id: "8", name: "Iki" },
         },
+        {
+          position: 4,
+          state: "not_sent" as const,
+          reason: "recipient_not_allowed",
+          record: { id: "9", name: "Uc" },
+        },
       ],
       next: null,
     })),
@@ -184,6 +198,7 @@ it("keeps planned, sent and stopped apart and shows the result of each record", 
   results.getByText("Gizli ya da silinmiş kayıt");
   results.getByText("Dışarıda bırakıldı: Abonelikten çıkmış");
   results.getByText("Gönderilemedi: Gönderilmedi");
+  results.getByText("Gönderilemedi: Yalnızca deneme adresine yazılabilir");
 });
 
 it("chooses an organization sender for mass email", async () => {

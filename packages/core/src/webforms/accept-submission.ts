@@ -1,5 +1,5 @@
 import { schema as dbSchema } from "@crm/db";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import { writeRecordAttribution } from "../ads/service";
 import { matchesCondition } from "../approvals/criteria";
 import type { ProcessCondition } from "../approvals/types";
@@ -291,11 +291,14 @@ export async function finishAcceptedSubmission(
     // Journey trigger: webform_submitted
     try {
       const journeyService = createJourneysService();
+      // This work began with the form, however long it took.
+      const { rows } = await tx.execute(sql`SELECT now()`);
       await journeyService.handleWebformSubmitted(await organizationSystemContext(orgId, ownerId), {
         formId: form.id,
         recordModule: form.module,
         recordId: record.id,
         record: record,
+        askedAt: new Date(rows[0]?.now as string | Date).toISOString(),
       });
     } catch (err) {
       console.error("Webform journey trigger failed", err);

@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { ApprovalService } from "../approvals";
 import { removeApp } from "../apps";
 import {
@@ -30,6 +30,7 @@ import {
   addTestMember,
   createTestOrganization,
   installTestApps,
+  setTestMailSending,
 } from "../testing";
 import { allView } from "../transfer/import";
 import { pickOwner } from "./assignment";
@@ -320,6 +321,9 @@ describe("workflow rules", () => {
 
   it("alerts only the assignee of a checked workflow task, excluding the acting user", async () => {
     const { ctx, rules, lead } = await setup();
+    vi.stubEnv("GMAIL_TEST_ORIGIN", "http://127.0.0.1:8810");
+    onTestFinished(() => void vi.unstubAllEnvs());
+    await setTestMailSending(ctx);
     const owner = await addTestMember(ctx, "member");
     const action = {
       kind: "create_task",

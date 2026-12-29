@@ -27,12 +27,13 @@ import type { Segmentation } from "../segmentation";
 import type { TaxDefinition } from "../tax";
 import type { Territory, TerritoryRun, TerritorySettings } from "../territories";
 import type { AssignmentThreshold } from "../thresholds";
-import type {
-  RecordMoves,
-  RecordSet,
-  RecordWriteEvent,
-  RecordWriteObserver,
-  WriteOrigin,
+import {
+  earlierAsk,
+  type RecordMoves,
+  type RecordSet,
+  type RecordWriteEvent,
+  type RecordWriteObserver,
+  type WriteOrigin,
 } from "../write-observer";
 import type { CustomView } from "./custom-views";
 import type { fixtureHistoryReader } from "./history-read";
@@ -60,6 +61,8 @@ export interface PendingWrites {
   submitted: boolean;
   /** Failed deliveries to `afterWrite` and `afterDelete`. */
   attempts: number;
+  /** When the commit was made, by the clock of the database; null when nobody knows. */
+  storedAt?: string | null;
 }
 
 /** Everything a write may change. Commits replace these collections, never edit them in place. */
@@ -207,6 +210,8 @@ export interface StorePersistence {
     after: RecordState,
     revision: number,
     also?: CommitWork,
+    /** Told when the commit was made, by the clock of the database. */
+    onStored?: (at: string | null) => void,
   ): Promise<number>;
   /** Rewrites or checks name bindings in tables outside the record state, in its commit. */
   renameField(tx: OrgTransaction, rename: FieldRename): Promise<void>;
@@ -431,11 +436,16 @@ export class FixtureStore {
     if (this.ahead && this.ahead.revision <= this.revision) this.ahead = undefined;
   }
 
-  private async store(before: RecordState, after: RecordState, also?: CommitWork): Promise<void> {
+  private async store(
+    before: RecordState,
+    after: RecordState,
+    also?: CommitWork,
+    onStored?: (at: string | null) => void,
+  ): Promise<void> {
     if (!this.persistence) return;
     this.storing = true;
     try {
-      this.fence = await this.persistence.commit(before, after, this.fence, also);
+      this.fence = await this.persistence.commit(before, after, this.fence, also, onStored);
     } finally {
       this.storing = false;
     }
@@ -913,7 +923,13 @@ export class FixtureStore {
       this.own.add(notice.entry.id);
     }
     try {
-      await this.store(before, state, unit.also);
+      let storedAt: string | null = null;
+      const heard = notice && ((at: string | null) => (storedAt = at));
+      await this.store(before, state, unit.also, heard);
+      if (notice) {
+        notice.entry = { ...notice.entry, storedAt };
+        state.events = new Map(state.events).set(notice.entry.id, notice.entry);
+      }
     } catch (error) {
       if (error instanceof RecordsChangedError) this.behind = true;
       else if (persistence.outdated(error)) await this.reload();
@@ -988,8 +1004,12 @@ export class FixtureStore {
           console.error("Record write observer failed", error);
         }
       };
-      for (const write of entry.writes) await attempt(() => observer.afterWrite(write));
-      for (const deletion of entry.deletions) await attempt(() => observer.afterDelete?.(deletion));
+      // What an automation did was asked for when the automation was.
+      const askedAt = earlierAsk(entry.storedAt ?? null, entry.origin?.askedAt);
+      for (const write of entry.writes)
+        await attempt(() => observer.afterWrite({ ...write, askedAt }));
+      for (const deletion of entry.deletions)
+        await attempt(() => observer.afterDelete?.({ ...deletion, askedAt }));
       const attempts = entry.attempts + 1;
       await this.run(() => {
         const events = new Map(this.events);

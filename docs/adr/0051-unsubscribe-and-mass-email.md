@@ -25,4 +25,4 @@ The public documentation of the reference leaves these open: whether a mass e-ma
 - Records with the same address, whatever the case and the spaces around it, get one message together: the first of them. The others are counted and listed as "Same address as another record". Another mass e-mail reaches the address again.
 - A rule or an import that clears the mark does not take the address off the list; only a person who clears it on a record does.
 - Editing the template or the recipients of a planned mass e-mail, follow-up mails and statistics of opened or clicked mails are not part of this.
-- While `MAIL_TEST_RECIPIENT` guards development, every other address is left out as "only the test address may be written to".
+- While sending is limited to a test address (ADR 0009), every other address is left out as "only the test address may be written to". While it is closed, no mass e-mail can be created or started, and closing it stops those on their way.

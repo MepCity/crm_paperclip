@@ -61,18 +61,25 @@ export function createRecordPersistence(options: RecordPersistenceOptions): Reco
       let locked = false;
       const persistence: StorePersistence = {
         units: new AsyncLocalStorage<RecordUnit>(),
-        async commit(before, after, revision, also) {
+        async commit(before, after, revision, also, onStored) {
           const changes = await stateChangesInTurns(before, after);
           if (!changes.upserts.length && !changes.deletes.length && !also) return revision;
           try {
             const repository = await options.repository();
             const activities = removedReminderActivities(changes.deletes);
-            const alongside: CommitWork | undefined = activities.length
-              ? async (tx) => {
-                  await clearActivityReminders(tx, ctx.orgId, activities);
-                  await also?.(tx);
-                }
-              : also;
+            const alongside: CommitWork | undefined =
+              activities.length || onStored
+                ? async (tx) => {
+                    if (onStored) {
+                      const { rows } = await tx.query<{ at: string }>(
+                        "select to_jsonb(now()) #>> '{}' as at",
+                      );
+                      onStored(rows[0]?.at ?? null);
+                    }
+                    if (activities.length) await clearActivityReminders(tx, ctx.orgId, activities);
+                    await also?.(tx);
+                  }
+                : also;
             return await repository.commit(ctx.orgId, revision, changes, locked, alongside);
           } catch (error) {
             if (error instanceof RecordStoreStaleError) throw new RecordsChangedError();

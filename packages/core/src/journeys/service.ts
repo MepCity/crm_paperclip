@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { schema } from "@crm/db";
 import { and, count, desc, eq, gte, ilike, inArray, lt, lte, sql } from "drizzle-orm";
 import { getAccessSnapshot } from "../access";
+import { databaseNow } from "../database";
 import { ConflictError, errorText, NotFoundError, ValidationError } from "../errors";
 import { DEFAULT_ORGANIZATION_TIME_ZONE, zonedDayRange } from "../format";
 import type { RecordData } from "../records";
@@ -1209,12 +1210,15 @@ export function createJourneysService(defaultDeps?: Partial<JourneysWorkerDeps>)
         eventId?: string | undefined;
         /** Set when a rule made the record. */
         cause?: WriteOrigin | undefined;
+        /** As in `RecordWriteEvent`. */
+        askedAt?: string | null | undefined;
       },
     ): Promise<string[]> {
       const activeJourneys = await getActiveJourneysForModule(ctx, input.module);
       if (activeJourneys.length === 0) return [];
 
-      const now = resolvedDeps.now?.() ?? new Date();
+      const now =
+        resolvedDeps.now?.() ?? (input.askedAt ? new Date(input.askedAt) : await databaseNow());
       const timeZone = resolvedDeps.timeZone ?? (await getOrganizationTimeZone(ctx.orgId));
       const recordCreatedTransitions: { instanceId: string; transitionId: string }[] = [];
 
@@ -1377,6 +1381,7 @@ export function createJourneysService(defaultDeps?: Partial<JourneysWorkerDeps>)
                 input.record,
                 ownerId,
                 resolvedDeps,
+                input.askedAt,
               );
               await tx
                 .update(schema.journeyDueActions)
@@ -1425,6 +1430,8 @@ export function createJourneysService(defaultDeps?: Partial<JourneysWorkerDeps>)
           deps: resolvedDeps,
           record: input.record,
           cause: input.cause ?? null,
+          requestedAt: input.askedAt,
+          happenedAt: input.askedAt,
         });
       }
 
@@ -1443,6 +1450,7 @@ export function createJourneysService(defaultDeps?: Partial<JourneysWorkerDeps>)
           record: event.record,
           eventId: event.eventId,
           cause,
+          askedAt: event.askedAt,
         });
       } else if (event.kind === "edit") {
         const activeJourneys = await getActiveJourneysForModule(ctx, event.module);
@@ -1496,6 +1504,8 @@ export function createJourneysService(defaultDeps?: Partial<JourneysWorkerDeps>)
               deps: resolvedDeps,
               record: event.record,
               cause: cause ?? null,
+              requestedAt: event.askedAt,
+              happenedAt: event.askedAt,
             });
             if (res.status === "completed") {
               break;
@@ -1534,7 +1544,14 @@ export function createJourneysService(defaultDeps?: Partial<JourneysWorkerDeps>)
 
     async handleWebformSubmitted(
       ctx: OrgContext,
-      input: { formId: string; recordModule: string; recordId: string; record: RecordData },
+      input: {
+        formId: string;
+        recordModule: string;
+        recordId: string;
+        record: RecordData;
+        /** When the form was sent, by the clock of the database. */
+        askedAt?: string;
+      },
     ): Promise<void> {
       const activeJourneys = await getActiveJourneysForModule(ctx, input.recordModule);
       if (activeJourneys.length === 0) return;
@@ -1593,6 +1610,8 @@ export function createJourneysService(defaultDeps?: Partial<JourneysWorkerDeps>)
             generation: inst.generation,
             deps: resolvedDeps,
             record: input.record,
+            requestedAt: input.askedAt,
+            happenedAt: input.askedAt,
           });
           if (res.status === "completed") {
             break;

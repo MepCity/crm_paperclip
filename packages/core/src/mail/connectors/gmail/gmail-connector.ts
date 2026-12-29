@@ -197,12 +197,14 @@ export function createGmailConnector(options: GmailConnectorOptions): MailConnec
     json?: unknown,
     signal?: AbortSignal,
     read?: { units: number; maxResponseBytes?: number },
+    permit?: () => Promise<void>,
   ): Promise<unknown> {
     const isDelivery = url === `${API}/messages/send`;
     let bearer = await token(m, signal);
     for (let attempt = 0; attempt < 2; attempt++) {
       if (signal?.aborted) throw new ConnectorError("retryable");
       if (read) await options.chargeRead?.(m, read.units);
+      await permit?.();
       const res = await send({
         maxResponseBytes: read?.maxResponseBytes,
         ...(signal ? { signal } : {}),
@@ -336,7 +338,7 @@ export function createGmailConnector(options: GmailConnectorOptions): MailConnec
       await token(m, signal);
     },
 
-    async sendRaw(m, rawMime, signal, threadId) {
+    async sendRaw(m, rawMime, signal, threadId, permit) {
       const raw = Buffer.from(rawMime, "utf8").toString("base64url");
       const data = (await call(
         m,
@@ -344,6 +346,8 @@ export function createGmailConnector(options: GmailConnectorOptions): MailConnec
         `${API}/messages/send`,
         { raw, ...(threadId ? { threadId } : {}) },
         signal,
+        undefined,
+        permit,
       )) as {
         id?: string;
         threadId?: string;

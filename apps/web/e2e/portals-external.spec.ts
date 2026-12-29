@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { markOrganizationAddressVerified } from "@crm/core/testing";
 import { signUpNewUser } from "./support/auth";
-import { createOrganization } from "./support/org";
+import { createOrganization, openMailSending } from "./support/org";
 import { assertNoPageErrors, expect, ignoreFailedResponses, test } from "./support/test";
 
 test.describe("External Portal Client Screens (ADR 0019a §6)", () => {
@@ -36,6 +36,7 @@ test.describe("External Portal Client Screens (ADR 0019a §6)", () => {
     await expect(page.getByRole("dialog")).toHaveCount(0);
     // Only a verified address sends (A6-13); no provider verifies one yet, so the test does.
     await markOrganizationAddressVerified(org.slug, "support@enterprise.test");
+    await openMailSending(page, org.slug);
 
     // 2. Create Portal via settings API
     const portalRes = await page.request.post("/crm/v2.1/settings/portals", {

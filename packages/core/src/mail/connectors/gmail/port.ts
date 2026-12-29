@@ -56,6 +56,8 @@ export interface MailConnector {
     rawMime: string,
     signal?: AbortSignal,
     threadId?: string,
+    /** Asked before every single request that hands the message over; what it throws ends it. */
+    permit?: () => Promise<void>,
   ): Promise<{ providerMessageKey: string; providerThreadKey?: string }>;
   revoke(mailbox: ConnectorMailbox): Promise<void>;
   /** Deletes the stored secret and drops cached tokens; later calls throw `disconnected`. */

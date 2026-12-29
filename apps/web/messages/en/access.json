@@ -461,6 +461,7 @@
       "global_sets": "Global Sets",
       "tags": "Tags",
       "organization_mail_senders": "Organization mail senders",
+      "mail_sending": "Permission to send email",
       "email_templates": "Email Templates",
       "inventory_templates": "Inventory Templates",
       "unsubscribe_links": "Unsubscribe Links",

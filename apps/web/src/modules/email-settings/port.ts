@@ -42,6 +42,8 @@ export const googleConnectionResults = [
 ] as const;
 
 export type PersonalMailboxSettings = {
+  /** Whom the organization may write to now. */
+  sending?: "closed" | "test" | "open";
   available: boolean;
   mailbox: {
     id: string;
