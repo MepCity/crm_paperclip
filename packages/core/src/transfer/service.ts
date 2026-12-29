@@ -328,14 +328,14 @@ export function createTransferService(deps: TransferDependencies): TransferServi
       const progress = { part: stored.parts + 1, ...run.progress() };
       const source =
         stored.parts === 0
-          ? JSON.stringify({
+          ? sourceText({
               ctx: who,
               way,
               upload,
               settings,
               ...(imageIds?.length ? { imageIds } : {}),
               ...(dependents?.length ? { dependents } : {}),
-            } satisfies ImportSource)
+            })
           : undefined;
       const keep = (tx?: OrgTransaction) => {
         const writer = { attempt, ...(tx ? { tx } : {}) };
@@ -377,7 +377,7 @@ export function createTransferService(deps: TransferDependencies): TransferServi
       await store.completeImport(ctx, id, "incomplete");
     };
     if (source === undefined || attempt > IMPORT_ATTEMPTS) return end();
-    const left = JSON.parse(source) as ImportSource;
+    const left = sourceOf(source);
     try {
       await working(ctx, "import", id, async () => {
         const records = deps.records(left.ctx, left.way);
