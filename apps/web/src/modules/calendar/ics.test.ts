@@ -171,9 +171,16 @@ describe("iCalendar files", () => {
     expect(rules(at("RRULE:FREQ=WEEKLY;COUNT=4;BYDAY=MO"))).toEqual([
       [true, "FREQ=WEEKLY;COUNT=4;BYDAY=MO"],
     ]);
-    // 22:00 UTC on 31 January is already 1 February in Istanbul.
+    // 22:00 UTC on 31 January is already 1 February in Istanbul, but before that day's meeting.
     expect(rules(at("RRULE:FREQ=DAILY;UNTIL=20270131T220000Z"))).toEqual([
-      [true, "FREQ=DAILY;UNTIL=20270201"],
+      [true, "FREQ=DAILY;UNTIL=20270131"],
+    ]);
+    // A meeting that starts at the very end still takes place; one a second later does not.
+    expect(rules(at("RRULE:FREQ=DAILY;UNTIL=20270131T090000Z"))).toEqual([
+      [true, "FREQ=DAILY;UNTIL=20270131"],
+    ]);
+    expect(rules(at("RRULE:FREQ=DAILY;UNTIL=20270131T085959Z"))).toEqual([
+      [true, "FREQ=DAILY;UNTIL=20270130"],
     ]);
     expect(rules(at("RRULE:FREQ=YEARLY;BYMONTH=1;BYMONTHDAY=11"))).toEqual([[true, "FREQ=YEARLY"]]);
     expect(rules(at("RRULE:FREQ=HOURLY"))).toEqual([[true, null]]);

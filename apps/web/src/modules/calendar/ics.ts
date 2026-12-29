@@ -261,7 +261,14 @@ const uidOf = (properties: readonly Property[]) =>
   properties.find(({ name }) => name === "UID")?.value.trim() ?? "";
 
 /** The rule in the form meetings store, or null when they cannot repeat that way. */
-function storedRule(value: string, wallDay: string, start: string, timeZone: string) {
+function storedRule(
+  value: string,
+  wallDay: string,
+  start: string,
+  /** When the meetings start on the user's clock, which decides whether the last day has one. */
+  startTime: string,
+  timeZone: string,
+) {
   const month = Number(wallDay.slice(5, 7));
   const day = Number(wallDay.slice(8, 10));
   const parts = value.split(";").flatMap((part) => {
@@ -277,7 +284,8 @@ function storedRule(value: string, wallDay: string, start: string, timeZone: str
       const [, y, mo, d, h, mi, s] = until;
       const at = new Date(`${y}-${mo}-${d}T${h}:${mi}:${s}Z`);
       if (Number.isNaN(at.getTime())) return [part];
-      return [`UNTIL=${dayStamp(zonedDateTime(at, timeZone).date)}`];
+      const end = zonedDateTime(at, timeZone);
+      return [`UNTIL=${dayStamp(end.time < startTime ? addDays(end.date, -1) : end.date)}`];
     }
     return part.trim() ? [part.trim().toUpperCase()] : [];
   });
@@ -344,14 +352,15 @@ function eventOf(
   const recurrence = get("RRULE")?.value.trim();
   const repeats = Boolean(recurrence) || Boolean(get("RDATE"));
   const whole = !get("EXDATE") && !get("RDATE") && !changed.has(uid);
-  const [wallDay, startDay] =
-    "day" in start
-      ? [start.day, start.day]
-      : [start.wallDay, zonedDateTime(new Date(start.instant), timeZone).date];
+  const here = "day" in start ? null : zonedDateTime(new Date(start.instant), timeZone);
+  const wallDay = "day" in start ? start.day : start.wallDay;
   const base = {
     uid,
     repeats,
-    rule: recurrence && whole ? storedRule(recurrence, wallDay, startDay, timeZone) : null,
+    rule:
+      recurrence && whole
+        ? storedRule(recurrence, wallDay, here?.date ?? wallDay, here?.time ?? "", timeZone)
+        : null,
     title: title.slice(0, 255),
     location: get("LOCATION") ? unescapeText(get("LOCATION")?.value ?? "").trim() || null : null,
     description: get("DESCRIPTION")
