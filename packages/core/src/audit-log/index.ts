@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { can } from "../access/evaluate";
 import { closedModules } from "../access/team-setup";
 import { type RecordAuditEvent, recordAuditEvents } from "../records/fixture/audit-events";
 import { isLookupRelatedListKey } from "../records/related-list-ids";
@@ -7,6 +8,7 @@ import { requireSecurityAccess } from "./guard";
 import {
   AUDIT_AREAS,
   type AuditAction,
+  type AuditArea,
   type AuditEntry,
   type AuditQuery,
   type HistoryPage,
@@ -17,6 +19,12 @@ export { listLogins } from "./logins";
 export * from "./model";
 export { recordSettingChanges, type SettingChange } from "./record-settings";
 
+/** Entries of settings that are about a record. */
+const NAMES_RECORDS: ReadonlySet<string> = new Set([
+  "recycle_bin:purged",
+  "field_masking:revealed",
+] satisfies `${AuditArea}:${AuditAction}`[]);
+
 async function settingEntries(
   ctx: OrgContext,
   query: AuditQuery,
@@ -24,6 +32,7 @@ async function settingEntries(
   after: Position | null,
   limit: number,
   closed: readonly string[],
+  mayRead: (module: string | null) => boolean,
 ): Promise<Omit<AuditEntry, "actorName">[]> {
   return withOrg(ctx, async (tx) => {
     const { rows } = await tx.execute(sql`
@@ -57,7 +66,9 @@ async function settingEntries(
       const id = row.target_id as string | null;
       // Earlier column saves included lookup identities in settings audit entries.
       const privateTarget =
-        row.area === "modules_fields" && id !== null && isLookupRelatedListKey(id);
+        (row.area === "modules_fields" && id !== null && isLookupRelatedListKey(id)) ||
+        // These settings name records, which a reader without their module must not learn of.
+        (NAMES_RECORDS.has(`${row.area}:${row.action}`) && !mayRead(row.module as string | null));
       return {
         id: String(row.id),
         occurredAt: new Date(row.occurred_at as string).toISOString(),
@@ -117,7 +128,7 @@ export async function listAudit(
   ctx: OrgContext,
   query: AuditQuery,
 ): Promise<HistoryPage<AuditEntry>> {
-  const { administrator } = await requireSecurityAccess(ctx);
+  const { administrator, snapshot } = await requireSecurityAccess(ctx);
   const limit = pageLimit(query.limit);
   const after = decodeCursor(query.cursor);
   const [kind, name = ""] = (query.entity ?? "").split(":");
@@ -125,7 +136,15 @@ export async function listAudit(
   const [settings, records, names] = await Promise.all([
     kind === "record"
       ? []
-      : settingEntries(ctx, query, kind === "setting" ? name : null, after, limit, [...closed]),
+      : settingEntries(
+          ctx,
+          query,
+          kind === "setting" ? name : null,
+          after,
+          limit,
+          [...closed],
+          (module) => administrator || (module !== null && can(snapshot, module, "view")),
+        ),
     kind === "setting" || !administrator
       ? ([] as RecordAuditEvent[])
       : recordAuditEvents(ctx, {
