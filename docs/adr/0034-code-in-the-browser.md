@@ -102,10 +102,12 @@ after an hour. Every request looks up again whether that session is alive, the p
 the widget is on and the master switch is on. The
 session rules and allowed addresses of ADR 0037 hold here as for every other page. Signing out closes the address.
 
-Each response carries `Content-Security-Policy: sandbox allow-scripts allow-forms` with the widget's
+Each response carries `Content-Security-Policy: sandbox allow-scripts allow-forms allow-downloads` with the widget's
 own folder and the few lines of the interface as the only sources. So a widget page has no origin even when somebody opens its address in
 a tab of its own, and it reaches no other address of ours. Hosts outside must be listed by the
-administrator per widget; the list is empty at first. The frame stands in a page of ours without
+administrator per widget; the list is empty at first. A widget may save files it makes on the
+computer of the person (`allow-downloads`); a download from another address is refused like every
+other move of its frame. The frame stands in a page of ours without
 scripts, whose policy lets it move within the widget's folder only (see "Open").
 
 **An outside address** is shown as in a web tab: with its own origin, which is not ours. On our own
@@ -143,7 +145,8 @@ more here. Ten versions are kept of a resource, five of a widget.
 - A widget or script can show what the person sees and a widget with a listed host can send it there.
 - **What a widget without a listed host can still carry out.** Its own policy does not limit where it
   moves its frame. The policy of the page around it does (`frame-src`, tried in Chrome and Firefox),
-  so a packed widget stands in a small page of ours that allows the widget's folder only. Two ways
+  so a packed widget stands in a small page of ours that allows the widget's folder and `blob:` only
+  (Firefox needs the latter to save a file; a page made that way inherits the widget's limits). Two ways
   stay, for which browsers offer no policy: the browser may look up or connect to the *name* of a
   refused address, and WebRTC connects past `connect-src`. So whoever installs a widget must trust
   its author with the records of whoever opens it, and the dialog says so. A script has no such way.

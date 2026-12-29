@@ -1,5 +1,6 @@
 import { getSession } from "@crm/core";
 import { widgetKey } from "@crm/core/client-code";
+import { WIDGET_SANDBOX } from "@crm/core/client-code/model";
 import { NotFoundError, UnauthenticatedError } from "@crm/core/errors";
 import { frameSandbox } from "@crm/core/web-tabs/model";
 import { apiRoute } from "@/lib/api/server";
@@ -25,7 +26,7 @@ export const GET = apiRoute<{ widgetId: string }>(
     return {
       name,
       address: `/crm/v2.2/widget_files/${key}/${path}`,
-      sandbox: "allow-scripts allow-forms",
+      sandbox: WIDGET_SANDBOX,
       internal: true,
     };
   },

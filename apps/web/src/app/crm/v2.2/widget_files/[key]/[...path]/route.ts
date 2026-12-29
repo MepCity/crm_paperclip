@@ -1,3 +1,4 @@
+import { WIDGET_SANDBOX } from "@crm/core/client-code/model";
 import { exemptRoute } from "@/lib/access/route-permission";
 import { getWidgets } from "@/lib/client-code";
 import { appOrigin } from "@/lib/web-tabs";
@@ -20,7 +21,7 @@ export const GET = exemptRoute(
     const from = [own, ...(file?.hosts ?? [])].join(" ");
     const headers = {
       "Content-Security-Policy": [
-        "sandbox allow-scripts allow-forms",
+        `sandbox ${WIDGET_SANDBOX}`,
         "default-src 'none'",
         `script-src ${from} ${origin}/widget-sdk/ 'unsafe-inline' 'unsafe-eval' blob:`,
         "worker-src blob:",

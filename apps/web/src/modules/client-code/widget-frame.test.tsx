@@ -1,4 +1,4 @@
-import { CLIENT_CODE_LIMITS } from "@crm/core/client-code/model";
+import { CLIENT_CODE_LIMITS, WIDGET_SANDBOX } from "@crm/core/client-code/model";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -57,7 +57,7 @@ describe("the frame of a widget", () => {
     fetchWidgetFrame.mockResolvedValue({
       name: "Map",
       address: "/crm/v2.2/widget_files/key/index.html",
-      sandbox: "allow-scripts allow-forms",
+      sandbox: WIDGET_SANDBOX,
       internal: true,
     });
     callAsPerson.mockResolvedValue({ value: 7 });
@@ -102,7 +102,7 @@ describe("the frame of a widget", () => {
   const send = (message: object) => act(async () => port?.postMessage(JSON.stringify(message)));
 
   it("has no origin and learns where it stands", () => {
-    expect(inside.getAttribute("sandbox")).toBe("allow-scripts allow-forms");
+    expect(inside.getAttribute("sandbox")).toBe("allow-scripts allow-forms allow-downloads");
     expect(new URL(inside.src).pathname).toBe("/crm/v2.2/widget_files/key/index.html");
     expect(received[0]).toEqual({
       type: "page",
@@ -113,7 +113,7 @@ describe("the frame of a widget", () => {
   it("may only move within its own folder", () => {
     const policy = inside.ownerDocument.querySelector("meta")?.content;
     expect(policy).toContain("default-src 'none'");
-    expect(policy).toMatch(/frame-src http:\/\/[^ ;]+\/crm\/v2\.2\/widget_files\/key\/$/);
+    expect(policy).toMatch(/frame-src http:\/\/[^ ;]+\/crm\/v2\.2\/widget_files\/key\/ blob:$/);
   });
 
   it("asks for records, shows messages as text and closes", async () => {
