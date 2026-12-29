@@ -561,6 +561,7 @@ export function Workqueue({
                                     record,
                                     field.apiName,
                                     record.fields[field.apiName] ?? null,
+                                    orgFormat,
                                   )}
                                   href={
                                     field.apiName === linkField

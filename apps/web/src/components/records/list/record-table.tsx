@@ -526,6 +526,7 @@ export function RecordTable({
                               masks.value(record, field.apiName) ??
                                 record.fields[field.apiName] ??
                                 null,
+                              format,
                             )}
                             href={field.apiName === openField ? rowHref(record) : undefined}
                             linkWebsite={linkWebsite}

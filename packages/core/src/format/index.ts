@@ -9,6 +9,7 @@
  */
 
 import type { FiscalYearSettings } from "./fiscal-year";
+import type { NameOrder } from "./personal";
 
 /** How an organization writes the amounts of one currency. */
 export type CurrencyFormat = {
@@ -45,6 +46,8 @@ export type FormatOptions = {
   amountFormat?: AmountFormat;
   /** The organization's fiscal year; the calendar year when absent. */
   fiscalYear?: FiscalYearSettings;
+  /** The order the names of people arrive in; salutation, first and last name when absent. */
+  nameOrder?: NameOrder;
   /** Interface language for relative time and UI-dependent date text. */
   language?: string;
 };
