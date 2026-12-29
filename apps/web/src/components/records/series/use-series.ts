@@ -25,15 +25,6 @@ export async function fetchSeries(
   return series;
 }
 
-export async function applyToSeries(
-  orgSlug: string,
-  module: string,
-  recordId: string,
-  fields: readonly string[],
-): Promise<void> {
-  await apiFetch(orgSlug, path(module, recordId), { method: "POST", body: { fields } });
-}
-
 /** Saves this occurrence and copies the named fields to the later ones: all of them or none. */
 export async function saveWithLater(
   orgSlug: string,

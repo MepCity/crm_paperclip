@@ -10,7 +10,7 @@ import { render } from "@/test/render";
 import { type CalendarLocation, DEFAULT_CALENDAR_PREFERENCES } from "./calendar-model";
 import { CalendarScreen } from "./calendar-screen";
 
-const { push, list, get, update, remove, fetchSeries, applyToSeries, saveAction, rememberAction } =
+const { push, list, get, update, remove, fetchSeries, saveWithLater, saveAction, rememberAction } =
   vi.hoisted(() => ({
     push: vi.fn(),
     list: vi.fn(),
@@ -18,17 +18,20 @@ const { push, list, get, update, remove, fetchSeries, applyToSeries, saveAction,
     update: vi.fn(),
     remove: vi.fn(),
     fetchSeries: vi.fn(),
-    applyToSeries: vi.fn(),
+    saveWithLater: vi.fn(),
     saveAction: vi.fn(),
     rememberAction: vi.fn(async () => {}),
   }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 vi.mock("@/lib/api/client/provider", () => ({
-  useClientRecordService: () => ({ list, get, update, delete: remove }),
+  useClientRecordService: () => ({
+    ...{ list, get, update, delete: remove },
+    getModule: async (apiName: string) => ({ apiName, fields: [] }),
+  }),
 }));
 vi.mock("@/components/records/series/use-series", () => ({
   fetchSeries,
-  applyToSeries,
+  saveWithLater,
   deleteSeriesFromHere: vi.fn(),
 }));
 vi.mock("@/app/crm/[orgSlug]/calendar/actions", () => ({
@@ -450,10 +453,21 @@ test("a repeating meeting asks whether the move reaches the later ones", async (
     .setup()
     .click(within(question).getByRole("button", { name: "This and the later ones" }));
   await screen.findByText("Planning was moved.");
-  expect(applyToSeries).toHaveBeenCalledWith("acme", "Events", "meeting-a", [
-    "Start_DateTime",
-    "End_DateTime",
-  ]);
+  // One request for all of them: what this one gets and what it was before.
+  expect(update).not.toHaveBeenCalled();
+  const fields = ["Start_DateTime", "End_DateTime"];
+  const [start, end] = ["2026-01-31T08:00:00.000Z", "2026-01-31T09:00:00.000Z"];
+  expect(saveWithLater).toHaveBeenCalledTimes(1);
+  expect(saveWithLater).toHaveBeenCalledWith(
+    "acme",
+    { apiName: "Events", fields: [] },
+    "meeting-a",
+    {
+      input: { Start_DateTime: start, End_DateTime: end },
+      seen: { Start_DateTime: planning.Start_DateTime, End_DateTime: planning.End_DateTime },
+      fields,
+    },
+  );
   expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
 });
 

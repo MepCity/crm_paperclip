@@ -38,9 +38,9 @@ import {
   SeriesScopeDialog,
 } from "@/components/records/series/series-scope-dialog";
 import {
-  applyToSeries,
   deleteSeriesFromHere,
   fetchSeries,
+  saveWithLater,
 } from "@/components/records/series/use-series";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -466,9 +466,12 @@ export function CalendarScreen({
         await refresh();
         return;
       }
-      await service.update(module, item.recordId, patch);
-      if (scope === "later")
-        await applyToSeries(orgSlug, module, item.recordId, Object.keys(patch));
+      if (scope === "later") {
+        const fields = Object.keys(patch);
+        const seen = Object.fromEntries(fields.map((name) => [name, fresh.fields[name] ?? null]));
+        const metadata = await service.getModule(module);
+        await saveWithLater(orgSlug, metadata, item.recordId, { input: patch, seen, fields });
+      } else await service.update(module, item.recordId, patch);
       const undo =
         scope === "this"
           ? async () => {

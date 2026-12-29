@@ -9,16 +9,14 @@ import { tasksFormRules } from "@/modules/tasks/tasks-form-rules";
 import { render } from "@/test/render";
 import { RecordFormScreen } from "./record-form-screen";
 
-const { fetchSeries, saveWithLater, applyToSeries } = vi.hoisted(() => ({
+const { fetchSeries, saveWithLater } = vi.hoisted(() => ({
   fetchSeries: vi.fn(),
   saveWithLater: vi.fn(),
-  applyToSeries: vi.fn(),
 }));
 vi.mock("../series/use-series", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   fetchSeries,
   saveWithLater,
-  applyToSeries,
 }));
 
 afterEach(() => {
@@ -88,7 +86,6 @@ test("this and the later ones are saved with one request, and a refusal leaves t
     },
   );
   expect(update).not.toHaveBeenCalled();
-  expect(applyToSeries).not.toHaveBeenCalled();
 });
 
 test("nothing is saved while it is unknown whether later occurrences exist", async () => {
