@@ -852,7 +852,7 @@ export interface RecordService {
   othersWait?(): boolean;
   /**
    * Runs `work` in the transaction that stores the running unit: both are stored or neither is.
-   * Once per unit. False where units are not stored; `work` does not run then.
+   * False where units are not stored; `work` does not run then.
    */
   storeWithUnit?(work: (tx: OrgTransaction) => Promise<void>): boolean;
   unitStored?(key: string): Promise<boolean>;

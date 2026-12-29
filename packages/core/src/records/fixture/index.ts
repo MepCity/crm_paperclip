@@ -2560,8 +2560,12 @@ export function createFixtureRecordService(
     if (observer)
       await observer.assertEditable({ module, ids, operation, ...(fields ? { fields } : {}) });
   };
-  const assertChange = async (module: string, ids: readonly string[], input: RecordInput) =>
-    observer?.assertChange?.({ module, ids, input, rights: writerRights });
+  /** Stops the trial of a write that reaches further than its records; nothing of it stays. */
+  class ReachingWrite extends Error {
+    constructor(readonly writes: readonly ObservedWrite[]) {
+      super("The write reaches further than its records.");
+    }
+  }
   type ObservedWrite = {
     module: string;
     kind: "create" | "edit";
@@ -2639,6 +2643,39 @@ export function createFixtureRecordService(
     writeOptions?: RecordWriteOptions,
     moved: () => RecordMoves = () => ({ deleted: [], restored: [] }),
   ): Promise<T> => {
+    const once = (withCompanion = false) =>
+      observedWrite(operation, write, observed, writeOptions, moved, withCompanion);
+    try {
+      return await once();
+    } catch (error) {
+      if (!(error instanceof ReachingWrite)) throw error;
+    }
+    // Once more as one unit with what goes along: every way of writing a record ends up here, so
+    // none of them gets past the writer's rights to the other records.
+    return atomically(async () => {
+      try {
+        // The records may have changed until this unit began.
+        return await once();
+      } catch (error) {
+        if (!(error instanceof ReachingWrite) || !observer?.companion) throw error;
+        const { remove, alongside } = await observer.companion(error.writes, writerRights);
+        const result = await once(true);
+        for (const { module, ids } of remove)
+          for (const id of ids)
+            if (moduleStore(module).records.has(id)) await service.delete(module, [id]);
+        if (alongside && state.persistence) state.alsoInCommit(alongside);
+        return result;
+      }
+    });
+  };
+  const observedWrite = async <T>(
+    operation: FixtureHistoryOperation,
+    write: () => T,
+    observed: (result: T) => readonly ObservedWrite[],
+    writeOptions: RecordWriteOptions | undefined,
+    moved: () => RecordMoves,
+    withCompanion: boolean,
+  ): Promise<T> => {
     const listener = observes(writeOptions);
     const checkCall =
       operation.module === "Calls" ? await recordRestrictions()?.callGuard(ctx) : undefined;
@@ -2647,6 +2684,10 @@ export function createFixtureRecordService(
       const result = write();
       for (const written of checkCall ? observed(result) : [])
         if (written.module === "Calls") checkCall?.(written);
+      if (!withCompanion && listener?.reaches) {
+        const reaching = observed(result).filter((written) => listener.reaches?.(written));
+        if (reaching.length) throw new ReachingWrite(reaching);
+      }
       return result;
     };
     let finishBookkeeping: (() => void) | undefined;
@@ -4381,7 +4422,6 @@ export function createFixtureRecordService(
   ) => {
     const unique = [...new Set(ids)];
     await assertUnlocked(module, unique, "update", Object.keys(input));
-    await assertChange(module, unique, input);
     await loadBooking(module, input, unique);
     await writeBatch(module, ids, { ...input, ...marks }, mechanism);
   };
@@ -6929,7 +6969,6 @@ export function createFixtureRecordService(
       await assertHandOver(module, [id], normalized);
       const members = await membersFor(options);
       await assertUnlocked(module, [id], "update", Object.keys(normalized));
-      await assertChange(module, [id], normalized);
       let previous: RecordData | undefined;
       const updatedRecord = await observedAtomic(
         options?.webformSubmission

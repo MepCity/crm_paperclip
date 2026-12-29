@@ -1,6 +1,9 @@
-import { schema } from "@crm/db";
+import { AsyncLocalStorage } from "node:async_hooks";
+import { closeDb, createDb, type Database, schema } from "@crm/db";
+import { createRecordStoreRepository } from "@crm/db/record-store";
+import { createTenantDatabase } from "@crm/db/tenancy";
 import { and, eq, sql } from "drizzle-orm";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   cloneProfile,
   getAccessSnapshot,
@@ -16,6 +19,9 @@ import { createInMemoryMailRepository } from "../mail/repository";
 import { NotificationService } from "../notifications";
 import { type FieldValue, type RecordService, TODAY_DEFAULT } from "../records";
 import { createFixtureRecordHistoryService, createFixtureRecordService } from "../records/fixture";
+import { forgetRecordStoresForTests } from "../records/fixture/open-store";
+import { createRecordPersistence, installRecordPersistence } from "../records/persistence";
+import type { RecordWriteObserver } from "../records/write-observer";
 import {
   listMemberIds,
   type OrgContext,
@@ -91,6 +97,34 @@ describe("activity automation", () => {
   };
   const days = async (title = "Write offer") =>
     (await titled("Tasks", title)).map((record) => record.fields.Due_Date);
+
+  /** From here on the records of this test are stored in Postgres, as in the application. */
+  let database: Database | undefined;
+  const storeRecords = async () => {
+    const url = new URL(process.env.DATABASE_URL ?? "");
+    url.username = "crm_app";
+    url.password = "test-runtime";
+    database = createDb(url.toString());
+    const repository = createRecordStoreRepository(
+      await createTenantDatabase(database.$client, []),
+    );
+    installRecordPersistence(
+      createRecordPersistence({
+        repository: async () => repository,
+        demoRecords: false,
+        firstUser: async (who) => who.userId,
+        writeObserver: (actor) => activityWriteObserver(actor, deps),
+      }),
+    );
+    records = recordsWith({ writeObserver: activityWriteObserver(ctx, deps) });
+  };
+  afterEach(async () => {
+    if (!database) return;
+    installRecordPersistence(undefined);
+    forgetRecordStoresForTests();
+    await closeDb(database);
+    database = undefined;
+  });
 
   beforeEach(async () => {
     ({ ctx } = await createTestOrganization());
@@ -702,7 +736,10 @@ describe("activity automation", () => {
     });
 
     /** A member who may do these things with tasks, and writes with their own rights. */
-    const member = async (tasks: readonly ("view" | "create" | "edit" | "delete")[]) => {
+    const member = async (
+      tasks: readonly ("view" | "create" | "edit" | "delete")[],
+      observer?: RecordWriteObserver,
+    ) => {
       const standard = (await listProfiles(ctx)).find(({ kind }) => kind === "standard");
       const { id, permissions } = await cloneProfile(ctx, {
         sourceProfileId: standard?.id ?? "",
@@ -717,7 +754,7 @@ describe("activity automation", () => {
         now: () => now,
         listMemberIds: () => listMemberIds(ctx.orgId),
         access: () => getAccessSnapshot(own),
-        writeObserver: activityWriteObserver(own, deps),
+        writeObserver: observer ?? activityWriteObserver(own, deps),
       });
       return { userId: user.id, records: service };
     };
@@ -783,6 +820,134 @@ describe("activity automation", () => {
       await run();
       expect((await priorities()).slice(1).every((priority) => priority === "High")).toBe(true);
       expect((await priorities()).length).toBeGreaterThan(6);
+    });
+
+    /** Every way in which somebody can write a rule into a record. */
+    const ways: Record<string, (own: RecordService, id: string, twin: string) => Promise<unknown>> =
+      {
+        update: (own, id) => own.update("Tasks", id, { Recurring_Activity: null }),
+        merge: (own, id, twin) =>
+          own.merge("Tasks", {
+            masterId: id,
+            duplicateIds: [twin],
+            values: { Recurring_Activity: null },
+          }),
+        "a unit of many writes": (own, id) =>
+          (own.atomically ?? ((work) => work()))(() =>
+            own.update("Tasks", id, { Recurring_Activity: null }),
+          ),
+      };
+    const waysIn = [false, true].flatMap((stored) =>
+      Object.keys(ways).map((way) => [way, stored] as const),
+    );
+    it.each(waysIn)(
+      "asks for the rights to the later ones: %s, stored: %s",
+      async (way, stored) => {
+        if (stored) await storeRecords();
+        const { userId, records: own } = await member(["view", "create", "edit"]);
+        const saved = await task({ Recurring_Activity: DAILY, Owner: userId });
+        await run();
+        const { id: twin } = await task({ Subject: "Twin", Owner: userId });
+        const before = await days();
+        expect(before).toHaveLength(6);
+        const { fields } = await records.get("Tasks", saved.id);
+        await expect(ways[way]?.(own, saved.id, twin)).rejects.toMatchObject(refused);
+        expect(await days()).toEqual(before);
+        expect((await records.get("Tasks", saved.id)).fields).toEqual(fields);
+        expect((await records.get("Tasks", twin)).fields.Subject).toBe("Twin");
+        // The same way with the rights to it: the later ones go with the write itself.
+        const all = await member(["view", "create", "edit", "delete"]);
+        for (const id of [...(await titled("Tasks", "Write offer")).map(({ id }) => id), twin])
+          await records.update("Tasks", id, { Owner: all.userId });
+        await ways[way]?.(all.records, saved.id, twin);
+        expect(await days()).toEqual(before.slice(0, 1));
+        expect(await seriesInfo(deps, ctx.orgId, "Tasks", saved.id)).toBeNull();
+        at("2026-12-20T08:00:00.000Z");
+        await run();
+        expect(await days()).toEqual(before.slice(0, 1));
+      },
+    );
+
+    it("lets nobody take a later one over between the check and the removal", async () => {
+      await storeRecords();
+      await putModuleDefaults(ctx, { defaults: [{ module: "Tasks", level: "private" }] });
+      const observer = activityWriteObserver(ctx, deps);
+      // Another request, which is no part of the write that is being checked.
+      const elsewhere = AsyncLocalStorage.snapshot();
+      const { userId, records: own } = await member(["view", "create", "edit", "delete"], {
+        ...observer,
+        companion: async (events, rights) => {
+          const found = await observer.companion?.(events, rights);
+          taken = elsewhere(() => records.update("Tasks", later, { Owner: ctx.userId })).then(
+            () => "changed",
+            () => "gone",
+          );
+          await new Promise((resolve) => setTimeout(resolve, 100));
+          return found ?? { remove: [] };
+        },
+      });
+      let taken: Promise<string> | undefined;
+      const saved = await task({ Recurring_Activity: DAILY, Owner: userId });
+      await run();
+      const later = (await titled("Tasks", "Write offer"))[3]?.id ?? "";
+      await own.update("Tasks", saved.id, { Recurring_Activity: null });
+      expect(await taken).toBe("gone");
+      expect(await days()).toEqual(["2026-12-10"]);
+    });
+
+    it("stores the later ones and the template in one transaction", async () => {
+      await storeRecords();
+      const saved = await task({ Recurring_Activity: DAILY, Priority: "High" });
+      await run();
+      const failing: RecordService = {
+        ...records,
+        storeWithUnit: (work) =>
+          records.storeWithUnit?.(async (tx) => {
+            await work(tx);
+            throw new Error("the database went away");
+          }) ?? false,
+      };
+      const before = await titled("Tasks", "Write offer");
+      await records.update("Tasks", saved.id, { Priority: "Low" });
+      await expect(
+        applyToUpcoming(deps, ctx.orgId, failing, "Tasks", saved.id, ["Priority"]),
+      ).rejects.toThrow("the database went away");
+      await expect(deleteFromHere(deps, ctx.orgId, failing, "Tasks", saved.id)).rejects.toThrow(
+        "the database went away",
+      );
+      expect((await titled("Tasks", "Write offer")).slice(1)).toEqual(before.slice(1));
+      expect(await seriesInfo(deps, ctx.orgId, "Tasks", saved.id)).toMatchObject({ upcoming: 5 });
+      await applyToUpcoming(deps, ctx.orgId, records, "Tasks", saved.id, ["Priority"]);
+      at("2026-12-12T08:00:00.000Z");
+      await run();
+      const priorities = (await titled("Tasks", "Write offer")).map(
+        ({ fields }) => fields.Priority,
+      );
+      expect(priorities.length).toBeGreaterThan(6);
+      expect(new Set(priorities)).toEqual(new Set(["Low"]));
+    });
+
+    it("makes nothing from a series that ended while its occurrences were being made", async () => {
+      await storeRecords();
+      const saved = await task({ Recurring_Activity: DAILY });
+      let made = 0;
+      const slow: ActivityAutomationDeps = {
+        ...deps,
+        recordServiceFor: (system) => {
+          const service = deps.recordServiceFor(system);
+          return {
+            ...service,
+            create: async (...input: Parameters<RecordService["create"]>) => {
+              if (++made === 3)
+                await records.update("Tasks", saved.id, { Recurring_Activity: null });
+              return service.create(...input);
+            },
+          } as RecordService;
+        },
+      };
+      handlers = [createReminderHandler(slow), createSeriesHandler(slow)];
+      await run();
+      expect(await days()).toEqual(["2026-12-10"]);
     });
 
     it("keeps what two people change in the template at the same time", async () => {

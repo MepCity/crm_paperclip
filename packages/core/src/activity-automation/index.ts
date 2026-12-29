@@ -4,7 +4,13 @@ import type { RecordWriteObserver } from "../records/write-observer";
 import { organizationSystemContext } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
 import { type ActivityAutomationDeps, scheduleReminders } from "./reminders";
-import { assertSeriesChange, isSeriesModule, knownOccurrences, syncSeries } from "./series";
+import {
+  changesRule,
+  isSeriesModule,
+  knownOccurrences,
+  seriesCompanion,
+  syncSeries,
+} from "./series";
 import { repeatRule, repeatSeries } from "./values";
 
 export { outboxReminderMail, taskReminderMail } from "./mail";
@@ -34,7 +40,8 @@ export function activityWriteObserver(
 ): RecordWriteObserver {
   return {
     assertEditable: async () => {},
-    assertChange: (change) => assertSeriesChange(deps, ctx.orgId, change),
+    reaches: changesRule,
+    companion: (events, rights) => seriesCompanion(deps, ctx.orgId, events, rights),
     async afterWrite({ module, kind, record }) {
       if (!Object.hasOwn(ALL_VIEWS, module)) return;
       await scheduleReminders(deps, ctx.orgId, module, record, deps.now?.() ?? new Date());
