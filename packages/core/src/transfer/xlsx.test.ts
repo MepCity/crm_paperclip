@@ -1,6 +1,6 @@
 import { crc32 } from "node:zlib";
 import { expect, it } from "vitest";
-import { serializeXlsx } from "./xlsx";
+import { fitsXlsx, serializeXlsx } from "./xlsx";
 
 /** Reads the archive through its directory, as a spreadsheet program does. */
 function unzip(bytes: Uint8Array): Map<string, string> {
@@ -44,4 +44,11 @@ it("writes typed cells into a readable archive", () => {
   expect(sheet).toContain('<c r="B3" s="2"><v>46053.5</v></c>');
   expect(sheet).toContain('<c r="A3" s="0" t="inlineStr">');
   expect(sheet).not.toContain("<f>");
+});
+
+it("never cuts a text that is longer than a cell can hold", () => {
+  const rows = [{ cells: ["Not"] }, { cells: [`${"a".repeat(32_767)}END`] }];
+  expect(fitsXlsx(rows)).toBe(false);
+  expect(() => serializeXlsx("S", rows)).toThrow(RangeError);
+  expect(fitsXlsx([{ cells: ["a".repeat(32_767), 1, null, { date: "2026-01-31" }] }])).toBe(true);
 });

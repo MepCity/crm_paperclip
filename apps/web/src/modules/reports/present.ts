@@ -14,7 +14,13 @@ import {
 import { isMaskText } from "@crm/core/masking/model";
 import type { FieldDefinition, FieldValue } from "@crm/core/records";
 import { serializeCsv } from "@crm/core/transfer/csv";
-import { serializeXlsx, XLSX_MIME, type XlsxCell, type XlsxRow } from "@crm/core/transfer/xlsx";
+import {
+  fitsXlsx,
+  serializeXlsx,
+  XLSX_MIME,
+  type XlsxCell,
+  type XlsxRow,
+} from "@crm/core/transfer/xlsx";
 import { formatFieldValue } from "@/components/records/field-format";
 import type { MessageKey, MessageValues } from "@/i18n/catalogs";
 import type { MetadataDisplayAdapter } from "@/i18n/metadata-adapter";
@@ -706,11 +712,12 @@ const csvCell = (cell: XlsxCell, numberFormat: FormatOptions): string => {
 
 export function exportFile(
   name: string,
-  format: ExportFormat,
+  chosen: ExportFormat,
   rows: readonly XlsxRow[],
   /** Notation of numbers in a CSV file, as in record exports. */
   numberFormat: FormatOptions,
 ): { fileName: string; blob: Blob } {
+  const format = chosen === "xlsx" && !fitsXlsx(rows) ? "csv" : chosen;
   const fileName = `${name.replace(/[\\/:*?"<>|]/g, " ").trim() || "report"}.${format}`;
   if (format === "xlsx")
     return {
