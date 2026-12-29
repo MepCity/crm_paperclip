@@ -13,9 +13,14 @@ export class UnusableValueError extends Error {
  * A copy of a value the code made, safe to hand to our services and to store: bounded in depth,
  * without keys that change a prototype and without characters the database refuses.
  */
-export function clean(value: unknown, text: (text: string) => string = (same) => same): unknown {
+export function clean(
+  value: unknown,
+  text: (text: string) => string = (same) => same,
+  number: (number: number) => unknown = (same) => same,
+): unknown {
   const visit = (current: unknown, depth: number): unknown => {
     if (typeof current === "string") return text(current.replace(UNSTORABLE, ""));
+    if (typeof current === "number") return number(current);
     if (typeof current !== "object" || current === null) return current;
     if (depth >= MAX_DEPTH) throw new UnusableValueError();
     if (Array.isArray(current)) return current.map((item) => visit(item, depth + 1));
@@ -29,27 +34,52 @@ export function clean(value: unknown, text: (text: string) => string = (same) =>
   return visit(value, 0);
 }
 
-/** Takes the values of secret arguments out of everything a run leaves behind. */
+/** Texts shorter than this are found in any other text by chance. */
+const FOUND_BY_CHANCE = 3;
+const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+/** A short secret counts where it stands on its own: 7 is not a part of 17, nor "le" of "table". */
+function secretPattern(secret: string): string {
+  if (secret.length >= FOUND_BY_CHANCE) return literal(secret);
+  const kind = (sign = "") =>
+    /\p{L}/u.test(sign) ? "\\p{L}" : /\d/.test(sign) ? "\\d" : undefined;
+  const before = kind([...secret][0]);
+  const after = kind([...secret].at(-1));
+  return `${before ? `(?<!${before})` : ""}${literal(secret)}${after ? `(?!${after})` : ""}`;
+}
+
+/**
+ * Takes the values of secret arguments out of everything a run leaves behind, as text and as
+ * number. Yes and no are no secrets: hiding every one of them would tell the value.
+ */
 export function secretMask(values: Readonly<Record<string, unknown>>) {
   const secrets = new Set<string>();
-  let longestFirst: string[] | undefined;
+  const numbers = new Set<number>();
+  let pattern: RegExp | null = null;
   const collect = (value: unknown, secret: boolean) => {
     if (typeof value === "object" && value !== null)
       for (const [key, item] of Object.entries(value))
         collect(item, secret || (!Array.isArray(value) && isSecretName(key)));
-    else if (secret && value !== null && value !== undefined && String(value).length >= 4) {
+    else if (secret && (typeof value === "string" || typeof value === "number")) {
       const word = String(value);
-      if (!secrets.has(word)) {
-        secrets.add(word);
-        longestFirst = undefined;
-      }
+      if (!word.trim() || secrets.has(word)) return;
+      secrets.add(word);
+      numbers.add(Number(word));
+      pattern = null;
     }
   };
   collect(values, false);
   const text = (source: string) => {
-    longestFirst ??= [...secrets].sort((a, b) => b.length - a.length);
-    return longestFirst.reduce((result, secret) => result.replaceAll(secret, HIDDEN), source);
+    if (secrets.size === 0) return source;
+    pattern ??= new RegExp(
+      [...secrets]
+        .sort((a, b) => b.length - a.length)
+        .map(secretPattern)
+        .join("|"),
+      "gu",
+    );
+    return source.replace(pattern, HIDDEN);
   };
+  const number = (source: number) => (numbers.has(source) ? HIDDEN : source);
   const shown = (value: unknown): unknown => {
     if (typeof value !== "object" || value === null) return value;
     if (Array.isArray(value)) return value.map(shown);
@@ -64,8 +94,8 @@ export function secretMask(values: Readonly<Record<string, unknown>>) {
     add: (values: Readonly<Record<string, unknown>>) => collect(values, false),
     text,
     /** The arguments as the history shows them. */
-    arguments: () => clean(shown(values), text) as Record<string, unknown>,
-    value: (value: unknown) => clean(value, text),
+    arguments: () => clean(shown(values), text, number) as Record<string, unknown>,
+    value: (value: unknown) => clean(value, text, number),
   };
 }
 
