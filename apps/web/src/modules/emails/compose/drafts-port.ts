@@ -12,6 +12,8 @@ export type DraftContent = {
   bodyHtml: string;
   record: RecordRef | null;
   replyToMessageId?: string;
+  /** The request that was sent for it, as JSON, until its writer changes something. */
+  request?: string;
 };
 export type MailDraft = DraftContent & {
   id: string;

@@ -292,13 +292,13 @@ export async function finishAcceptedSubmission(
     try {
       const journeyService = createJourneysService();
       // This work began with the form, however long it took.
-      const { rows } = await tx.execute(sql`SELECT now()`);
+      const { rows } = await tx.execute(sql`SELECT to_jsonb(now()) #>> '{}' AS now`);
       await journeyService.handleWebformSubmitted(await organizationSystemContext(orgId, ownerId), {
         formId: form.id,
         recordModule: form.module,
         recordId: record.id,
         record: record,
-        askedAt: new Date(rows[0]?.now as string | Date).toISOString(),
+        askedAt: String(rows[0]?.now),
       });
     } catch (err) {
       console.error("Webform journey trigger failed", err);

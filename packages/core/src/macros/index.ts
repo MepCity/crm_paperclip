@@ -1,5 +1,5 @@
 import { type SQL, sql } from "drizzle-orm";
-import { isoOrNull, isUuid, rowsOf } from "../approvals/shared";
+import { exactOrNull, isoOrNull, isUuid, rowsOf } from "../approvals/shared";
 import { isDatabaseFailure } from "../database-failure";
 import {
   ConflictError,
@@ -93,6 +93,7 @@ const runOf = (row: Row): MacroRun => ({
   actions: row.actions as MacroAction[],
   runBy: String(row.run_by),
   lentBy: String(row.lent_by),
+  requestedAt: exactOrNull(row.created_at),
   status: row.status as MacroRunStatus,
   stopReason: row.stop_reason as MacroStop | null,
   createdAt: isoOrNull(row.created_at) ?? "",

@@ -21,9 +21,13 @@ export async function mailSendingNow(orgId: string, asked?: MailAsked) {
 
 /**
  * Answers when it was asked, for the work that follows. `permission` names the one its writer saw
- * when they clicked; without it the request counts from now.
+ * when they clicked, and null that nobody knows it: the request is then from before every one.
+ * Without it the request counts from now, for what the server asks for itself.
  */
-export async function assertMailSendingOpen(orgId: string, permission?: string): Promise<string> {
+export async function assertMailSendingOpen(
+  orgId: string,
+  permission?: string | null,
+): Promise<string> {
   const sending = await mailSendingNow(orgId, permission === undefined ? {} : { at: permission });
   sending.assertOpen();
   return sending.askedAt;

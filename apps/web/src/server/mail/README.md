@@ -9,7 +9,7 @@ API error codec (`400` validation/conflict, `401` session, `403` ownership,
 | GET | `/crm/v2.2/mail/mailboxes` | None (query ignored) | `[{ id, address, name? }]`, with sender policy in the response's `selection` and the name of the present permission to send in `permission` |
 | POST | `/crm/v2.2/mail/mailboxes/google/connect` | Optional `{ receive: true }` after showing the notice | `{ url }` |
 | DELETE | `/crm/v2.2/mail/mailboxes/{id}` | None, owner only | 204 |
-| POST | `/crm/v2.2/mail/messages` | Core `composeMailSchema` fields, including `replyToMessageId` for replies. Plain-text `body` replaces `bodyRef`, and optional `bodyHtml` keeps the design. | `{ id, status, scheduledAt }` |
+| POST | `/crm/v2.2/mail/messages` | Core `composeMailSchema` fields, including `replyToMessageId` for replies. Plain-text `body` replaces `bodyRef`, and optional `bodyHtml` keeps the design. `permission` as below. | `{ id, status, scheduledAt }` |
 | PATCH | `/crm/v2.2/mail/messages` | `{ ids, unread?, starred? }`, at least one mark; all or none | `{ ids, unread?, starred? }` |
 | PUT | `/crm/v2.2/mail/messages/{id}/schedule` | `{ scheduledAt }`, in the future | `{ id, scheduledAt }` |
 | DELETE | `/crm/v2.2/mail/messages/{id}/schedule` | None; the message becomes a draft again | `{ draftId }` |
@@ -62,8 +62,16 @@ job takes the message and before every request to Gmail. A refusal is a 409 `mai
 `recipient_not_allowed` or `mail_sending_changed`, or a 403 `mail_not_permitted`, for a person, and the same code is the stored
 reason in the outbox and the histories of automatic work. Work that sends later must pass on when it
 was asked for or came due (`requestedAt`), by the clock of the database; an unknown moment sends
-nothing. The composer passes on `permission` from `GET mail/mailboxes`, so that a click made while
-sending was closed is refused however late it arrives.
+nothing. Such a moment stays text on its way: a `Date` cuts off the microseconds.
+
+Whoever sends a message (`POST mail/messages`) passes on `permission` from `GET mail/mailboxes`, as
+it was when the person clicked. The server cannot know when that was, so a request without it, or
+with one that cannot be read, counts as from before every permission: 409 `mail_sending_changed`
+while sending is open. A program that calls the API reads `permission` before it sends, too.
+
+The composer keeps the request of a click with the draft (`request`) and sends exactly that one
+again, under the same key, until the writer changes something. What the window fills in by itself,
+such as a font, a signature or the record after a merge, makes no other message of it.
 
 Nothing old leaves by itself after a change: the writer moves a message to Drafts, or the creator
 starts the mass e-mail again. A repeated request that finds a failed message answers 409

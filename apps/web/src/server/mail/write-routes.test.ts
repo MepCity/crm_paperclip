@@ -9,6 +9,8 @@ import {
   vi,
 } from "vitest";
 
+/** The permission everything is asked for under. */
+const NOW = new Date().toISOString();
 const actor = {
   orgId: "org-write-example",
   orgSlug: "example",
@@ -67,6 +69,7 @@ const payload = () => ({
   to: [{ address: "recipient@example.test" }],
   subject: "Example subject",
   body: "Example body",
+  permission: NOW,
 });
 const call = (
   method = "POST",
@@ -100,6 +103,7 @@ const reading = (mode: "open" | "closed") => ({
   mode,
   testAddress: null,
   askedAt: new Date().toISOString(),
+  since: NOW,
   isStale: false,
   isStaleForTest: false,
 });

@@ -21,6 +21,7 @@ import {
   previewAudience,
 } from "@/server/mass-mail/service";
 import { stickyNotes } from "@/server/sticky-notes";
+import { mailSendingNow } from "./sending";
 import { listMailConversations } from "./service";
 import { mailState } from "./state";
 import { getTemplateStore } from "./templates";
@@ -104,6 +105,7 @@ async function setup() {
           to: [{ address: to }],
           subject: "Subject",
           body: "Text",
+          permission: (await mailSendingNow(ctx.orgId)).since,
           ...more,
         }),
         {},

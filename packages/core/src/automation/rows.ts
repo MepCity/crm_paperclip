@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { iso, isoOrNull, type Row } from "../approvals/shared";
+import { exactOrNull, iso, isoOrNull, type Row } from "../approvals/shared";
 import type {
   AutomationRun,
   RunAction,
@@ -92,5 +92,5 @@ export const runRow = (row: Row): StoredRun => ({
   actorUserId: String(row.actor_user_id),
   rootId: String(row.root_id),
   path: row.path as string[],
-  askedAt: isoOrNull(row.asked_at),
+  askedAt: exactOrNull(row.asked_at),
 });

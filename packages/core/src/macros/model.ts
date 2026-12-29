@@ -130,6 +130,8 @@ export interface MacroRun {
   lentBy: string;
   status: MacroRunStatus;
   stopReason: MacroStop | null;
+  /** `createdAt` as the database has it, for the permission to send. */
+  requestedAt: string | null;
   createdAt: string;
   finishedAt: string | null;
   counts: {

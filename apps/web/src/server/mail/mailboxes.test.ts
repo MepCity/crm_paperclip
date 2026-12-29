@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+/** The permission everything is asked for under. */
+const NOW = new Date().toISOString();
 const ctx = {
   orgId: "org-example",
   orgSlug: "example",
@@ -63,6 +65,7 @@ const postMessage = (
         to: [{ address: "recipient@example.test" }],
         subject: "Test Subject",
         body: "Test Body",
+        permission: NOW,
       }),
     }),
     { params: Promise.resolve({ id: "message-1" }) },
@@ -117,6 +120,7 @@ beforeEach(async () => {
     mode: "open",
     testAddress: null,
     askedAt: new Date().toISOString(),
+    since: NOW,
     isStale: false,
     isStaleForTest: false,
   });
@@ -211,6 +215,7 @@ describe("GET /crm/v2.2/mail/mailboxes", () => {
     const response = await getMailboxes();
     expect(await response.json()).toEqual({
       data: [{ id: "mailbox-demo", address: "mailbox@example.test" }],
+      permission: NOW,
     });
   });
 
@@ -262,7 +267,7 @@ describe("GET /crm/v2.2/mail/mailboxes", () => {
     };
     const res = await getMailboxes();
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ data: [] });
+    expect(await res.json()).toEqual({ data: [], permission: NOW });
   });
 
   it("ignores unknown query parameters and does not echo them", async () => {

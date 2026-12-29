@@ -8,6 +8,7 @@ import { POST as compose } from "@/app/crm/v2.2/mail/messages/route";
 import { getAutomation, getAutomationRules } from "@/lib/automation";
 import { getRecordService } from "@/lib/records";
 import { runAppJobs } from "@/server/automation/testing";
+import { getDraftStore } from "./drafts";
 import { changeMailSending, mailSendingNow, mailSendingSettings } from "./sending";
 import { mailState } from "./state";
 import { storeRecords } from "./stored-records-testing";
@@ -187,6 +188,12 @@ async function play(seed: number) {
     ...{ Last_Name: "about", Company: "Example" },
   })) as { id: string };
   await getAutomation().idle();
+  // Nobody has chosen a setting yet: a click counts from before all of them.
+  const [settings] = await rowsOf(
+    ctx,
+    sql`SELECT count(*)::int AS count FROM mail_sender_settings WHERE organization_id = ${ctx.orgId}`,
+  );
+  expect(settings?.count).toBe(0);
   // Before anything was open, so neither of its messages may ever leave.
   world.asked.set("about-now", { to: own, at: 0, calls: [] });
   world.asked.set("about-later", { to: own, calls: [] });
@@ -218,6 +225,9 @@ async function play(seed: number) {
     );
     return response.status;
   };
+  const permission = async () => (await mailSendingNow(ctx.orgId)).since;
+  /** Drafts whose first answer never came. */
+  const lost: { id: string; to: string; draft: string }[] = [];
   /** Clicks whose request is still on its way. */
   const clicks: { id: string; to: string; at: number; permission: string }[] = [];
   let made = 0;
@@ -281,19 +291,42 @@ async function play(seed: number) {
       const id = `m${++made}`;
       const to = pick(customers);
       world.next(`${id} to ${to}`);
-      await arrive(id, to, world.step);
+      await arrive(id, to, world.step, { permission: await permission() });
+    },
+    /** A person sends a draft and the answer gets lost, so it stays among their drafts. */
+    async draft() {
+      const id = `d${++made}`;
+      const to = pick(customers);
+      world.next(`${id} to ${to}, from a draft`);
+      const draft = crypto.randomUUID();
+      const more = { idempotencyKey: `${draft}-${id}`, bodyHtml: `<p>${id}</p>` };
+      const record = { module: "Leads", id: about.id };
+      await getDraftStore(writer.ctx).save(draft, {
+        ...{ to, subject: id, bodyHtml: more.bodyHtml, record, request: JSON.stringify(more) },
+      });
+      lost.push({ id, to, draft });
+      await arrive(id, to, world.step, { ...more, permission: await permission() });
+    },
+    /** They send it again and change nothing. */
+    async again() {
+      if (!lost.length) return;
+      const { id, to, draft } = pick(lost);
+      world.next(`${id} again`);
+      const { request: sent } = await getDraftStore(writer.ctx).get(draft);
+      const more = { ...JSON.parse(sent ?? "{}"), permission: await permission() };
+      // One that was refused is asked for now; one that was taken stays the one it is.
+      if (world.asked.get(id)?.taken) await request(id, to, more);
+      else await arrive(id, to, world.step, more);
     },
     async plan() {
       const id = `p${++made}`;
       const to = pick(customers);
       world.next(`${id} to ${to}, planned`);
       const scheduledAt = new Date(Date.now() + 3_600_000).toISOString();
-      await arrive(id, to, world.step, { scheduledAt });
+      await arrive(id, to, world.step, { scheduledAt, permission: await permission() });
     },
     async click() {
-      const { since } = await mailSendingNow(ctx.orgId);
-      if (!since) return;
-      const click = { id: `c${++made}`, to: pick(customers), permission: since };
+      const click = { id: `c${++made}`, to: pick(customers), permission: await permission() };
       world.next(`${click.id} clicked`);
       clicks.push({ ...click, at: world.step });
     },
@@ -382,7 +415,7 @@ async function play(seed: number) {
 
   const names = Object.keys(steps);
   // The changes and the work come more often than the rest.
-  const bag = [...names, "setting", "work", "write", "record"];
+  const bag = [...names, "setting", "work", "write", "record", "again"];
   for (let at = 0; at < STEPS; at++) await steps[pick(bag)]?.();
 
   // Every server works again, and everything has its time.

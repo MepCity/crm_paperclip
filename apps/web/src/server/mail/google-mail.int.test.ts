@@ -560,6 +560,9 @@ const subject = "İş Görüşmesi";
 const text = "Örnek ileti";
 async function submit(actor: Actor, slug: string, mailboxId: string, extra = {}) {
   const key = randomUUID();
+  const { permission } = await (
+    await list(new Request(`${origin}${base}/mailboxes`, { headers: headers(actor, slug) }), {})
+  ).json();
   const response = await compose(
     new Request(`${origin}${base}/messages`, {
       method: "POST",
@@ -572,6 +575,7 @@ async function submit(actor: Actor, slug: string, mailboxId: string, extra = {})
         subject,
         body: text,
         bodyHtml: "<p>Örnek ileti</p>",
+        permission,
         ...extra,
       }),
     }),

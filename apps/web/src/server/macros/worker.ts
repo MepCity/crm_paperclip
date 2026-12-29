@@ -62,7 +62,7 @@ async function openBench(orgId: string, run: MacroRun): Promise<Bench> {
             template: email.template,
             sender: email.sender,
             owner: email.owner,
-            requestedAt: run.createdAt,
+            requestedAt: run.requestedAt,
             right: "email",
           })
         : null,
@@ -168,7 +168,7 @@ async function perform(
     timeZone,
     taskNoticeSubject,
     now: new Date(),
-    requestedAt: run.createdAt,
+    requestedAt: run.requestedAt,
   });
   if (also) await withOrg(ctx, also);
   return reason === "already_set" ? { state: "done", reason } : { state: "done" };

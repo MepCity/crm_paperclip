@@ -1,5 +1,5 @@
 import { type SQL, sql } from "drizzle-orm";
-import { iso, isoOrNull, isUuid, type Row, rowsOf } from "../approvals/shared";
+import { exactOrNull, iso, isoOrNull, isUuid, type Row, rowsOf } from "../approvals/shared";
 import { ConflictError, errorText, NotFoundError, parseInput, ValidationError } from "../errors";
 import {
   type JobDefinition,
@@ -211,7 +211,7 @@ export class StickyNotes {
         {
           text: String(row.plain),
           idempotencyKey: jobKey("sticky", noteId, dueRef),
-          requestedAt: new Date(row.remind_at as string).toISOString(),
+          requestedAt: exactOrNull(row.remind_at) ?? "",
         },
       );
       await notifications.notify(tx, orgId, {

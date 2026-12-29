@@ -257,6 +257,7 @@ it("keeps a draft and refuses to send without a connected account", async () => 
   expect((await call(org.admin.headers, "GET", "mail/mailboxes")).body).toEqual({
     data: [],
     sending: "closed",
+    permission: expect.any(String),
   });
 });
 

@@ -70,7 +70,13 @@ const aboutRequest = z.looseObject({
     .strictObject({ module: z.string().min(1).max(100), id: z.string().min(1).max(256) })
     .nullish(),
   /** The permission the writer saw when they clicked (`permission` of `mail/mailboxes`). */
-  permission: z.iso.datetime({ offset: true }).max(40).optional(),
+  permission: z.iso
+    .datetime({ offset: true })
+    .max(40)
+    // A year the database does not know.
+    .refine((at) => !at.startsWith("0000"))
+    .nullable()
+    .catch(null),
 });
 
 export const mailWriteSource = {

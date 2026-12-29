@@ -28,7 +28,7 @@ export type MailSendingReading = MailSending & {
   /** Asked for before the present permission began. */
   isStale: boolean;
   /** When the present permission began, which names it. */
-  since?: string;
+  since: string;
   /** Asked for before `testAddress` could be written to without a break since. */
   isStaleForTest: boolean;
 };
@@ -68,6 +68,9 @@ export const mailSendingRefusal = (error: unknown): MailSendingRefusal | undefin
     ? (error.code as MailSendingRefusal)
     : undefined;
 
+/** Names the closed state of an organization that never chose: before every permission. */
+const NEVER = new Date(0).toISOString();
+
 /**
  * The setting for one mail. Nothing leaves an organization without a stored choice, or a store
  * that knows of none.
@@ -81,7 +84,8 @@ export async function mailSending(
     (await repository.mailSending?.(organizationId, asked)) ?? {
       mode: "closed",
       testAddress: null,
-      askedAt: new Date().toISOString(),
+      askedAt: "",
+      since: NEVER,
       isStale: true,
       isStaleForTest: true,
     }

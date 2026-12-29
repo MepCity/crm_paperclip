@@ -4,6 +4,7 @@ import type { MailSendRequest, MailSendResult } from "@crm/core/mail/outbox";
 import { addAccessTestMember, createTestOrganization } from "@crm/core/testing";
 import { sql } from "@crm/db";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { GET as mailboxes } from "@/app/crm/v2.2/mail/mailboxes/route";
 import { POST as compose } from "@/app/crm/v2.2/mail/messages/route";
 import { getAutomation, getAutomationRules } from "@/lib/automation";
 import { getMadeModules } from "@/lib/made-modules";
@@ -19,6 +20,7 @@ import {
   massMails,
 } from "@/server/mass-mail/service";
 import { stickyNotes } from "@/server/sticky-notes";
+import { getDraftStore } from "./drafts";
 import { changeMailSending, mailSendingNow, mailSendingSettings } from "./sending";
 import { mailState } from "./state";
 import { storeRecords } from "./stored-records-testing";
@@ -105,6 +107,7 @@ async function send({ ctx, headers: own }: Actor, more: object = {}) {
         to: [{ address: CUSTOMER }],
         subject: "Subject",
         body: "Text",
+        permission: (await mailSendingNow(ctx.orgId)).since,
         ...more,
       }),
     }),
@@ -282,6 +285,102 @@ describe("when a request counts", () => {
     expect((await write({ permission: await permission() })).status).toBe(200);
     await work(ctx);
     expect(left).toHaveLength(1);
+  });
+
+  it("refuses a click made before anybody ever chose a setting", async () => {
+    const { ctx, admin } = await createTestOrganization();
+    await connect(ctx);
+    const headers = new Headers(admin.headers);
+    headers.set("X-CRM-ORG", ctx.orgSlug);
+    const seen = async () =>
+      (await mailboxes(new Request(`${origin}/api`, { headers }), {})).json();
+    const before = await seen();
+    expect(before).toMatchObject({ sending: "closed", permission: expect.any(String) });
+    await changeMailSending(ctx, { action: "sending", mode: "open", revision: 0 });
+    const write = (more: object) => send({ ctx, headers: admin.headers }, more);
+    expect(await write({ permission: before.permission })).toMatchObject({
+      status: 409,
+      body: { code: CHANGED },
+    });
+    expect((await write({ permission: (await seen()).permission })).status).toBe(200);
+  });
+
+  it.each([undefined, null, "", "yesterday", 7, "0000-01-01T00:00:00Z"])(
+    "does not take a request for one of now that names its permission as %j",
+    async (permission) => {
+      const { ctx, write } = await setup();
+      expect(await write({ permission })).toMatchObject({ status: 409, body: { code: CHANGED } });
+      expect(await outbox(ctx)).toEqual([]);
+    },
+  );
+
+  it("sends what was asked for in the very millisecond of the permission, and not before", async () => {
+    const { ctx } = await setup();
+    // A time the application works out in milliseconds is never cut to one before the permission.
+    expect((await mailSendingNow(ctx.orgId)).since).toMatch(/:\d\d(\.\d{1,3})?[+-]/);
+    await mailRule(ctx);
+    const { id: macro } = await createMacro(ctx, "Leads", {
+      name: "Mail",
+      actions: [{ kind: "email", templateId: await template(ctx) }],
+    });
+    const note = await stickyNotes.create(ctx, {
+      ...{ color: "yellow", x: 0, y: 0, width: 240, height: 180 },
+    });
+    vi.spyOn(engine(), "runAll").mockResolvedValue();
+    for (const [micros, expected] of [
+      [300, 0],
+      [900, 3],
+    ] as const) {
+      left.length = 0;
+      const id = await lead(ctx);
+      await getAutomation().idle();
+      await startMacro(ctx, macro, { ids: [id] });
+      const { rows } = await withOrg(ctx, async (tx) => {
+        const at = (us: number) =>
+          sql`date_trunc('milliseconds', now()) + ${us}::int * interval '1 microsecond'`;
+        const own = sql`organization_id = ${ctx.orgId}`;
+        await tx.execute(
+          sql`UPDATE mail_sender_settings SET sending_since = ${at(400)} WHERE ${own}`,
+        );
+        await tx.execute(sql`UPDATE macro_runs SET created_at = ${at(micros)} WHERE ${own}`);
+        await tx.execute(sql`UPDATE sticky_notes SET remind_at = ${at(micros)}, reminded_at = NULL WHERE ${own}`);
+        return tx.execute(sql`UPDATE automation_runs SET asked_at = ${at(micros)}
+          WHERE ${own} AND status = 'pending' RETURNING id,
+            (SELECT floor(extract(epoch FROM remind_at))::bigint FROM sticky_notes WHERE ${own}) AS due`);
+      });
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      await getAutomation().runScheduled(ctx.orgId, String(rows[0]?.id));
+      await stickyNotes.remind(ctx.orgId, note.id, String(rows[0]?.due));
+      await work(ctx);
+      expect(left, `${micros} µs`).toHaveLength(expected);
+    }
+  });
+
+  it("does not send a draft twice whose record was merged after the answer got lost", async () => {
+    const { ctx, write } = await setup();
+    const [master, merged] = [await lead(ctx), await lead(ctx)];
+    const record = { module: "Leads", id: merged };
+    const drafts = getDraftStore(ctx);
+    const id = crypto.randomUUID();
+    const request = { idempotencyKey: `${id}-1`, bodyHtml: "<p>Text</p>" };
+    await drafts.save(id, { ...{ to: CUSTOMER, record }, request: JSON.stringify(request) });
+    expect((await write({ ...request, record })).status).toBe(200);
+    await getRecordService(ctx).merge("Leads", {
+      ...{ masterId: master, duplicateIds: [merged], values: {} },
+    });
+    await getAutomation().idle();
+    const found = await vi.waitFor(async () => {
+      const draft = await drafts.get(id);
+      expect(draft.record?.id).toBe(master);
+      return draft;
+    });
+    const again = JSON.parse(found.request ?? "{}");
+    expect((await write({ ...again, record: found.record })).status).toBe(200);
+    await work(ctx);
+    expect(left).toHaveLength(1);
+    // Written again without the request, it is another message.
+    await drafts.save(id, { to: CUSTOMER, subject: "Another", record });
+    expect(await drafts.get(id)).not.toHaveProperty("request");
   });
 
   it("goes on with what every setting since allowed", async () => {

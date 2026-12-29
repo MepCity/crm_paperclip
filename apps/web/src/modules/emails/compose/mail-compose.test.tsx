@@ -1,7 +1,7 @@
 import { AppError } from "@crm/core/errors";
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { createFixtureTemplatesPort } from "@/modules/email-templates/fixture-port";
 import { render } from "@/test/render";
 import { createMemoryDraftsPort, type MailDraftsPort } from "./drafts-port";
@@ -27,6 +27,7 @@ function setup(
     record?: { module: string; id: string };
     templates?: ReturnType<typeof createFixtureTemplatesPort>;
     signatures?: () => Promise<ComposeSignature[]>;
+    font?: MailComposeProps["font"];
   } = {},
 ) {
   const onClose = vi.fn();
@@ -395,6 +396,141 @@ test("an edited draft is another request, the same words are not, also when it i
   const keys = send.mock.calls.map(([input]) => input.idempotencyKey);
   expect(keys[1]).not.toBe(keys[0]);
   expect(keys.slice(2)).toEqual([keys[1], keys[1]]);
+});
+
+describe("a request whose answer got lost", () => {
+  const record = { module: "Leads", id: "merged" };
+  const opened = async (options: Parameters<typeof setup>[1] = {}) => {
+    const send = vi.fn().mockRejectedValue(new Error("The answer got lost."));
+    const window = setup({ send }, options);
+    const press = async (button = "Send") => {
+      const times = send.mock.calls.length + 1;
+      fireEvent.click(screen.getByRole("button", { name: button }));
+      await waitFor(() => expect(send).toHaveBeenCalledTimes(times));
+      await screen.findByText(/^Unable to send your message/);
+    };
+    /** Closes the window and opens the stored draft, as somebody would the next day. */
+    const reopen = async (more: Parameters<typeof setup>[1] = {}) => {
+      const [stored] = await window.drafts.list();
+      cleanup();
+      setup({ send }, { drafts: window.drafts, draftId: stored?.id, ...more });
+      await screen.findByRole("button", { name: "Send" });
+    };
+    /** What the server compares: all but the record and the permission of the click. */
+    const requests = () =>
+      send.mock.calls.map(([{ record: _, permission: __, ...input }]) => JSON.stringify(input));
+    return { ...window, send, press, reopen, requests };
+  };
+  const slow = <T,>() => {
+    let arrive: (value: T) => void = () => {};
+    return {
+      read: () => new Promise<T>((resolve) => (arrive = resolve)),
+      arrive: (v: T) => arrive(v),
+    };
+  };
+  const signature = { id: "a", name: "A", bodyHtml: "Ada Sales", isDefault: true };
+  const times = { family: "Times New Roman", size: 12 } as const;
+
+  test("is sent again as it was when the font arrives late, also from the draft", async () => {
+    const font = slow<typeof times>();
+    const { press, reopen, requests } = await opened({ font: font.read });
+    fill("To", "person@example.test");
+    fillSubjectAndText();
+    await press();
+    await act(async () => font.arrive(times));
+    await press();
+    await reopen({ font: async () => times });
+    await act(async () => {});
+    await press();
+    expect(new Set(requests()).size).toBe(1);
+  });
+
+  test("is sent again as it was when the signature arrives late, also from the draft", async () => {
+    const late = slow<(typeof signature)[]>();
+    const { press, reopen, requests } = await opened({ signatures: late.read });
+    fill("To", "person@example.test");
+    fill("Subject", "A subject");
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    await press("Send anyway");
+    await act(async () => late.arrive([signature]));
+    expect(message().textContent).toBe("Ada Sales");
+    await press();
+    await reopen({ signatures: async () => [signature] });
+    await press();
+    expect(requests()).toHaveLength(3);
+    expect(new Set(requests()).size).toBe(1);
+  });
+
+  test("is sent again as it was after its record was merged and the default sender changed", async () => {
+    const drafts = createMemoryDraftsPort();
+    const get = drafts.get.bind(drafts);
+    drafts.get = async (id) => ({ ...(await get(id)), record: { ...record, id: "master" } });
+    const { press, reopen, requests, send } = await opened({ drafts, record });
+    fill("To", "person@example.test");
+    fillSubjectAndText();
+    await press();
+    await reopen({ mailboxes: [{ id: "other", address: "other@example.test" }] });
+    await press();
+    expect(new Set(requests()).size).toBe(1);
+    // The right is asked for the record there is now.
+    expect(send.mock.calls.map(([input]) => input.record.id)).toEqual(["merged", "master"]);
+  });
+
+  test("is not another one when an address only becomes a chip", async () => {
+    const { press, requests } = await opened();
+    fill("To", "person@example.test");
+    fillSubjectAndText();
+    await press();
+    fireEvent.blur(screen.getByRole("textbox", { name: "To" }));
+    expect(screen.getByRole("button", { name: "Remove To person@example.test" })).toBeTruthy();
+    await press();
+    expect(new Set(requests()).size).toBe(1);
+  });
+
+  test.each([
+    ["the recipient", () => fill("To", "another@example.test")],
+    ["the subject", () => fill("Subject", "Another subject")],
+    ["the text", () => fill("Message", "<b>A body</b>")],
+    [
+      "a file",
+      async () => {
+        fireEvent.change(screen.getByLabelText("Attach files", { selector: "input" }), {
+          target: { files: [new File(["x"], "x.txt", { type: "text/plain" })] },
+        });
+        await screen.findByText("x.txt");
+        await waitFor(() =>
+          expect(screen.getByRole("button", { name: "Send" })).toHaveProperty("disabled", false),
+        );
+      },
+    ],
+    [
+      "the sender",
+      async () => {
+        const user = userEvent.setup();
+        await user.click(screen.getByRole("button", { name: /From/ }));
+        await user.click(await screen.findByRole("option", { name: "two@example.test" }));
+      },
+    ],
+  ])("is another one after the person changed %s, once", async (_, change) => {
+    const mailboxes = [...fixtureComposeMailboxes, { id: "second", address: "two@example.test" }];
+    const { press, reopen, requests, send } = await opened({
+      mailboxes,
+      senderSelection: { canChoose: true, defaultId: "fixture-mailbox", defaultUnavailable: false },
+    });
+    fill("To", "person@example.test");
+    fillSubjectAndText();
+    await press();
+    await reopen({ mailboxes });
+    await change();
+    await press();
+    await press();
+    await reopen({ mailboxes });
+    await press();
+    const keys = send.mock.calls.map(([input]) => input.idempotencyKey);
+    expect(new Set(keys).size).toBe(2);
+    expect(keys[1]).not.toBe(keys[0]);
+    expect(new Set(requests().slice(1)).size).toBe(1);
+  });
 });
 
 test("a click counts under the permission it was made with, however long the draft takes", async () => {
@@ -858,7 +994,7 @@ test("gives an attempt after a message that did not leave its own key, and only 
   }
   const keys = send.mock.calls.map(([input]) => input.idempotencyKey);
   expect(keys[1]).toBe(keys[0]);
-  expect(keys[2]).toBe(`${keys[0]}-1`);
+  expect(keys[2]).not.toBe(keys[0]);
   expect(keys[3]).toBe(keys[2]);
   expect(await drafts.list()).toHaveLength(1);
   expect(onClose).not.toHaveBeenCalled();

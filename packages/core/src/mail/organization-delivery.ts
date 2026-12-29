@@ -82,13 +82,16 @@ export async function beginMailSending(
     WHERE organization_id = ${organizationId} FOR UPDATE`);
   // One moment for the whole statement, which begins once the setting is held; later than what was
   // asked for so far, also when the clock of the database went back.
-  const moment = sql`greatest(statement_timestamp(), s.sending_since + interval '1 microsecond')`;
+  // It is a whole millisecond, the next one: a time that the application works out, as for a step of
+  // a cadence, knows no smaller part and would otherwise fall before it.
+  const upTo = (at: SQL) => sql`date_trunc('milliseconds', ${at}) + interval '1 millisecond'`;
+  const first = upTo(sql`statement_timestamp()`);
+  const moment = upTo(sql`greatest(statement_timestamp(), s.sending_since)`);
   const same = sql`lower(btrim(excluded.test_address)) IS NOT DISTINCT FROM lower(btrim(s.test_address))`;
   await tx.execute(sql`
     INSERT INTO mail_sender_settings AS s
       (organization_id, sending, test_address, sending_revision, sending_since, test_address_since)
-    VALUES (${organizationId}, ${next.mode}, ${next.testAddress}, 1, statement_timestamp(),
-      statement_timestamp())
+    VALUES (${organizationId}, ${next.mode}, ${next.testAddress}, 1, ${first}, ${first})
     ON CONFLICT (organization_id) DO UPDATE SET sending = excluded.sending,
       test_address = excluded.test_address, sending_revision = s.sending_revision + 1,
       sending_since = ${moment},
@@ -98,6 +101,8 @@ export async function beginMailSending(
         -- Another address: it could be written to since everybody could.
         WHEN s.sending = 'open' THEN s.sending_since
         ELSE ${moment} END`);
+  // Nobody sees the permission before it has begun.
+  await tx.execute(sql`SELECT pg_sleep(0.001)`);
   await endWaitingMail(tx, organizationId, next);
 }
 

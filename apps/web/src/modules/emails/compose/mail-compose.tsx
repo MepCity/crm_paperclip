@@ -71,12 +71,12 @@ const recipientFields = ["To", "Cc", "Bcc"] as const;
 
 const CHANGED = "mail_sending_changed";
 
-/** The same for the same words, recipients and files. */
-async function digestOf(message: object): Promise<string> {
-  const bytes = new TextEncoder().encode(JSON.stringify(message));
-  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
-  return Array.from(digest.slice(0, 16), (byte) => byte.toString(16).padStart(2, "0")).join("");
-}
+/** An address that becomes a chip is written in another way, but it is the same address. */
+const isSamePart = (part: string, before: unknown, now: unknown) =>
+  before === now ||
+  (["to", "cc", "bcc"].includes(part) &&
+    JSON.stringify(parseRecipientList(String(before))) ===
+      JSON.stringify(parseRecipientList(String(now))));
 
 /** Refusals whose own sentence tells the writer what is wrong. */
 const SHOWN_REASONS = new Set([
@@ -214,6 +214,7 @@ function ComposeWindow({
     subject: draft?.subject ?? initialMessage?.subject ?? "",
     bodyHtml: draft?.bodyHtml ?? initialMessage?.bodyHtml ?? "",
     ...(replyToMessageId ? { replyToMessageId } : {}),
+    ...(draft?.request ? { request: draft.request } : {}),
     record: about,
   }));
   const latest = useRef(content);
@@ -264,8 +265,19 @@ function ComposeWindow({
   const signing = useRef(false);
   const locked = pending || uploading !== null;
 
+  /** The writer changed something: the next click asks for another message. */
+  function decided() {
+    const { request: _, ...rest } = latest.current;
+    latest.current = rest;
+  }
+
   function update(part: Partial<DraftContent>) {
     setError("");
+    const isSame = Object.entries(part).every(([name, value]) =>
+      isSamePart(name, latest.current[name as keyof DraftContent], value),
+    );
+    // What the window puts there by itself is no decision of the writer.
+    if (!signing.current && !isSame) decided();
     latest.current = { ...latest.current, ...part };
     setContent(latest.current);
     if (!signing.current) change(latest.current);
@@ -287,6 +299,7 @@ function ComposeWindow({
 
   function chooseSignature(id: string) {
     const signature = signatures.find((item) => item.id === id);
+    decided();
     if (unwritten()) return sign(signature);
     // Words are never replaced: another signature goes to the caret.
     if (signature) editor.current?.insertHtml(`<div>${signature.bodyHtml}</div>`);
@@ -338,11 +351,22 @@ function ComposeWindow({
   }
 
   /**
-   * Names the next attempt after one that certainly did not leave. A repeated request keeps its
-   * key, so that an answer that got lost never sends the message twice; an edited message is
-   * another request.
+   * The request of an earlier click, unless something was decided since. It goes out again exactly
+   * as it was, whatever was loaded or merged meanwhile: the server then knows it by its key, and an
+   * answer that got lost never sends the message twice.
    */
-  const attempt = useRef(0);
+  function sentBefore(): ComposeMailInput | null {
+    const { request } = latest.current;
+    if (!request) return null;
+    const sent = JSON.parse(request) as ComposeMailInput;
+    const idsOf = (list: readonly { id: string }[] = []) =>
+      JSON.stringify(list.map((f) => f.id).sort());
+    const isSame =
+      (sent.scheduledAt ?? null) === plan.current &&
+      (sent.separately ?? false) === separately.current &&
+      idsOf(sent.attachments) === idsOf(files);
+    return isSame ? sent : null;
+  }
   /** `confirmed`: the user already agreed to send without a subject or text (A5-12). */
   async function send(confirmed = false) {
     if (busy.current || !mailboxes || needsSenderChoice) return;
@@ -383,7 +407,6 @@ function ComposeWindow({
         contentType: resolveAllowedType({ fileName: file.name }).mediaType,
         blobRef: `draft:${id}:${file.id}`,
       })),
-      ...(about ? { record: about } : {}),
       ...(latest.current.replyToMessageId
         ? { replyToMessageId: latest.current.replyToMessageId }
         : {}),
@@ -391,9 +414,18 @@ function ComposeWindow({
       ...(separately.current ? { separately: true } : {}),
       ...from,
     };
-    const idempotencyKey = [id, await digestOf(written), attempt.current || []].flat().join("-");
+    const request = sentBefore() ?? {
+      ...written,
+      idempotencyKey: `${id}-${crypto.randomUUID()}`,
+    };
+    // Without a sender the server refuses it, so the next click may name one.
+    if (from) latest.current = { ...latest.current, request: JSON.stringify(request) };
     // The click is the request, however long the draft takes to be stored.
-    const input = { ...written, idempotencyKey, ...(permission ? { permission } : {}) };
+    const input = {
+      ...request,
+      ...(about ? { record: about } : {}),
+      ...(permission ? { permission } : {}),
+    };
     // Whatever the answer is, the message is in Drafts first.
     const kept = await store(latest.current);
     try {
@@ -404,7 +436,7 @@ function ComposeWindow({
     } catch (failure) {
       const needsConnection = isAppError(failure) && failure.code === "mail_not_connected";
       setConnectionNeeded(needsConnection);
-      if (isAppError(failure) && failure.code === "mail_not_sent") attempt.current += 1;
+      if (isAppError(failure) && failure.code === "mail_not_sent") decided();
       if (isAppError(failure) && ["mail_sending_closed", CHANGED].includes(failure.code))
         onSendingChanged?.();
       const reason = needsConnection
@@ -540,7 +572,10 @@ function ComposeWindow({
                     items={mailboxes}
                     value={mailbox?.id ?? null}
                     placeholder={t("modules.emails.chooseSender")}
-                    onChange={(key) => setMailboxId(String(key))}
+                    onChange={(key) => {
+                      decided();
+                      setMailboxId(String(key));
+                    }}
                     isDisabled={locked}
                   >
                     {(item) => {
