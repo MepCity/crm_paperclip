@@ -75,7 +75,10 @@ export interface ImportPreview {
   sheets?: string[];
   sheet?: string;
   headers: string[];
+  /** The first rows, with numbers as the person writes them. */
   sampleRows: string[][];
+  /** The same rows as a field for text takes them; absent when nothing differs. */
+  sampleTexts?: string[][];
   rowCount: number;
   suggestedMapping: FieldMapping[];
   parentColumn?: number | null;
@@ -131,7 +134,14 @@ export interface ImportSettings {
 /** The rows an import did not take, as they stood in the file. */
 export interface RefusedRows {
   headers: string[];
-  rows: { row: number; cells: string[] }[];
+  rows: {
+    row: number;
+    cells: string[];
+    /** What each cell is, as in `SourceTable`; absent when every cell is text. */
+    kinds?: number[];
+  }[];
+  /** How many more there were than could be kept. */
+  missing?: number;
 }
 /** "warning" rows belong to an imported record: a value was cleared or defaulted. */
 export type RowOutcome = "created" | "updated" | "skipped" | "error" | "warning";

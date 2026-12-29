@@ -39,6 +39,8 @@ export interface FieldMapping {
 export interface ImportMappingStepProps {
   headers: string[];
   sampleRows: string[][];
+  /** The same rows as a field for text takes them, where that differs. */
+  sampleTexts?: string[][] | undefined;
   /** What the values of each column look like. */
   columns?: ColumnHint[];
   /** The field existing records are found by; it needs a column. */
@@ -65,6 +67,7 @@ const FORMATS = {
 export function ImportMappingStep({
   headers,
   sampleRows,
+  sampleTexts = sampleRows,
   columns: hints = [],
   matchField,
   fields,
@@ -195,9 +198,10 @@ export function ImportMappingStep({
               </thead>
               <tbody>
                 {visible.map(({ header, column, entry }) => {
-                  const sample = sampleRows.find((row) => row[column]?.trim())?.[column] ?? "";
                   const duplicate = !!entry.field && (counts.get(entry.field) ?? 0) > 1;
                   const kind = formatKind(typeOf(entry.field));
+                  const samples = entry.field && kind !== "number" ? sampleTexts : sampleRows;
+                  const sample = samples.find((row) => row[column]?.trim())?.[column] ?? "";
                   const rowLabel = t("records.transfer.columnRow", { header, n: column + 1 });
                   return (
                     <tr key={column} className="border-t border-border">

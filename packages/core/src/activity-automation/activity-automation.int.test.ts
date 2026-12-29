@@ -682,11 +682,11 @@ describe("activity automation", () => {
       expect(await days()).toEqual(dates);
     });
 
-    it("does not add dates to a series made when short months were left out", async () => {
+    it("adds only the missing date to a series made when short months were left out", async () => {
       at("2027-01-31T08:00:00.000Z");
       await task({
         Due_Date: "2027-01-31",
-        Recurring_Activity: { RRULE: "FREQ=MONTHLY;INTERVAL=1;COUNT=4" },
+        Recurring_Activity: { RRULE: "FREQ=MONTHLY;INTERVAL=1;COUNT=5" },
       });
       const series = await seriesRow();
       const old = ["2027-01-31", "2027-03-31", "2027-05-31", "2027-07-31"];
@@ -707,8 +707,55 @@ describe("activity automation", () => {
           }),
         );
       }
+      await withOrg(ctx, (tx) =>
+        tx
+          .update(schema.activitySeries)
+          .set({ clampsShortMonths: false })
+          .where(eq(schema.activitySeries.organizationId, ctx.orgId)),
+      );
       await dailyUntil("2027-12-31T08:00:00.000Z");
-      expect(await days()).toEqual(old);
+      expect(await days()).toEqual([...old, "2027-08-31"]);
+    });
+
+    it("ends a series from before the change on its old last date", async () => {
+      at("2026-12-27T08:00:00.000Z");
+      await task({
+        Due_Date: "2025-03-29",
+        Recurring_Activity: { RRULE: "FREQ=MONTHLY;INTERVAL=11;COUNT=7" },
+      });
+      // Series that were there when the column came are marked by its default.
+      await withOrg(ctx, (tx) =>
+        tx
+          .update(schema.activitySeries)
+          .set({ clampsShortMonths: false })
+          .where(eq(schema.activitySeries.organizationId, ctx.orgId)),
+      );
+      for (const day of ["2026-12-27", "2027-01-30", "2028-01-30", "2029-01-30", "2032-01-01"]) {
+        at(`${day}T08:00:00.000Z`);
+        await run();
+      }
+      expect(await days()).toEqual(
+        ["2025-03-29", "2027-01-29", "2027-12-29", "2028-11-29", "2029-10-29"].concat([
+          "2030-09-29",
+          "2031-08-29",
+        ]),
+      );
+    });
+
+    it("leaves a series finished that had made its last date before the change", async () => {
+      await task({
+        Due_Date: "2027-01-10",
+        Recurring_Activity: { RRULE: "FREQ=MONTHLY;BYMONTHDAY=15;COUNT=2" },
+      });
+      await run();
+      await withOrg(ctx, (tx) =>
+        tx
+          .update(schema.activitySeries)
+          .set({ clampsShortMonths: false })
+          .where(eq(schema.activitySeries.organizationId, ctx.orgId)),
+      );
+      await dailyUntil("2027-04-01T08:00:00.000Z");
+      expect(await days()).toEqual(["2027-01-10", "2027-01-15"]);
     });
 
     it("a crash between the record and its row makes no second record", async () => {

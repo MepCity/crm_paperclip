@@ -253,8 +253,8 @@ describe("reference activity exports", () => {
 
 describe("contacts that share a name", () => {
   it.each([false, true])(
-    "uses account context only with a complete name scan (%s)",
-    async (truncated) => {
+    "reads all names, however many pages they fill, before the account decides (%s)",
+    async (manyPages) => {
       const s = setup();
       const account = await s.records.create("Accounts", { Account_Name: "North Supply" });
       const contact = await s.records.create("Contacts", {
@@ -267,13 +267,13 @@ describe("contacts that share a name", () => {
       });
       const list = s.records.list.bind(s.records);
       const scan = vi.spyOn(s.records, "list").mockImplementation(async (module, query) => {
-        if (module !== "Contacts" || query.filters || !truncated) return list(module, query);
+        if (module !== "Contacts" || query.filters || !manyPages) return list(module, query);
         return {
           page: query.page,
           perPage: query.perPage,
           sort: { field: "id", order: "asc" },
           records: query.page === 1 ? [contact] : [{ id: "other", fields: { Full_Name: "Other" } }],
-          moreRecords: true,
+          moreRecords: query.page < 61,
         };
       });
 
@@ -286,17 +286,12 @@ describe("contacts that share a name", () => {
         ],
       );
       expect(job.counts).toMatchObject({ created: 2, errors: 0 });
-      expect(job.rows).toEqual(
-        truncated ? [{ row: 2, outcome: "warning", code: "not_found", field: "Who_Id" }] : [],
-      );
+      expect(job.rows).toEqual([]);
       const byName = await s.find("Tasks", "Subject", "By name");
       expect(byName.What_Id).toMatchObject({ id: account.id });
-      if (truncated) {
-        expect(scan).toHaveBeenCalledWith("Contacts", expect.objectContaining({ page: 60 }));
-        expect(byName.Who_Id ?? null).toBeNull();
-      } else {
-        expect(byName.Who_Id).toMatchObject({ id: contact.id });
-      }
+      if (manyPages)
+        expect(scan).toHaveBeenCalledWith("Contacts", expect.objectContaining({ page: 61 }));
+      expect(byName.Who_Id).toMatchObject({ id: contact.id });
       expect((await s.find("Tasks", "Subject", "By ID")).Who_Id).toMatchObject({
         module: "Leads",
         id: lead.id,

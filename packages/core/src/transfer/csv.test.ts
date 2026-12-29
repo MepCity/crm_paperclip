@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CsvError, neutralizeCell, parseCsv, serializeCsv } from "./csv";
+import { CsvError, neutralizeCell, parseCsv, serializeCsv, serializeExactCsv } from "./csv";
 
 const enc = (s: string) => new TextEncoder().encode(s);
 const opts = { charset: "UTF-8" as const, maxColumns: 5, maxRows: 5 };
@@ -126,4 +126,26 @@ describe("neutralizeCell", () => {
   it("leaves numbers and safe text", () => {
     for (const v of ["-5", "+3.5", "abc", "", "a=b"]) expect(neutralizeCell(v)).toBe(v);
   });
+});
+
+it("gives rows of a person's file back unchanged, and guards every other file", () => {
+  const cells = [
+    "@tag",
+    "+901 22",
+    "-1,25",
+    "=1+1",
+    "\tx",
+    " a ",
+    'a"b',
+    "a\nb",
+    "'x",
+    "x".repeat(40_000),
+  ];
+  const headers = cells.map((_, index) => `C${index};`);
+  const read = (text: string) =>
+    parseCsv(new TextEncoder().encode(text), { charset: "UTF-8", maxColumns: 50, maxRows: 5 }).rows;
+  expect(read(serializeExactCsv(headers, [cells]))).toEqual([cells]);
+  expect(read(serializeCsv(headers, [cells]))[0]?.slice(0, 4)).toEqual([
+    ...["'@tag", "'+901 22", "'-1,25", "'=1+1"],
+  ]);
 });

@@ -12,6 +12,14 @@ export async function noteSettings(
   ctx: OrgContext,
   ...changes: readonly SettingChange[]
 ): Promise<void> {
+  await noteSettingList(ctx, changes);
+}
+
+/** As `noteSettings`, for a list without a limit: a call takes only so many arguments. */
+export async function noteSettingList(
+  ctx: OrgContext,
+  changes: readonly SettingChange[],
+): Promise<void> {
   try {
     await recordSettingChanges(ctx, changes);
   } catch (error) {

@@ -469,3 +469,63 @@ it("imports 5,000 quotes with four lines each within the per-record budget", asy
   }
   expect(Math.min(...ratios)).toBeLessThanOrEqual(4 / 3);
 }, 45_000);
+
+it("finds the one of an account among very many of the same name, without reading them all", async () => {
+  const many = 50_000;
+  const calls: string[] = [];
+  const counted = (context: OrgContext) => {
+    const service = createFixtureRecordService(context);
+    const { get, list } = service;
+    service.get = (...input) => {
+      calls.push("get");
+      return get(...input);
+    };
+    service.list = (...input) => {
+      calls.push("list");
+      return list(...input);
+    };
+    return service;
+  };
+  const { ctx, records, transfers } = await organization("Contacts", { records: counted });
+  const wanted = await records.create("Accounts", { Account_Name: "Wanted" });
+  const person = await records.create("Contacts", {
+    ...{ First_Name: "Ada", Last_Name: "Same" },
+    Account_Name: { module: "Accounts", id: wanted.id },
+  });
+  const store = loadedStore(ctx.orgId);
+  const state = store?.modules.get("Contacts");
+  const stored = state?.records.get(person.id);
+  if (!store || !state || !stored) throw new Error("The module is missing.");
+  const rows = new Map(state.records);
+  const account = { module: "Accounts", id: "1" };
+  for (let i = 0; i < many; i++) {
+    const id = String(900_000_000 + i);
+    rows.set(id, { id, fields: { ...stored.fields, id, Account_Name: account } });
+  }
+  store.modules = new Map(store.modules).set("Contacts", { ...state, records: rows });
+  const names = ["Ada Same", "Mr. Ada Same", "ADA  SAME"];
+  const file = serializeCsv(
+    ["Subject", "What_Id", "Who_Id"],
+    names.map((name) => [name, "Wanted", name]),
+  );
+  const preview = await transfers.previewImport(ctx, "Tasks", {
+    name: "tasks.csv",
+    bytes: new TextEncoder().encode(file),
+    charset: "UTF-8",
+  });
+  calls.length = 0;
+  const job = await transfers.runImport(ctx, "Tasks", preview.uploadId, {
+    ...{ mode: "add", ignoreEmptyOnUpdate: false, defaults: [] },
+    mapping: preview.suggestedMapping,
+  });
+  expect(job.rows).toEqual([]);
+  const view = (await records.listViews("Tasks")).find((item) => item.isDefault);
+  const tasks = await records.list("Tasks", { viewId: view?.id ?? "", page: 1, perPage: 10 });
+  const linked = tasks.records.filter(({ fields }) => names.includes(String(fields.Subject)));
+  expect(linked.map(({ fields }) => fields.Who_Id)).toMatchObject(
+    names.map(() => ({ id: person.id })),
+  );
+  expect(calls.filter((call) => call === "get").length).toBeLessThan(50);
+  // One read of the names, 500 of them at a time, and a few questions.
+  expect(calls.filter((call) => call === "list").length).toBeLessThan(150);
+});

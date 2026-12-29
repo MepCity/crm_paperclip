@@ -44,14 +44,14 @@ import {
   PLAIN_NUMBERS,
   parseSourceTime,
   planDependents,
-  shownCell,
   startImport,
   validateMapping,
   writable,
 } from "./import";
 import { type ColumnHint, suggestedFormat, suggestMapping } from "./mapping";
-import { readSourceFile } from "./source-file";
-import { TEXT_CELL } from "./source-table";
+import { shownCell } from "./shown-cell";
+import { readSourceFile, withoutBlank } from "./source-file";
+import { hasReasons, NUMBER_CELL, TEXT_CELL } from "./source-table";
 import {
   createMemoryTransferStore,
   ImportTakenOverError,
@@ -147,6 +147,46 @@ interface ImportSource {
   imageIds?: readonly string[];
   dependents?: DependentSource[];
 }
+/** An upload that is read back is the same as before: JSON makes an object of its cell kinds. */
+const sourceText = (source: ImportSource) =>
+  JSON.stringify(source, (_key, value) => (value instanceof Uint8Array ? [...value] : value));
+/** An older version may have stored cells of spaces alone. */
+const storedUpload = (upload: Upload): Upload => ({
+  ...upload,
+  rows: upload.rows.map((row) => row.map(withoutBlank)),
+  ...(upload.kinds && {
+    kinds: upload.kinds.map((row) => Uint8Array.from(Object.values(row))),
+  }),
+});
+function sourceOf(text: string): ImportSource {
+  const { upload, dependents, ...source } = JSON.parse(text) as ImportSource;
+  return {
+    ...source,
+    upload: storedUpload(upload),
+    ...(dependents
+      ? { dependents: dependents.map((one) => ({ ...one, upload: storedUpload(one.upload) })) }
+      : {}),
+  };
+}
+/** A value of spaces alone that somebody chose for empty cells is no value, as in the file. */
+const withoutBlanks = (settings: ImportSettings): ImportSettings => {
+  const mapping = (items: ImportSettings["mapping"]) =>
+    items.map((item) =>
+      item.replaceEmptyWith === undefined
+        ? item
+        : { ...item, replaceEmptyWith: withoutBlank(item.replaceEmptyWith) },
+    );
+  return {
+    ...settings,
+    mapping: mapping(settings.mapping),
+    defaults: settings.defaults.map((item) => ({ ...item, value: withoutBlank(item.value) })),
+    ...(settings.dependents
+      ? {
+          dependents: settings.dependents.map((one) => ({ ...one, mapping: mapping(one.mapping) })),
+        }
+      : {}),
+  };
+};
 /**
  * Runs imports and exports within the request that asks for them. Their history, results and
  * files are kept by `deps.store` and `deps.files` and outlive the process.
@@ -292,14 +332,14 @@ export function createTransferService(deps: TransferDependencies): TransferServi
       const progress = { part: stored.parts + 1, ...run.progress() };
       const source =
         stored.parts === 0
-          ? JSON.stringify({
+          ? sourceText({
               ctx: who,
               way,
               upload,
               settings,
               ...(imageIds?.length ? { imageIds } : {}),
               ...(dependents?.length ? { dependents } : {}),
-            } satisfies ImportSource)
+            })
           : undefined;
       const keep = (tx?: OrgTransaction) => {
         const writer = { attempt, ...(tx ? { tx } : {}) };
@@ -341,7 +381,7 @@ export function createTransferService(deps: TransferDependencies): TransferServi
       await store.completeImport(ctx, id, "incomplete");
     };
     if (source === undefined || attempt > IMPORT_ATTEMPTS) return end();
-    const left = JSON.parse(source) as ImportSource;
+    const left = sourceOf(source);
     try {
       await working(ctx, "import", id, async () => {
         const records = deps.records(left.ctx, left.way);
@@ -527,10 +567,13 @@ export function createTransferService(deps: TransferDependencies): TransferServi
         file,
         dependent
           ? { ...limits, importRows: limits.importRows * DEPENDENT_IMPORT_ROW_MULTIPLIER }
-          : limits,
+          : // The rows that were not taken come back with a column more, which says why.
+            { ...limits, columns: limits.columns + 1 },
         fields,
         !dependent,
       );
+      if (source.headers.length > limits.columns && !hasReasons(source))
+        throw new AppError("too_many_columns", "Too many columns.");
       if (dependent)
         fields.push({
           apiName: "id",
@@ -570,7 +613,6 @@ export function createTransferService(deps: TransferDependencies): TransferServi
             ? ["Line ID", ...(locale.lineIdAliases ?? [])]
             : [englishLocale.recordIdLabel, locale.recordIdLabel],
         );
-      const fieldOf = new Map(suggested.map(({ column, field }) => [column, field]));
       const uploadId = crypto.randomUUID();
       const uploads = uploadsIn(ctx);
       const related = [...uploads.values()].filter(
@@ -592,6 +634,14 @@ export function createTransferService(deps: TransferDependencies): TransferServi
         at: clock().getTime(),
       });
       const assignmentRules = await deps.assignmentRules?.(ctx, module);
+      const sampleOf = (type?: string) =>
+        rows
+          .slice(0, 5)
+          .map((row, index) =>
+            row.map((text, column) =>
+              shownCell(text, kinds?.[index]?.[column] ?? TEXT_CELL, usual, type).slice(0, 200),
+            ),
+          );
       return copy({
         ...(assignmentRules?.length ? { assignmentRules } : {}),
         uploadId,
@@ -599,18 +649,10 @@ export function createTransferService(deps: TransferDependencies): TransferServi
         charset: file.charset,
         ...about,
         headers,
-        sampleRows: rows
-          .slice(0, 5)
-          .map((row, index) =>
-            row.map((text, column) =>
-              shownCell(
-                text,
-                kinds?.[index]?.[column] ?? TEXT_CELL,
-                usual,
-                typeOf.get(fieldOf.get(column) ?? ""),
-              ).slice(0, 200),
-            ),
-          ),
+        sampleRows: sampleOf(),
+        ...(kinds?.slice(0, 5).some((row) => row.includes(NUMBER_CELL))
+          ? { sampleTexts: sampleOf("text") }
+          : {}),
         rowCount: rows.length,
         columns,
         ...(dependent
@@ -629,7 +671,8 @@ export function createTransferService(deps: TransferDependencies): TransferServi
         defaultMatchField: defaultMatch(module),
       });
     },
-    async runImport(ctx, module, uploadId, settings) {
+    async runImport(ctx, module, uploadId, chosen) {
+      const settings = withoutBlanks(chosen);
       requireImportModule(module);
       const createdBy = await actor(ctx);
       await authorizeImport(ctx, module, settings.mode);

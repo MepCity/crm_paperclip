@@ -12,6 +12,13 @@ export interface ExpandRecurrenceInput {
    * date was missed and counts; any other was no date of the series. Without it none was missed.
    */
   missed?: (wall: string) => boolean;
+  /**
+   * The series may be from before short months had a date and before a start off the rule counted.
+   * It keeps the end it had: a short month without a stored date was none of its dates.
+   */
+  older?: boolean;
+  /** Of an older series: nothing was left to be made when its last date was. */
+  ended?: boolean;
 }
 
 export class UnsupportedRecurrenceError extends Error {
@@ -428,6 +435,28 @@ export function monthlyRuleDay(rrule: string, startDay: number): number | undefi
   return rule.freq === "MONTHLY" && !rule.skipShortMonths ? monthlyDay(rule, startDay) : undefined;
 }
 
+/**
+ * Whether the last short month that was still to come when an older series made its dates has none:
+ * the series is from before short months had one, and goes on without them.
+ */
+function skippedLast(
+  { storedOccurrences = [], missed }: ExpandRecurrenceInput,
+  start: ParsedWallTime,
+  interval: number,
+  monthDay: number,
+): boolean {
+  const months = new Set(storedOccurrences.map((wall) => wall.slice(0, 7)));
+  const last = [...months].sort().at(-1) ?? "";
+  let skipped = false;
+  for (let at = start.year * 12 + start.month - 1; ; at += interval) {
+    const [year, month] = [Math.floor(at / 12), (at % 12) + 1];
+    const days = getDaysInMonth(year, month);
+    const wall = formatWallDateTime(year, month, days, start.hour, start.minute);
+    if (wall.slice(0, 7) > last) return skipped;
+    if (days < monthDay && !missed?.(wall)) skipped = !months.has(wall.slice(0, 7));
+  }
+}
+
 export function expandRecurrence(input: ExpandRecurrenceInput): string[] {
   const start = parseWallDateTime(input.start, "start");
   const windowStart = parseWallDateTime(input.windowStart, "windowStart");
@@ -455,6 +484,8 @@ export function expandRecurrence(input: ExpandRecurrenceInput): string[] {
   const rule = parseRRule(input.rrule);
   const results: string[] = [];
   let generatedCount = 0;
+  const made = input.storedOccurrences?.length ?? 0;
+  if (input.older && input.ended && rule.count !== undefined && made >= rule.count) return results;
 
   if (rule.freq === "DAILY") {
     let step = 0;
@@ -585,18 +616,20 @@ export function expandRecurrence(input: ExpandRecurrenceInput): string[] {
     let m = 0;
     const byMonthDay = monthlyDay(rule, start.day);
 
+    let skipsShort = false;
     const dayOf = (year: number, month: number): number | null => {
       if (rule.monthlyByDay)
         return getNthWeekdayOfMonth(year, month, rule.monthlyByDay.ord, rule.monthlyByDay.weekday);
       if (byMonthDay === undefined) return null;
       const last = getDaysInMonth(year, month);
-      if (rule.skipShortMonths && byMonthDay > last) return null;
+      if ((rule.skipShortMonths || skipsShort) && byMonthDay > last) return null;
       return byMonthDay === -1 ? last : Math.min(byMonthDay, last);
     };
     // As with weeks, a start on another day than the rule's is the first one that COUNT counts.
     // It is no date of the rule: its own record is there already.
     const startsOff = dayOf(start.year, start.month) !== start.day;
-    if (startsOff) generatedCount++;
+    skipsShort = input.older === true && skippedLast(input, start, rule.interval, byMonthDay ?? 0);
+    if (startsOff && !(input.older && ((byMonthDay ?? 0) <= 28 || skipsShort))) generatedCount++;
     const storedMonths = new Map<string, string>();
     let lastStoredMonth = "";
     if ((byMonthDay ?? 0) > 28) {
@@ -613,25 +646,6 @@ export function expandRecurrence(input: ExpandRecurrenceInput): string[] {
     }
 
     const missed = (wall: string) => input.missed?.(wall) ?? false;
-    // Series from before short months were clamped show by a short month they left out although
-    // it was still to come. Up to there no short month was a date of theirs.
-    let clampedFrom = "";
-    if (lastStoredMonth)
-      for (let at = 0; ; at++) {
-        const months = start.year * 12 + (start.month - 1) + at * rule.interval;
-        const [year, month] = [Math.floor(months / 12), (months % 12) + 1];
-        const wall = formatWallDateTime(
-          year,
-          month,
-          dayOf(year, month) ?? 1,
-          start.hour,
-          start.minute,
-        );
-        const key = wall.slice(0, 7);
-        if (key > lastStoredMonth) break;
-        const short = getDaysInMonth(year, month) < (byMonthDay ?? 0);
-        if (short && !storedMonths.has(key) && !missed(wall)) clampedFrom = key;
-      }
 
     while (m < MAX_ITERATIONS) {
       const totalMonths = start.year * 12 + (start.month - 1) + m * rule.interval;
@@ -651,7 +665,7 @@ export function expandRecurrence(input: ExpandRecurrenceInput): string[] {
         const short = getDaysInMonth(year, month) < (byMonthDay ?? 0);
         if (stored) targetDay = Number(stored.slice(8, 10));
         else if (
-          (short && monthKey <= clampedFrom) ||
+          (short && input.older) ||
           !missed(formatWallDateTime(year, month, targetDay, start.hour, start.minute))
         )
           targetDay = null;

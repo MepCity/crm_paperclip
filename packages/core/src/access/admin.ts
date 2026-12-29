@@ -12,7 +12,8 @@ import {
 } from "../errors";
 import { sharedMadeModules } from "../records/fixture/made/service";
 import { MAX_MADE_MODULES } from "../records/made-modules";
-import { type OrgContext, pendingInvitation, withOrg } from "../tenancy";
+import { type OrgContext, type OrgRole, pendingInvitation, withOrg } from "../tenancy";
+import { memberRole } from "../tenancy/member-role";
 import { userNameFor } from "../tenancy/personal-settings";
 import type { Transaction } from "../tenancy/types";
 import { compareText } from "../text";
@@ -52,6 +53,7 @@ import {
   loadAccessState,
   withinOwnRights,
 } from "./rank";
+import { copyRoleShares, roleHasShares, roleReferenced } from "./role-usage";
 import { bumpAccessVersion } from "./seed";
 import { loadPeople, loadTerritories } from "./store";
 import {
@@ -116,6 +118,8 @@ export type MemberAccessRow = {
   name: string;
   email: string;
   isOwner: boolean;
+  /** By the profile, which decides what the member may do. */
+  role: OrgRole;
   profileId: string;
   roleId: string;
   /** The manager; it decides only while the reporting hierarchy is on. */
@@ -780,15 +784,36 @@ async function assertNoPolicyNames(
   if (rows.length) throw new ConflictError(refusal);
 }
 
+async function roleInUse(tx: Transaction, orgId: string, roleId: string): Promise<boolean> {
+  const { rows } = await tx.execute(sql`
+    SELECT EXISTS (SELECT 1 FROM member_access m
+        WHERE m.organization_id = r.organization_id AND m.role_id = r.id)
+      OR ${roleReferenced()} AS used
+    FROM access_roles r WHERE r.organization_id = ${orgId} AND r.id = ${roleId}`);
+  return rows[0]?.used === true;
+}
+
 export async function deleteRole(
   ctx: OrgContext,
-  input: { roleId: string; transferRoleId: string },
+  /** Without `transferRoleId` only a role that nothing uses is deleted. */
+  input: { roleId: string; transferRoleId?: string },
 ): Promise<void> {
-  const values = parseInput(z.object({ roleId: uuid, transferRoleId: uuid }), input);
+  const values = parseInput(z.object({ roleId: uuid, transferRoleId: uuid.optional() }), input);
   await write(ctx, async (tx, actor, state) => {
+    // Whoever shares something with the role right now is waited for, or hears that it is gone.
+    await tx.execute(sql`SELECT 1 FROM access_roles
+      WHERE organization_id = ${ctx.orgId} AND id = ${values.roleId} FOR UPDATE`);
     const row = await loadRole(tx, ctx.orgId, values.roleId);
     if (row.parentRoleId === null) throw new ConflictError("The top role cannot be deleted.");
     assertRoleBelow(actor, state.roles, row.id);
+    // The other role, maybe their own, would open what was never shared with it.
+    if (!actor.administrator && (await roleHasShares(tx, ctx.orgId, row.id)))
+      throw new ConflictError(
+        errorText(
+          "roleHasShares",
+          "Documents, templates or macros are shared with this role. Only an administrator can delete it.",
+        ),
+      );
     await assertNoPolicyNames(
       tx,
       ctx.orgId,
@@ -798,18 +823,24 @@ export async function deleteRole(
         "A security policy is for this role. Change the policy first.",
       ),
     );
-    if (values.transferRoleId === row.id) {
+    if (!values.transferRoleId && (await roleInUse(tx, ctx.orgId, row.id)))
+      throw new ValidationError({
+        transferRoleId: [errorText("chooseReplacementRole", "Choose a replacement role.")],
+      });
+    // What an unused role still has are old invitations.
+    const transferRoleId = values.transferRoleId ?? row.parentRoleId;
+    if (transferRoleId === row.id) {
       throw new ValidationError({ transferRoleId: ["Choose a different role."] });
     }
-    await loadRole(tx, ctx.orgId, values.transferRoleId);
-    assertRoleWithin(actor, state.roles, values.transferRoleId);
-    if (descendantRoleIds(state.roles, row.id).has(values.transferRoleId)) {
+    await loadRole(tx, ctx.orgId, transferRoleId);
+    assertRoleWithin(actor, state.roles, transferRoleId);
+    if (descendantRoleIds(state.roles, row.id).has(transferRoleId)) {
       throw new ValidationError({ transferRoleId: ["Choose a role that is not a subordinate."] });
     }
     const org = { organizationId: ctx.orgId };
     await tx
       .update(schema.memberAccess)
-      .set({ roleId: values.transferRoleId })
+      .set({ roleId: transferRoleId })
       .where(
         and(
           eq(schema.memberAccess.organizationId, org.organizationId),
@@ -818,7 +849,7 @@ export async function deleteRole(
       );
     await tx
       .update(schema.accessRoles)
-      .set({ parentRoleId: values.transferRoleId })
+      .set({ parentRoleId: transferRoleId })
       .where(
         and(
           eq(schema.accessRoles.organizationId, ctx.orgId),
@@ -827,13 +858,14 @@ export async function deleteRole(
       );
     await tx
       .update(schema.invitations)
-      .set({ roleId: values.transferRoleId })
+      .set({ roleId: transferRoleId })
       .where(
         and(
           eq(schema.invitations.organizationId, ctx.orgId),
           eq(schema.invitations.roleId, row.id),
         ),
       );
+    await copyRoleShares(tx, ctx.orgId, row.id, transferRoleId);
     for (const kind of ["role", "role_and_subordinates"] as const) {
       // Re-point group members, dropping the ones that would duplicate an existing member.
       const old = await tx
@@ -858,12 +890,12 @@ export async function deleteRole(
           );
         await tx
           .insert(schema.accessGroupMembers)
-          .values(old.map((m) => ({ ...m, memberId: values.transferRoleId })))
+          .values(old.map((m) => ({ ...m, memberId: transferRoleId })))
           .onConflictDoNothing();
       }
       await tx
         .update(schema.accessSharingRules)
-        .set({ sourceId: values.transferRoleId })
+        .set({ sourceId: transferRoleId })
         .where(
           and(
             eq(schema.accessSharingRules.organizationId, ctx.orgId),
@@ -873,7 +905,7 @@ export async function deleteRole(
         );
       await tx
         .update(schema.accessSharingRules)
-        .set({ targetId: values.transferRoleId })
+        .set({ targetId: transferRoleId })
         .where(
           and(
             eq(schema.accessSharingRules.organizationId, ctx.orgId),
@@ -1463,10 +1495,18 @@ export async function listMemberAccess(ctx: OrgContext): Promise<MemberAccessRow
         profile: schema.users.profile,
         email: schema.users.email,
         profileId: schema.memberAccess.profileId,
+        role: memberRole(),
         roleId: schema.memberAccess.roleId,
         reportsTo: schema.memberAccess.reportsTo,
       })
       .from(schema.memberAccess)
+      .innerJoin(
+        schema.memberships,
+        and(
+          eq(schema.memberships.organizationId, schema.memberAccess.organizationId),
+          eq(schema.memberships.userId, schema.memberAccess.userId),
+        ),
+      )
       .innerJoin(schema.users, eq(schema.users.id, schema.memberAccess.userId))
       .where(eq(schema.memberAccess.organizationId, ctx.orgId))
       .orderBy(asc(schema.users.name), asc(schema.users.id));
@@ -1526,9 +1566,10 @@ export async function setMemberAccess(
     assertPersonWithin(actor, state, values.userId);
     const patch: { profileId?: string; roleId?: string; reportsTo?: string | null } = {};
     let legacy: "admin" | "member" | undefined;
-    if (values.profileId && values.profileId !== current.profileId) {
+    if (values.profileId) {
       const profile = await loadProfile(tx, ctx.orgId, values.profileId);
-      patch.profileId = profile.id;
+      if (profile.id !== current.profileId) patch.profileId = profile.id;
+      // Also for the same profile: an earlier version could leave the role behind it.
       legacy = profile.kind === "administrator" ? "admin" : "member";
     }
     if (values.roleId && values.roleId !== current.roleId) {
@@ -1544,16 +1585,16 @@ export async function setMemberAccess(
       if (values.reportsTo) assertManager(state.people, values.userId, values.reportsTo);
       patch.reportsTo = values.reportsTo;
     }
-    if (Object.keys(patch).length === 0) return;
-    await tx
-      .update(schema.memberAccess)
-      .set(patch)
-      .where(
-        and(
-          eq(schema.memberAccess.organizationId, ctx.orgId),
-          eq(schema.memberAccess.userId, values.userId),
-        ),
-      );
+    if (Object.keys(patch).length)
+      await tx
+        .update(schema.memberAccess)
+        .set(patch)
+        .where(
+          and(
+            eq(schema.memberAccess.organizationId, ctx.orgId),
+            eq(schema.memberAccess.userId, values.userId),
+          ),
+        );
     if (legacy) {
       await tx
         .update(schema.memberships)

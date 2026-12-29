@@ -2,7 +2,7 @@ import type { OrgContext } from "@crm/core";
 import type { PurgedRecord } from "@crm/core/records";
 import { isPicklistHistoryModule } from "@crm/core/records/picklist-history";
 import { getTransferService } from "@/lib/api/transfer-route";
-import { noteSettings } from "./record";
+import { noteSettingList } from "./record";
 
 /**
  * Deletes for good and notes every record by the name it had, those that went with another one
@@ -13,9 +13,9 @@ export async function notingPurge(
   purge: () => Promise<readonly PurgedRecord[]>,
 ): Promise<void> {
   const gone = await purge();
-  await noteSettings(
+  await noteSettingList(
     ctx,
-    ...gone
+    gone
       // The history of a picklist has no entries in the log that would need a name.
       .filter(({ module }) => !isPicklistHistoryModule(module))
       .map(({ module, recordId, name }) => ({

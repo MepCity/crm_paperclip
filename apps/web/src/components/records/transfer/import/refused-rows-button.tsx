@@ -1,11 +1,10 @@
 "use client";
 
-import { serializeCsv } from "@crm/core/transfer/csv";
-import { fitsXlsx, serializeXlsx, XLSX_MIME } from "@crm/core/transfer/xlsx";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useUiTranslations } from "@/i18n/client-provider";
-import { downloadFile, fileBase, refusedRowsTable } from "./issues";
+import { useFormat } from "@/lib/format-context";
+import { downloadFile, refusedRowsFile } from "./issues";
 import type { ImportJob, RefusedRows } from "./types";
 
 /** Downloads the skipped and failed rows as they stood in the file, each with its reason. */
@@ -19,14 +18,21 @@ export function RefusedRowsButton({
   load?: ((job: ImportJob) => Promise<RefusedRows>) | undefined;
 }) {
   const t = useUiTranslations();
+  const format = useFormat();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [missing, setMissing] = useState(0);
   if (!job.refusedKept || !load) return null;
   return (
     <>
       {failed ? (
         <span role="alert" className="text-sm text-danger">
           {t("records.transfer.downloadFailed")}
+        </span>
+      ) : null}
+      {missing ? (
+        <span role="status" className="text-sm">
+          {t("records.transfer.refusedMissing", { count: missing })}
         </span>
       ) : null}
       <Button
@@ -37,18 +43,10 @@ export function RefusedRowsButton({
           setBusy(true);
           setFailed(false);
           try {
-            const [headers = [], ...rows] = refusedRowsTable(await load(job), job, t);
-            const table = [{ cells: headers, bold: true }, ...rows.map((cells) => ({ cells }))];
-            const name = `${fileBase(job)}-${t("records.transfer.refusedSuffix")}`;
-            // A spreadsheet keeps every value as a text, which a CSV file cannot promise. Only a
-            // text that no cell can hold leaves the CSV file as the one that keeps it whole.
-            if (fitsXlsx(table)) {
-              const body = serializeXlsx(t("records.transfer.refusedSheet"), table);
-              downloadFile(`${name}.xlsx`, new Blob([new Uint8Array(body)], { type: XLSX_MIME }));
-            } else {
-              const body = ["\ufeff", serializeCsv(headers, rows)];
-              downloadFile(`${name}.csv`, new Blob(body, { type: "text/csv;charset=utf-8" }));
-            }
+            const refused = await load(job);
+            const { name, type, body } = refusedRowsFile(refused, job, t, format);
+            downloadFile(name, new Blob([body], { type }));
+            setMissing(refused.missing ?? 0);
           } catch {
             setFailed(true);
           } finally {

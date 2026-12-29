@@ -9,6 +9,7 @@ import {
   RELATED_ACTIVITIES,
 } from "../../activity-automation/record-activity";
 import { enteredAlarm } from "../../activity-automation/values";
+import { append } from "../../append";
 import { isAttachmentParent } from "../../attachments/modules";
 import { isAutomationModule } from "../../automation/model";
 import {
@@ -2914,7 +2915,7 @@ export function createFixtureRecordService(
             const writes = activity || mapped ? observed(result) : [];
             const touches = activity ? parentTouches(writes, writeOptions?.sourceTimes) : [];
             if (movedTasks.length)
-              touches.push(...parentTouches(withMovedTasks(writes).slice(writes.length)));
+              append(touches, parentTouches(withMovedTasks(writes).slice(writes.length)));
             if (!mapped && !touches.length) return;
             const apply = () => {
               if (mapped)
@@ -4167,16 +4168,18 @@ export function createFixtureRecordService(
         }),
       );
       const notes = noteHistory(state.history);
-      events.push(
-        ...relatedFilterHistory(previous, state.modules, events, commit, operationId).filter(
+      append(
+        events,
+        relatedFilterHistory(previous, state.modules, events, commit, operationId).filter(
           (event) => event.kind !== "note_added" || !notes.of(event.subject.recordId).length,
         ),
       );
       // The filter above can leave a gap, so counting the events would use a number twice.
       const nextOrdinal = () =>
         events.reduce((next, event) => Math.max(next, event.ordinal + 1), 0);
-      events.push(
-        ...lookupRelationHistory(
+      append(
+        events,
+        lookupRelationHistory(
           previous,
           state.modules,
           events,
@@ -4187,7 +4190,7 @@ export function createFixtureRecordService(
         ),
       );
       if (operation.mechanism === "link")
-        events.push(...linkHistory(previousLinks, state.links, commit, operationId, nextOrdinal()));
+        append(events, linkHistory(previousLinks, state.links, commit, operationId, nextOrdinal()));
       const settling = {
         before: previous,
         after: state.modules,
@@ -4212,8 +4215,9 @@ export function createFixtureRecordService(
         modules: previous,
         recordShares: previousShares,
       });
-      events.push(
-        ...[...lockChanges, ...shareChanges].map(({ module, id, kind, payload }, index) => ({
+      append(
+        events,
+        [...lockChanges, ...shareChanges].map(({ module, id, kind, payload }, index) => ({
           id: randomUUID(),
           schemaVersion: 1 as const,
           stream: { module, recordId: id },
@@ -4980,6 +4984,7 @@ export function createFixtureRecordService(
       { ...values, ...sourced },
       stringFieldNames(bundle),
       bundle.metadata.fields,
+      { ...recordFor(module, input.masterId).fields, ...sourced },
     );
     await loadUploads(module, entered);
     const normalized = withFiles(

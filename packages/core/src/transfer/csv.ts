@@ -193,16 +193,15 @@ export function neutralizeCell(value: string): string {
   return value;
 }
 
-function quoteCell(raw: string): string {
-  const value = neutralizeCell(raw);
-  if (/[",\r\n]/.test(value) || value !== value.trim()) {
+function quoteCell(value: string): string {
+  if (/[",;\t\r\n]/.test(value) || value !== value.trim()) {
     return `"${value.replaceAll('"', '""')}"`;
   }
   return value;
 }
 
 export function serializeRow(cells: readonly string[]): string {
-  return `${cells.map(quoteCell).join(",")}\r\n`;
+  return `${cells.map((cell) => quoteCell(neutralizeCell(cell))).join(",")}\r\n`;
 }
 
 export function serializeCsv(
@@ -211,3 +210,9 @@ export function serializeCsv(
 ): string {
   return [headers, ...rows].map(serializeRow).join("");
 }
+
+/** As `parseCsv` reads it back, without the guard against formulas: for rows of a person's file. */
+export const serializeExactCsv = (
+  headers: readonly string[],
+  rows: readonly (readonly string[])[],
+): string => [headers, ...rows].map((row) => `${row.map(quoteCell).join(",")}\r\n`).join("");

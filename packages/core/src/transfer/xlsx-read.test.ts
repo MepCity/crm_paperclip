@@ -9,7 +9,7 @@ import {
   workbook,
   workbookParts,
 } from "./test-files";
-import { serializeXlsx } from "./xlsx";
+import { serializeXlsx, sourceCell, type XlsxRow } from "./xlsx";
 import { lookOf, readXlsx } from "./xlsx-read";
 
 const limits = { maxColumns: 10, maxRows: 50, unpackedBytes: 1_000_000, characters: 100_000 };
@@ -302,4 +302,105 @@ it("preserves significant source digits so a numeric import can reject precision
     "1000000000000000010000000",
     "10.00000000000000001",
   ]);
+});
+
+describe("the writer as the inverse of the reader", () => {
+  const limits = { maxColumns: 50, maxRows: 5_000, unpackedBytes: 5e7, characters: 5e7 };
+  /** The same numbers every time (mulberry32). */
+  const random = (seed: number) => () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
+  };
+  const read = async (rows: readonly XlsxRow[]) => {
+    const headers = (rows[0]?.cells ?? []).map((_, index) => `C${index}`);
+    return readXlsx(serializeXlsx("Sheet", [{ cells: headers }, ...rows]), limits);
+  };
+
+  it("gives back every text, number and date it was given", async () => {
+    const next = random(1229);
+    const int = (below: number) => Math.floor(next() * below);
+    const digits = (length: number) => Array.from({ length }, () => int(10)).join("");
+    const pieces = [
+      ...["_x0041_", "_x005F_", "_x0041", "_x", "_", "x0007_", "0007_", "\u0007", "\u0000", "\r"],
+      ...["\n", "\t", "\r\n", " ", "&amp;", "<b>", "]]>", '"', "'", "=1+1", "İıŞşĞğÇçÖöÜü", "🎉"],
+      ...["\ud83d", "\ude00", "\ufffe", "\uffff", "+00123", "-0", "1,5", "31.12.2026", "a"],
+    ];
+    const text = () => {
+      const made = Array.from({ length: 1 + int(6) }, () => pieces[int(pieces.length)]).join("");
+      return made.trim() ? made : "a";
+    };
+    const sign = () => ["", "", "-", "+"][int(4)] ?? "";
+    const number = () =>
+      [
+        () => `${sign()}${digits(1 + int(25))}`,
+        () => `00${digits(1 + int(8))}`,
+        () => `${sign()}${1 + int(9)}${digits(int(14))}.${digits(1 + int(20))}`,
+        () => `0.${"0".repeat(int(9))}${digits(1 + int(12))}`,
+        () => `${1 + int(9)}.${digits(3)}E${["+", "-"][int(2)]}${int(25)}`,
+      ][int(5)]?.() ?? "";
+    const date = () => {
+      const day = new Date(Date.UTC(1899, 11, 31) + next() * 8_100 * 365 * 86_400_000);
+      return day.toISOString().slice(0, int(3) ? 19 : 10);
+    };
+    const rows = Array.from({ length: 1_500 }, () => {
+      const cells = Array.from(
+        { length: 6 },
+        (): [string, number] =>
+          [
+            (): [string, number] => [text(), TEXT_CELL],
+            (): [string, number] => [number(), NUMBER_CELL],
+            (): [string, number] => [date(), DATE_CELL],
+            (): [string, number] => ["", TEXT_CELL],
+          ][int(4)]?.() ?? ["", TEXT_CELL],
+      );
+      return [...cells, ["end", TEXT_CELL] as [string, number]];
+    });
+    const first = await read(
+      rows.map((row) => ({ cells: row.map((cell) => sourceCell(...cell)) })),
+    );
+    expect(first.rows).toHaveLength(rows.length);
+    for (const [index, row] of rows.entries())
+      for (const [column, [value, kind]] of row.entries()) {
+        const back = [first.rows[index]?.[column], first.kinds?.[index]?.[column]];
+        // A file may write one number in several ways; its value is what counts the first time.
+        if (kind === NUMBER_CELL && !/^[+-]?\d+$/.test(value))
+          expect([Number(back[0]).toPrecision(14), back[1]]).toEqual([
+            Number(value).toPrecision(14),
+            kind,
+          ]);
+        else expect(back).toEqual([value, kind]);
+      }
+    // What was read once stays as it is, to the last digit.
+    const again = await read(
+      first.rows.map((row, index) => ({
+        cells: row.map((value, column) => sourceCell(value, first.kinds?.[index]?.[column] ?? 0)),
+      })),
+    );
+    expect(again.rows).toEqual(first.rows);
+    expect(again.kinds).toEqual(first.kinds);
+  });
+
+  it("keeps the digits and the days that are easily lost", async () => {
+    const cells: [string, number][] = [
+      ["100.0000000000000001", NUMBER_CELL],
+      ["123456789012345.6789", NUMBER_CELL],
+      ["+00123", NUMBER_CELL],
+      ["-12345678901234567890", NUMBER_CELL],
+      ["2027-01-15T07:45:39", DATE_CELL],
+      ["1900-01-01", DATE_CELL],
+      ["1900-02-28", DATE_CELL],
+      ["1900-03-01T23:59:59", DATE_CELL],
+      ["1850-06-01", DATE_CELL],
+      ["_x0041\u0007", TEXT_CELL],
+    ];
+    const table = await read([{ cells: cells.map((cell) => sourceCell(...cell)) }]);
+    expect(table.rows[0]).toEqual(cells.map(([value]) => value));
+    expect([...(table.kinds?.[0] ?? [])]).toEqual(cells.map(([, kind]) => kind));
+  });
+
+  it("reads a cell of spaces alone as an empty one", async () => {
+    expect((await read([{ cells: ["  ", "a", ""] }])).rows).toEqual([["", "a", ""]]);
+  });
 });

@@ -18,6 +18,14 @@ export interface SourceTable {
 export const lineOf = (table: Pick<SourceTable, "lines">, index: number): number =>
   table.lines?.[index] ?? index + 2;
 
+/** Ends each reason why a row was not taken. It shows nowhere, and nobody types it. */
+export const REASON_END = "\u2063";
+/** Whether the last column holds such reasons and nothing else, whatever it is called. */
+export function hasReasons({ headers, rows }: SourceTable): boolean {
+  const texts = rows.map((row) => row[headers.length - 1]).filter(Boolean);
+  return texts.length > 0 && texts.every((text) => text?.endsWith(REASON_END));
+}
+
 /** Repeated names (the reference CRM repeats some) get " (2)", " (3)", ... */
 export function uniqueHeaders(names: readonly string[]): string[] {
   const used = new Set<string>();

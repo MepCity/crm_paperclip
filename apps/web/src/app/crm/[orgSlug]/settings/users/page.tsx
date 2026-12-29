@@ -50,6 +50,7 @@ export default async function UsersSettingsPage({
     : null;
   const orgFormat = await loadUserFormat(org);
 
+  const rights = new Map(accessData?.[2].map(({ userId, role }) => [userId, role]));
   const groupsByUser: Record<string, string[]> = {};
   for (const group of accessData?.[3] ?? []) {
     for (const member of group.members) {
@@ -79,7 +80,7 @@ export default async function UsersSettingsPage({
           firstName: member.firstName,
           lastName: member.lastName,
           email: member.email,
-          role: member.role,
+          role: rights.get(member.userId) ?? member.role,
           joinedAt: formatDate(member.joinedAt, orgFormat),
         }))}
         currentUserId={org.userId}

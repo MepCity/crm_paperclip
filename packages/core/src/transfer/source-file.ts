@@ -35,8 +35,16 @@ function kindOf(module: TransferModule, name: string, bytes: Uint8Array): Import
   return "csv";
 }
 
+/** A cell of spaces alone is an empty one, as in a spreadsheet; nothing later has to know. */
+export const withoutBlank = (text: string): string => (text.trim() ? text : "");
+
 /** Reads an uploaded file into rows. Every reader stops at the limits instead of cutting off. */
-export async function readSourceFile(
+export async function readSourceFile(...args: Parameters<typeof readFile>): Promise<ReadFile> {
+  const file = await readFile(...args);
+  return { ...file, rows: file.rows.map((row) => row.map(withoutBlank)) };
+}
+
+async function readFile(
   module: TransferModule,
   file: {
     name: string;

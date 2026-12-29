@@ -401,7 +401,10 @@ class Workbook {
     if (type === "b") return [value.trim() === "1" ? "true" : "false", TEXT_CELL];
     // An error such as #N/A is no value.
     if (type === "e" || !value.trim()) return ["", TEXT_CELL];
-    if (type === "d") return [value.trim().replace(/(\.\d+)?Z?$/, ""), DATE_CELL];
+    if (type === "d") {
+      const day = value.trim().replace(/(\.\d+)?Z?$/, "");
+      return [day, /^\d{4}-\d\d-\d\d(?:T\d\d:\d\d:\d\d)?$/.test(day) ? DATE_CELL : TEXT_CELL];
+    }
     const source = value.trim();
     const look = this.looks[style] ?? "plain";
     // Integer cells can be identifiers. Keep leading zeroes and every original digit.

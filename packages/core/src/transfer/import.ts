@@ -1,5 +1,6 @@
 import { LAST_ACTIVITY_TIME, RELATED_ACTIVITIES } from "../activity-automation/record-activity";
 import { alarmValue } from "../activity-automation/values";
+import { append } from "../append";
 import {
   AppError,
   ConflictError,
@@ -12,9 +13,6 @@ import {
 import {
   DEFAULT_ORGANIZATION_TIME_ZONE,
   type FormatOptions,
-  formatDate,
-  formatDateTime,
-  formatNumberInput,
   isRecordDay,
   isValidTimeZone,
   losesNumericDigits,
@@ -37,6 +35,7 @@ import {
   type RecordData,
   type RecordService,
   type RecordWriteOptions,
+  WHOLE_READ_PAGE_SIZE,
 } from "../records/contract";
 import { isFileField, isImageField, isRecordFileId } from "../records/files";
 import { bundleOf } from "../records/fixture/made/store";
@@ -73,7 +72,8 @@ import {
   normalizeKey,
   OPTION_SEPARATOR,
 } from "./mapping";
-import { DATE_CELL, lineOf, NUMBER_CELL, TEXT_CELL } from "./source-table";
+import { shownCell } from "./shown-cell";
+import { DATE_CELL, hasReasons, lineOf, NUMBER_CELL, TEXT_CELL } from "./source-table";
 import {
   type Actor,
   englishLocale,
@@ -379,7 +379,7 @@ function reminderAt(
   })?.storedValue;
 }
 
-/** A typed name without the choices of the module's own salutation that it begins with. */
+/** A typed name without the choice of the module's own salutation that it begins with. */
 function untitled(
   name: string,
   salutation: FieldDefinition,
@@ -390,9 +390,8 @@ function untitled(
       .flatMap((option) => [option.displayValue, option.storedValue, ...labels(option)])
       .map(normalizeKey),
   );
-  const words = name.trim().split(/\s+/);
-  while (words.length > 1 && titles.has(normalizeKey(words[0] ?? ""))) words.shift();
-  return words.join(" ");
+  const [first = "", ...rest] = name.trim().split(/\s+/);
+  return rest.length && titles.has(normalizeKey(first)) ? rest.join(" ") : name;
 }
 export function matchFields(
   metadata: ModuleMetadata,
@@ -449,8 +448,7 @@ async function matching(
   module: string,
   field: string,
   value: string | number,
-  /** Whether every match counts; otherwise more than one is all that has to be known. */
-  every = false,
+  accountId?: string,
 ): Promise<readonly RecordData[]> {
   if (field === "id") {
     try {
@@ -461,18 +459,26 @@ async function matching(
     }
   }
   const view = await definitionOf(records, module).view;
-  const found: RecordData[] = [];
-  for (let page = 1; ; page++) {
-    const { records: matches, moreRecords } = await records.list(module, {
-      viewId: view.id,
-      page,
-      perPage: 100,
-      filters: { field, comparator: "equal", value },
-    });
-    found.push(...matches);
-    if (!every || !moreRecords || !matches.length) return found;
-  }
+  const named = { field, comparator: "equal" as const, value };
+  // More than one match is all that has to be known, never how many.
+  const { records: matches } = await records.list(module, {
+    viewId: view.id,
+    page: 1,
+    perPage: 10,
+    filters: accountId ? { groupOperator: "and", group: [ofAccount(accountId), named] } : named,
+  });
+  return matches;
 }
+const ACCOUNT = "Account_Name";
+const ofAccount = (id: string) => ({
+  field: ACCOUNT,
+  comparator: "equal" as const,
+  value: { module: "Accounts", id },
+});
+const accountOf = ({ fields }: RecordData) => {
+  const account = fields[ACCOUNT];
+  return account && typeof account === "object" && "id" in account ? account.id : undefined;
+};
 class RowError extends Error {
   constructor(
     readonly code: string,
@@ -632,22 +638,6 @@ interface SourceCell {
   format?: ColumnFormat;
 }
 const isNumeric = (field: FieldDefinition) => formatKind(field.dataType) === "number";
-const showsTime = (text: string) => text.length > 10;
-
-/**
- * What an import into a field of `type` reads of a cell, in the person's notation: every digit of
- * a number, with their decimal sign unless the field is for text, which takes it as it stands.
- */
-export function shownCell(text: string, kind: number, usual: FormatOptions, type?: string): string {
-  if (kind === NUMBER_CELL)
-    return /^-?\d+$/.test(text) || (type && formatKind(type) !== "number")
-      ? text
-      : formatNumberInput(Number(text), usual);
-  if (kind !== DATE_CELL) return text;
-  const utc = { ...usual, timeZone: "UTC" };
-  return showsTime(text) ? formatDateTime(`${text}Z`, utc) : formatDate(text, utc);
-}
-
 /** The text of a cell as `convert` reads it, and the notation of its numbers. */
 function readCell(
   field: FieldDefinition,
@@ -711,16 +701,14 @@ async function convert(
     activityReference = false,
     moduleHint,
     idOnly = false,
-    narrow,
+    accountId,
     locale = englishLocale,
   }: {
     activityReference?: boolean;
     moduleHint?: string;
     idOnly?: boolean;
-    /** Picks among matches by the related account; empty keeps all. */
-    narrow?: (
-      candidates: { module: string; id: string }[],
-    ) => Promise<{ module: string; id: string }[]>;
+    /** The related account, which decides among contacts of the same name. */
+    accountId?: string | undefined;
     locale?: TransferLocale;
   } = {},
   optionLabels: (option: PicklistOption) => readonly string[] = () => [],
@@ -775,10 +763,7 @@ async function convert(
     const modules = lookupTargetModules(field);
     if (moduleHint && !modules.includes(moduleHint))
       throw new RowError("invalid_value", "$se_module");
-    let candidates: { module: string; id: string }[] = [];
-    const exact: typeof candidates = [];
-    let hasExactId = false;
-    let incomplete = false;
+    let candidates: { module: string; id: string; ofAccount: boolean }[] = [];
     let unreadable = false;
     for (const module of modules) {
       if (moduleHint && module !== moduleHint) continue;
@@ -795,11 +780,16 @@ async function convert(
         // A name is not a valid id: fall through to the name lookup below.
         ids = [];
       }
+      const own = module === "Contacts" ? accountId : undefined;
+      const add = (matches: readonly RecordData[]) =>
+        candidates.push(
+          ...matches.map((record) => ({
+            ...{ module, id: record.id },
+            ofAccount: own !== undefined && accountOf(record) === own,
+          })),
+        );
       if (ids.length) {
-        const found = ids.map((record) => ({ module, id: record.id }));
-        candidates.push(...found);
-        exact.push(...found);
-        hasExactId = true;
+        add(ids);
         continue;
       }
       if (idOnly) continue;
@@ -811,40 +801,22 @@ async function convert(
       const name = metadata && nameFieldOf(metadata);
       if (name) {
         try {
-          const found = await matching(records, module, name.apiName, raw, Boolean(narrow));
-          const matches = found.length
-            ? found
-            : await fuzzyByName(records, metadata, name.apiName, raw, locale);
-          if (matches === null) {
-            incomplete = true;
-            continue;
-          }
-          const references = matches.map((record) => ({ module, id: record.id }));
-          candidates.push(...references);
-          if (found.length) exact.push(...references);
+          add(await byName(records, metadata, name.apiName, raw, locale, own));
         } catch (error) {
           if (!activityReference || !isAppError(error) || error.code !== "forbidden") throw error;
           unreadable = true;
         }
       }
     }
-    // A truncated module could contain another approximate match for the same name.
-    if (incomplete) {
-      // A name in the missing pages could win when narrowed to the related account.
-      if (narrow && (!hasExactId || exact.length !== 1))
-        throw new RowError("not_found", field.apiName);
-      candidates = exact;
-    }
-    if (candidates.length > 1 && narrow) {
-      const narrowed = await narrow(candidates);
-      if (narrowed.length) candidates = narrowed;
-    }
+    if (candidates.length > 1 && candidates.some((candidate) => candidate.ofAccount))
+      candidates = candidates.filter((candidate) => candidate.ofAccount);
     if (candidates.length !== 1)
       throw new RowError(
         candidates.length ? "multiple_matches" : unreadable ? "permission_denied" : "not_found",
         field.apiName,
       );
-    return candidates[0] ?? null;
+    const [found] = candidates;
+    return found ? { module: found.module, id: found.id } : null;
   }
   return raw;
 }
@@ -881,7 +853,7 @@ async function dependentReference(
         candidates.set(found.id, found);
     }
     if (!candidates.size && name?.views.view && !name.masked)
-      for (const found of (await fuzzyByName(records, metadata, name.apiName, raw, locale)) ?? [])
+      for (const found of await fuzzyByName(records, metadata, name.apiName, raw, locale))
         candidates.set(found.id, found);
     if (candidates.size > 1) throw new RowError("multiple_matches", field.apiName);
     const found = candidates.keys().next().value;
@@ -982,12 +954,56 @@ export async function dependentParentIds(
   return ids;
 }
 
+/** Records by their exact name, else by a similar one; those of the account before all others. */
+async function byName(
+  records: RecordService,
+  metadata: ModuleMetadata,
+  nameField: string,
+  raw: string,
+  locale: TransferLocale,
+  accountId?: string,
+): Promise<readonly RecordData[]> {
+  const module = metadata.apiName;
+  const account = accountId ? visible(metadata, ACCOUNT) && accountId : undefined;
+  const similar = (accountId?: string) =>
+    fuzzyByName(records, metadata, nameField, raw, locale, accountId);
+  if (account) {
+    const own = await matching(records, module, nameField, raw, account);
+    if (own.length) return own;
+    const ownSimilar = await similar(account);
+    if (ownSimilar.length) return ownSimilar;
+  }
+  const found = await matching(records, module, nameField, raw);
+  return found.length ? found : similar();
+}
+const visible = (metadata: ModuleMetadata, name: string) =>
+  metadata.fields.some((field) => field.apiName === name && !isClosed(field));
+
 type NameIndex = Map<string, RecordData[]>;
-const nameIndexes = new WeakMap<RecordService, Map<string, NameIndex | null>>();
-const NAME_INDEX_PAGES = 60;
+/** By the module, whose records have one field for their name. */
+const nameIndexes = new WeakMap<RecordService, Map<string, { field: string; names: NameIndex }>>();
+const bareName = ({ fields }: RecordData, nameField: string) => {
+  const value = fields[nameField];
+  return typeof value === "string"
+    ? normalizeKey(withoutSalutation(value, nameParts(fields)))
+    : undefined;
+};
+function indexName(names: NameIndex, nameField: string, record: RecordData) {
+  const name = bareName(record, nameField);
+  if (name === undefined) return;
+  const same = names.get(name);
+  if (same) same.push(record);
+  else names.set(name, [record]);
+}
+/** A record this import wrote is found by its name like those that were there before. */
+function indexWritten(records: RecordService, module: string, record: RecordData) {
+  const index = nameIndexes.get(records)?.get(module);
+  if (index) indexName(index.names, index.field, record);
+}
 /**
  * Name match ignoring case, diacritics, spacing and the salutation. What a record's salutation is
- * its own fields tell; a typed name is first taken whole, for its first word may be a name.
+ * its own fields tell; a typed name is first taken whole, for its first word may be a name. With
+ * an account only its people are looked at.
  */
 async function fuzzyByName(
   records: RecordService,
@@ -995,71 +1011,70 @@ async function fuzzyByName(
   nameField: string,
   raw: string,
   locale: TransferLocale,
-): Promise<readonly RecordData[] | null> {
+  accountId?: string,
+): Promise<readonly RecordData[]> {
   const module = metadata.apiName;
   if (!normalizeKey(raw)) return [];
-  // One bounded read of the module per import run; names are compared locally.
-  const perService = nameIndexes.get(records) ?? new Map<string, NameIndex | null>();
+  // One read of all names of the module per import run; they are compared locally.
+  const perService = nameIndexes.get(records) ?? new Map();
   nameIndexes.set(records, perService);
-  const key = `${module}:${nameField}`;
-  let index = perService.get(key);
-  if (index === undefined) {
+  let index: NameIndex | undefined = perService.get(module)?.names;
+  if (!index) {
     index = new Map();
     const parts = Object.values(NAME_PART_FIELDS);
     const shown = metadata.fields.filter(({ apiName }) => parts.some((part) => part === apiName));
-    const { view: views } = definitionOf(records, module);
-    const view = await views;
-    for (let page = 1; page <= NAME_INDEX_PAGES; page++) {
+    const view = await definitionOf(records, module).view;
+    for (let page = 1; ; page++) {
       const result = await records.list(module, {
         viewId: view.id,
         page,
-        perPage: 100,
-        fields: [nameField, ...shown.map(({ apiName }) => apiName)],
+        perPage: WHOLE_READ_PAGE_SIZE,
+        fields: [
+          ...new Set([
+            nameField,
+            ...shown.map(({ apiName }) => apiName),
+            ...(visible(metadata, ACCOUNT) ? [ACCOUNT] : []),
+          ]),
+        ],
       });
-      for (const record of result.records) {
-        const value = record.fields[nameField];
-        if (typeof value !== "string") continue;
-        const name = normalizeKey(withoutSalutation(value, nameParts(record.fields)));
-        const same = index.get(name);
-        if (same) same.push(record);
-        else index.set(name, [record]);
-      }
-      if (!result.moreRecords) break;
-      if (page === NAME_INDEX_PAGES || !result.records.length) {
-        // A partial index cannot prove that a normalized name identifies one record.
-        index = null;
-        break;
-      }
+      for (const record of result.records) indexName(index, nameField, record);
+      if (!result.moreRecords || !result.records.length) break;
     }
-    perService.set(key, index);
+    perService.set(module, { field: nameField, names: index });
   }
-  if (index === null) return null;
   const salutation = metadata.fields.find(
     ({ apiName }) => apiName === NAME_PART_FIELDS.salutation && apiName !== nameField,
   );
-  const known =
-    index.get(normalizeKey(raw)) ??
-    (salutation &&
-      index.get(
-        normalizeKey(
-          untitled(raw, salutation, (option) => locale.optionLabels(module, salutation, option)),
-        ),
-      )) ??
-    [];
-  // The names were read once; in a later part of the import somebody may have deleted one.
-  const there: RecordData[] = [];
-  for (const record of known)
-    if (
-      await records.get(module, record.id).then(
-        () => true,
-        (error: unknown) => {
-          if (isAppError(error) && error.code === "not_found") return false;
-          throw error;
-        },
-      )
-    )
-      there.push(record);
-  return there;
+  const names = [normalizeKey(raw)];
+  if (salutation)
+    names.push(
+      normalizeKey(
+        untitled(raw, salutation, (option) => locale.optionLabels(module, salutation, option)),
+      ),
+    );
+  // The names were read once; since then somebody may have deleted, renamed or moved a record.
+  for (const name of new Set(names)) {
+    const known = index.get(name) ?? [];
+    const there = new Map<string, RecordData>();
+    if (accountId) {
+      // Who is with the account now is asked by each of the few ways the name is written.
+      const written = new Set(known.map(({ fields }) => String(fields[nameField])));
+      for (const value of written)
+        for (const record of await matching(records, module, nameField, value, accountId))
+          if (bareName(record, nameField) === name) there.set(record.id, record);
+    } else
+      for (const { id } of known) {
+        if (there.size === 2) break;
+        try {
+          const record = await records.get(module, id);
+          if (bareName(record, nameField) === name) there.set(id, record);
+        } catch (error) {
+          if (!isAppError(error) || error.code !== "not_found") throw error;
+        }
+      }
+    if (there.size) return [...there.values()];
+  }
+  return [];
 }
 function dependentReader(module: TransferModule, plan: DependentPlan) {
   const definitions = new Map(
@@ -1337,21 +1352,23 @@ export async function startImport(
   const createdIds: string[] = [];
   const refused: RefusedRows["rows"] = [];
   let room = REFUSED_CHARACTERS;
+  /** Rows there was no room for. */
+  let missing = 0;
+  // The reasons of the last time make room for the new ones, unless somebody uses the column.
+  const reasons = upload.headers.length - 1;
+  const width =
+    hasReasons(upload) &&
+    !settings.mapping.some(({ column, field }) => column === reasons && field !== null)
+      ? reasons
+      : upload.headers.length;
   /** Keeps a row that was not taken, as long as all of them together are of a reasonable size. */
-  const typeOfColumn = new Map(
-    settings.mapping.map(({ column, field }) => [column, byName.get(field ?? "")?.dataType]),
-  );
   const refuse = (index: number, row: readonly string[]) => {
-    const cells = row.map((text, column) =>
-      shownCell(
-        text,
-        upload.kinds?.[index]?.[column] ?? TEXT_CELL,
-        numberFormat,
-        typeOfColumn.get(column),
-      ),
-    );
-    room -= cells.reduce((sum, text) => sum + text.length + 4, 0);
-    if (room >= 0) refused.push({ row: lineOf(upload, index), cells });
+    const cells = row.slice(0, width);
+    const typed = upload.kinds?.[index]?.subarray(0, width);
+    const kinds = typed?.some((kind) => kind !== TEXT_CELL) ? [...typed] : undefined;
+    room -= cells.reduce((sum, text) => sum + text.length + (kinds ? 6 : 4), 0);
+    if (room < 0) missing++;
+    else refused.push({ row: lineOf(upload, index), cells, ...(kinds && { kinds }) });
   };
   /** What a row says about the mapped fields, before anything is read out of it. */
   const textsOf = (row: readonly string[]) => {
@@ -1632,28 +1649,6 @@ export async function startImport(
             parent.module === "Accounts"
               ? String(parent.id)
               : undefined;
-          const narrow = parentId
-            ? async (candidates: { module: string; id: string }[]) => {
-                const kept: { module: string; id: string }[] = [];
-                for (const candidate of candidates) {
-                  if (candidate.module !== "Contacts") continue;
-                  try {
-                    const account = (await records.get("Contacts", candidate.id)).fields
-                      .Account_Name;
-                    if (
-                      account &&
-                      typeof account === "object" &&
-                      "id" in account &&
-                      account.id === parentId
-                    )
-                      kept.push(candidate);
-                  } catch {
-                    // An unreadable contact cannot be told apart; leave the choice to the caller.
-                  }
-                }
-                return kept;
-              }
-            : undefined;
           const source = readCell(field, value, cells[field.apiName], numberFormat);
           if (upload.module === "Products" && field.apiName === "Tax") {
             values.Tax = importTaxes(value, taxes, field.apiName).map(({ name }) => name);
@@ -1690,7 +1685,7 @@ export async function startImport(
                   (RELATED_ACTIVITIES.has(upload.module) && field.apiName === "Who_Id"),
                 moduleHint: hint,
                 idOnly,
-                narrow,
+                accountId: parentId,
                 locale,
               },
               (option) => locale.optionLabels(upload.module, field, option),
@@ -1886,6 +1881,7 @@ export async function startImport(
           job.counts.createdWithoutLines = (job.counts.createdWithoutLines ?? 0) + 1;
         createdIds.push(result.id);
       }
+      indexWritten(records, upload.module, result);
       use(texts);
     } catch (error) {
       if (!(error instanceof RowError) && !isAppError(error)) throw error;
@@ -1962,7 +1958,7 @@ export async function startImport(
     next = from.next;
     job.counts = { ...from.counts };
     job.rows = [...from.rows];
-    createdIds.push(...from.createdIds);
+    append(createdIds, from.createdIds);
     // What is not stored follows from the rows and their outcomes.
     const outcomes = new Map(
       job.rows.flatMap((row) =>
@@ -1981,6 +1977,7 @@ export async function startImport(
   const snapshot = () => ({
     next,
     room,
+    missing,
     counts: { ...job.counts },
     rows: job.rows.length,
     created: createdIds.length,
@@ -1995,6 +1992,8 @@ export async function startImport(
       allowed.clear();
       definitions.delete(records);
       lineLookups.clear();
+      // Between two parts somebody may have changed what a name stands for.
+      referenceCache.clear();
       if (hasProductFile || upload.module === "Products")
         taxes = (await records.listTaxes?.()) ?? organisationTaxes;
       // Asked for each part: somebody may be erased between two of them.
@@ -2016,7 +2015,7 @@ export async function startImport(
     reset() {
       if (!taken) return;
       taken = false;
-      ({ next, room } = kept);
+      ({ next, room, missing } = kept);
       job.counts = { ...kept.counts };
       job.rows.length = kept.rows;
       createdIds.length = kept.created;
@@ -2043,7 +2042,15 @@ export async function startImport(
       job.undoable = createdIds.length > 0;
       return {
         createdIds,
-        ...(refused.length ? { refused: { headers: upload.headers, rows: refused } } : {}),
+        ...(refused.length || missing
+          ? {
+              refused: {
+                headers: upload.headers.slice(0, width),
+                rows: refused,
+                ...(missing ? { missing } : {}),
+              },
+            }
+          : {}),
       };
     },
   };

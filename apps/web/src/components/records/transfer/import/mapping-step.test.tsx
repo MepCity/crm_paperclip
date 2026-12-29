@@ -252,6 +252,27 @@ test("a column takes the format its values need for the field it fills", async (
   expect(onMappingChange).toHaveBeenLastCalledWith([{ column: 0, field: "Amount" }]);
 });
 
+test("the sample of a number follows the field that is chosen by hand", async () => {
+  const user = userEvent.setup();
+  render(
+    <Harness
+      headers={["Size"]}
+      sampleRows={[["4,5"]]}
+      sampleTexts={[["4.5"]]}
+      requireAllRequired={false}
+      fields={[
+        { apiName: "Amount", label: "Amount", required: false, type: "currency" },
+        { apiName: "Description", label: "Description", required: false, type: "textarea" },
+      ]}
+    />,
+  );
+  expect(screen.getByText("4,5")).toBeTruthy();
+  await choose(user, /CRM field for Size/, "Description");
+  expect(screen.getByText("4.5")).toBeTruthy();
+  await choose(user, /CRM field for Size/, "Amount");
+  expect(screen.getByText("4,5")).toBeTruthy();
+});
+
 test("values of a list are chosen, not typed", async () => {
   const user = userEvent.setup();
   render(

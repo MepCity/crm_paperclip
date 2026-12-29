@@ -1,3 +1,4 @@
+import { append } from "../append";
 import type { FieldDefinition, FieldValue, RecordData } from "../records/contract";
 import { lookupTargetModules } from "../records/contract";
 import { isCpqModule } from "../records/cpq/model";
@@ -88,7 +89,7 @@ export async function chooseRecords(
     return fresh.flatMap((record) => neededRefs(record, fieldsOf(module)));
   };
   let open: Ref[] = [];
-  for (const module of modules) open.push(...take(module, await source.newest(module, limit)));
+  for (const module of modules) append(open, take(module, await source.newest(module, limit)));
   while (open.length) {
     const wanted = new Map<string, Set<string>>();
     for (const { module, id } of open)
@@ -96,7 +97,7 @@ export async function chooseRecords(
         wanted.set(module, (wanted.get(module) ?? new Set()).add(id));
     open = [];
     for (const [module, ids] of wanted)
-      open.push(...take(module, await source.byIds(module, [...ids])));
+      append(open, take(module, await source.byIds(module, [...ids])));
   }
   const here = ({ module, id }: Ref) => chosen.get(module)?.has(id) === true;
   const kept = (value: unknown): unknown => {

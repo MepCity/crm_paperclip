@@ -1,3 +1,8 @@
+import { type FormatOptions, numberSeparators } from "@crm/core/format";
+import { serializeExactCsv } from "@crm/core/transfer/csv";
+import { NUMBER_CELL, REASON_END, uniqueHeaders } from "@crm/core/transfer/source-table";
+import { IMPORT_FILE_LIMITS } from "@crm/core/transfer/types";
+import { fitsXlsx, serializeXlsx, sourceCell, XLSX_MIME } from "@crm/core/transfer/xlsx";
 import { english, type MessageKey } from "@/i18n/catalogs";
 import {
   codeMessage,
@@ -98,7 +103,11 @@ export function issuesCsv(job: ImportJob, t: Translate): string {
 }
 
 /** The rows an import did not take, each with its reasons in a last column. */
-export function refusedRowsTable(refused: RefusedRows, job: ImportJob, t: Translate): string[][] {
+export function refusedRowsTable(
+  refused: RefusedRows,
+  job: ImportJob,
+  t: Translate,
+): { headers: string[]; rows: RefusedRows["rows"] } {
   const reasons = new Map<number, string>();
   for (const row of issueRows(job))
     if (row.outcome !== "warning" && (!row.fileName || row.parentRow !== undefined)) {
@@ -107,10 +116,50 @@ export function refusedRowsTable(refused: RefusedRows, job: ImportJob, t: Transl
       const field = row.fieldLabel ?? row.field;
       reasons.set(row.parentRow ?? row.row, field ? `${why} (${field})` : why);
     }
-  return [
-    [...refused.headers, t("records.transfer.colReason")],
-    ...refused.rows.map(({ row, cells }) => [...cells, reasons.get(row) ?? ""]),
+  return {
+    headers: uniqueHeaders([...refused.headers, t("records.transfer.refusedReason")]),
+    rows: refused.rows.map((entry) => ({
+      ...entry,
+      cells: [...entry.cells, `${reasons.get(entry.row) ?? ""}${REASON_END}`],
+    })),
+  };
+}
+
+/** The file of these rows, which can be uploaded again as it is. */
+export function refusedRowsFile(
+  refused: RefusedRows,
+  job: ImportJob,
+  t: Translate,
+  format: FormatOptions,
+): { name: string; type: string; body: Uint8Array<ArrayBuffer> } {
+  const { headers, rows } = refusedRowsTable(refused, job, t);
+  const table = [
+    { cells: headers, bold: true },
+    ...rows.map(({ cells, kinds }) => ({
+      cells: cells.map((text, column) => sourceCell(text, kinds?.[column])),
+    })),
   ];
+  const name = `${fileBase(job)}-${t("records.transfer.refusedSuffix")}`;
+  // A spreadsheet keeps every value as it was, which a CSV file cannot promise. Only what no cell
+  // can hold, or what makes too large a spreadsheet, leaves the CSV file as the one to upload.
+  if (fitsXlsx(table)) {
+    const body = new Uint8Array(serializeXlsx(t("records.transfer.refusedSheet"), table));
+    if (body.length <= IMPORT_FILE_LIMITS.fileBytes)
+      return { name: `${name}.xlsx`, type: XLSX_MIME, body };
+  }
+  // A date keeps its seconds with the year first, which every import reads; of a number only the
+  // decimal sign is the person's own.
+  const { decimal } = numberSeparators(format);
+  const csv = serializeExactCsv(
+    headers,
+    rows.map(({ cells, kinds }) =>
+      cells.map((text, column) =>
+        kinds?.[column] === NUMBER_CELL ? text.replace(".", decimal) : text,
+      ),
+    ),
+  );
+  const body = new TextEncoder().encode(`\ufeff${csv}`);
+  return { name: `${name}.csv`, type: "text/csv;charset=utf-8", body };
 }
 
 /** The name of the imported file without its ending, safe for a new file. */

@@ -302,6 +302,9 @@ async function makeUpcoming(
     return series.recordModule === "Tasks" ? `${wall.slice(0, 10)}T00:00` : wall;
   };
   const from = fromAt(now);
+  // So many dates are always made ahead: with fewer of them the last one had been made.
+  const madeLast = fromAt(new Date(Math.max(0, ...existing.map((row) => +row.createdAt))));
+  const ahead = existing.filter((row) => row.occursAtWall > madeLast).length;
   let upcoming: string[];
   try {
     upcoming = expandRecurrence({
@@ -310,6 +313,8 @@ async function makeUpcoming(
       windowStart: from > series.startsAtWall ? from : series.startsAtWall,
       windowEnd: `${Number(from.slice(0, 4)) + 60}-01-01T00:00`,
       storedOccurrences: existing.map((row) => row.occursAtWall),
+      older: !series.clampsShortMonths,
+      ended: ahead < UPCOMING_OCCURRENCES,
       missed: (wall) =>
         !existing.some((row) => row.occursAtWall > wall && fromAt(row.createdAt) <= wall),
       // The first occurrence is the user's own record; it does not count as a later one.
@@ -494,8 +499,9 @@ function startOf(
   return [
     {
       change: sql`INSERT INTO activity_series
-        (organization_id, id, record_module, rule, starts_at_wall, template, created_at, updated_at)
-        VALUES (${orgId}::uuid, ${own.id}::uuid, ${module}, ${rule}, ${wall},
+        (organization_id, id, record_module, rule, clamps_short_months, starts_at_wall, template,
+          created_at, updated_at)
+        VALUES (${orgId}::uuid, ${own.id}::uuid, ${module}, ${rule}, true, ${wall},
           ${JSON.stringify(templateOf(metadata, record.fields, timeZone))}::jsonb,
           ${at}::timestamptz, ${at}::timestamptz)`,
       undo: sql`DELETE FROM activity_series WHERE ${seriesRow(own)}`,

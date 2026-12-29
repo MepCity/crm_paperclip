@@ -2,18 +2,22 @@ import { randomUUID } from "node:crypto";
 import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { handleAuthRequest } from "@crm/core";
-import { cloneProfile, listProfiles, updateProfile } from "@crm/core/access";
+import { handleAuthRequest, requireOrgContext, withOrg } from "@crm/core";
+import { cloneProfile, listProfiles, putFieldPermissions, updateProfile } from "@crm/core/access";
 import { type AuditQuery, listAudit, listLogins, recordSettingChanges } from "@crm/core/audit-log";
 import { ForbiddenError, ValidationError } from "@crm/core/errors";
 import { addAccessTestMember, createTestOrganization } from "@crm/core/testing";
+import { sql } from "@crm/db";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { DELETE as deleteRole } from "@/app/crm/v9/settings/roles/[roleId]/route";
 import { POST as createRole, GET as listRoles } from "@/app/crm/v9/settings/roles/route";
 import { getTransferService } from "@/lib/api/transfer-route";
+import { definitionPorts } from "@/lib/definitions/ports";
+import { runStoredReport } from "@/lib/definitions/reports";
 import { getRecordService } from "@/lib/records";
 import { getRecycleBinService } from "@/lib/recycle-bin";
 import { notingPurge } from "./purge";
+import { auditedRecord } from "./readable";
 
 type Organization = Awaited<ReturnType<typeof createTestOrganization>>;
 const origin = new URL(process.env.APP_URL ?? "http://127.0.0.1:3000").origin;
@@ -41,7 +45,7 @@ describe("audit log", () => {
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   const entries = async (query: AuditQuery = {}, ctx = org.ctx) =>
-    (await listAudit(ctx, query)).entries;
+    (await listAudit(ctx, query, auditedRecord(ctx))).entries;
 
   it("redacts lookup-derived target IDs from older settings audit entries", async () => {
     await recordSettingChanges(org.ctx, [
@@ -216,6 +220,22 @@ describe("audit log", () => {
       expect(new Set(history.map(({ targetName }) => targetName))).toEqual(new Set(["Child"]));
     });
 
+    it("notes and erases also after more records than fit into one call", async () => {
+      const total = 150_000;
+      const file = await exported("Leads");
+      await notingPurge(org.ctx, async () =>
+        Array.from({ length: total }, (_, index) => ({
+          ...{ module: "Leads", recordId: `many-${index}`, name: `Name ${index}` },
+        })),
+      );
+      const { rows } = await withOrg(org.ctx, (tx) =>
+        tx.execute(sql`SELECT count(*)::int AS noted FROM audit_log
+          WHERE organization_id = ${org.ctx.orgId} AND target_id LIKE 'many-%'`),
+      );
+      expect(rows).toEqual([{ noted: total }]);
+      expect(await fileOf(file)).toBe("erased");
+    }, 60_000);
+
     it("notes what emptying the bin removed, whatever others did meanwhile", async () => {
       const records = getRecordService(org.ctx);
       await getRecycleBinService(org.ctx).empty();
@@ -223,11 +243,27 @@ describe("audit log", () => {
       await records.delete("Leads", [back.id]);
       const late = await records.create("Contacts", { Last_Name: "Late" });
       const [contacts, leads] = [await exported("Contacts"), await exported("Leads")];
-      await notingPurge(org.ctx, async () => {
-        await getRecycleBinService(org.ctx).restore([await entryOf(back.id)]);
-        await records.delete("Contacts", [late.id]);
-        return getRecycleBinService(org.ctx).empty();
+      const entry = await entryOf(back.id);
+      let finish = () => {};
+      const finished = new Promise<void>((resolve) => {
+        finish = resolve;
       });
+      let begun = () => {};
+      const working = new Promise<void>((resolve) => {
+        begun = resolve;
+      });
+      const others = records.atomically?.(async () => {
+        await getRecycleBinService(org.ctx).restore([entry]);
+        await records.delete("Contacts", [late.id]);
+        begun();
+        await finished;
+      });
+      await working;
+      // It has looked into the bin and waits for its turn while the others are not done.
+      const emptying = notingPurge(org.ctx, () => getRecycleBinService(org.ctx).empty());
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      finish();
+      await Promise.all([others, emptying]);
       expect((await records.get("Leads", back.id)).id).toBe(back.id);
       const noted = await purged();
       expect([noted.includes(late.id), noted.includes(back.id)]).toEqual([true, false]);
@@ -235,7 +271,7 @@ describe("audit log", () => {
     });
   });
 
-  it("names records only to those who may see their module", async () => {
+  it("names records only to those who may read them, field by field", async () => {
     const [standard] = (await listProfiles(org.ctx)).filter(({ kind }) => kind === "standard");
     const clone = await cloneProfile(org.ctx, {
       sourceProfileId: standard?.id ?? "",
@@ -246,44 +282,107 @@ describe("audit log", () => {
     permissions.modules.Leads.view = false;
     await updateProfile(org.ctx, { profileId: clone.id, permissions });
     const reader = await addAccessTestMember(org.ctx, { profile: clone.id });
-    await recordSettingChanges(org.ctx, [
-      ...["Leads", "Contacts"].flatMap((module) => [
-        {
-          ...{ area: "recycle_bin" as const, action: "purged" as const, module },
-          ...{ targetId: `${module}-1`, targetName: "Somebody" },
-        },
-        {
-          ...{ area: "field_masking" as const, action: "revealed" as const, module },
-          ...{ targetId: `${module}-1`, targetName: "Somebody · Phone" },
-        },
-      ]),
-      { area: "tags", action: "created", module: "Leads", targetId: "t1", targetName: "Hot" },
-    ]);
-    const read = async (ctx: typeof org.ctx) =>
-      (await entries({ limit: 5 }, ctx))
-        .map(({ area, module, targetId, targetName }) => [area, module, targetId, targetName])
-        .sort();
-    const contacts = [
-      ["field_masking", "Contacts", "Contacts-1", "Somebody · Phone"],
-      ["recycle_bin", "Contacts", "Contacts-1", "Somebody"],
+    const records = getRecordService(org.ctx);
+    const Owner = reader.ctx.userId;
+    const lead = await records.create("Leads", { Last_Name: "Lead", Company: "Audit", Owner });
+    const own = await records.create("Contacts", { Last_Name: "Own", Phone: "+1 555 0100", Owner });
+    const others = await records.create("Contacts", { Last_Name: "Others", Phone: "+1 555 0101" });
+    const meeting = await records.create("Events", {
+      Event_Title: "Meeting",
+      Meeting_Venue__s: "In-office",
+      Start_DateTime: "2027-01-31T09:00:00.000Z",
+      End_DateTime: "2027-01-31T10:00:00.000Z",
+      Owner,
+    });
+    const revealed = (module: string, targetId: string, name: string) => ({
+      ...{ area: "field_masking" as const, action: "revealed" as const, module, targetId },
+      targetName: `${name} · ${module === "Events" ? "Description" : "Phone"}`,
+    });
+    const purge = (module: string) => ({
+      ...{ area: "recycle_bin" as const, action: "purged" as const, module },
+      ...{ targetId: `${module}-1`, targetName: "Somebody" },
+    });
+    const changes = [
+      revealed("Leads", lead.id, "Lead"),
+      revealed("Contacts", own.id, "Own"),
+      revealed("Contacts", others.id, "Others"),
+      revealed("Events", meeting.id, "Meeting"),
+      purge("Contacts"),
+      purge("Events"),
     ];
-    const setting = ["tags", "Leads", "t1", "Hot"];
-    expect(await read(reader.ctx)).toEqual(
-      [
-        ...contacts,
-        ["field_masking", "Leads", null, null],
-        ["recycle_bin", "Leads", null, null],
-        setting,
-      ].sort(),
-    );
-    expect(await read(org.ctx)).toEqual(
-      [
-        ...contacts,
-        ["field_masking", "Leads", "Leads-1", "Somebody · Phone"],
-        ["recycle_bin", "Leads", "Leads-1", "Somebody"],
-        setting,
-      ].sort(),
-    );
+    // Each at a time of its own, for the order.
+    for (const [index, change] of changes.entries())
+      await recordSettingChanges(org.ctx, [change], new Date(Date.now() + 1_000 * index));
+    const read = async (ctx: typeof org.ctx) =>
+      (await entries({ limit: changes.length }, ctx))
+        .reverse()
+        .map(({ targetId, targetName }) => [targetId, targetName]);
+    // What is gone cannot be asked for its access any more.
+    const hidden = [null, null];
+    expect(await read(reader.ctx)).toEqual([
+      hidden,
+      [own.id, "Own · Phone"],
+      hidden,
+      [meeting.id, "Meeting · Description"],
+      hidden,
+      hidden,
+    ]);
+    expect(await read(org.ctx)).toEqual(changes.map((one) => [one.targetId, one.targetName]));
+
+    await putFieldPermissions(org.ctx, {
+      profileId: clone.id,
+      module: "Contacts",
+      fields: ["Full_Name", "Last_Name"].map((field) => ({ field, access: "hidden" })),
+    });
+    const again = () => requireOrgContext(reader.headers, org.org.slug);
+    expect((await read(await again()))[1]).toEqual([own.id, null]);
+
+    // A name in one piece holds only the parts its reader may see.
+    await records.update("Contacts", own.id, { First_Name: "Hidden" });
+    await putFieldPermissions(org.ctx, {
+      profileId: clone.id,
+      module: "Contacts",
+      fields: [{ field: "First_Name", access: "hidden" }],
+    });
+    expect((await read(await again()))[1]).toEqual([own.id, "Own · Phone"]);
+  });
+
+  it("names a report whose values were uncovered to those who may open it", async () => {
+    const [standard] = (await listProfiles(org.ctx)).filter(({ kind }) => kind === "standard");
+    const clone = await cloneProfile(org.ctx, {
+      sourceProfileId: standard?.id ?? "",
+      name: "Security and reports",
+    });
+    const permissions = structuredClone(clone.permissions);
+    permissions.admin.userManagement = true;
+    permissions.modules.Leads.view = false;
+    await updateProfile(org.ctx, { profileId: clone.id, permissions });
+    const reader = await addAccessTestMember(org.ctx, { profile: clone.id });
+    const url = new URL(process.env.DATABASE_URL ?? "");
+    [url.username, url.password] = ["crm_app", "test-runtime"];
+    vi.stubEnv("CRM_DATABASE_URL", url.toString());
+    const { reports } = await definitionPorts();
+    for (const module of ["Contacts", "Leads"] as const) {
+      const report = await reports.create(
+        org.ctx,
+        {
+          ...{ module, name: `Every one of ${module}`, description: "", folder: "Sales" },
+          ...{ columns: ["Full_Name"], criteria: null, grouping: [], aggregates: [], sort: null },
+        },
+        { idempotencyKey: module },
+      );
+      if (!report.ok) throw new Error(report.error.code);
+      await runStoredReport(org.ctx, report.value.id, { uncovered: true });
+    }
+    const names = (await entries({ limit: 50 }, reader.ctx)).map(({ targetName }) => targetName);
+    expect(names).toContain("Every one of Contacts");
+    expect(names).not.toContain("Every one of Leads");
+    // The page of a report opens with the right to view reports only.
+    permissions.features.reports.view = false;
+    await updateProfile(org.ctx, { profileId: clone.id, permissions });
+    const now = await requireOrgContext(reader.headers, org.ctx.orgSlug);
+    const denied = (await entries({ limit: 50 }, now)).map(({ targetName }) => targetName);
+    expect(denied).not.toContain("Every one of Contacts");
   });
 
   it("stays inside the organization and closed to members without the right", async () => {

@@ -139,11 +139,8 @@ const TOOLS: Readonly<Record<AdminTool, Tool>> = {
           users: memberCount,
           used: memberCount > 0,
         })),
-    async remove(ctx, { id }) {
-      const role = (await listRoles(ctx)).find((entry) => entry.id === id);
-      // Only unused roles come here; what still names one goes to the role above it.
-      await deleteRole(ctx, { roleId: id, transferRoleId: role?.parentRoleId ?? "" });
-    },
+    // Without a replacement the service refuses a role that somebody got in the meantime.
+    remove: (ctx, { id }) => deleteRole(ctx, { roleId: id }),
   },
   profiles: {
     permission: { admin: "userManagement" },

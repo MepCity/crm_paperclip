@@ -706,7 +706,7 @@ export class InventoryTemplateStore {
           user: sql`select ${orgId}, ${id}, user_id, ${canEdit} from memberships
             where organization_id = ${orgId} and user_id = ${target}`,
           role: sql`select ${orgId}, ${id}, id, ${canEdit} from access_roles
-            where organization_id = ${orgId} and id = ${target}`,
+            where organization_id = ${orgId} and id = ${target} for key share`,
           group: sql`select ${orgId}, ${id}, id, ${canEdit} from access_groups
             where organization_id = ${orgId} and id = ${target}`,
         }[type];

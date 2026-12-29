@@ -1,4 +1,5 @@
 import { type SQL, sql } from "drizzle-orm";
+import { roleReferenced } from "../access/role-usage";
 import { type OrgContext, pendingInvitation, withOrg } from "../tenancy";
 import type { AdminTool } from "./unused";
 
@@ -40,27 +41,7 @@ const queries: Readonly<Record<AdminTool, (orgId: string) => SQL>> = {
     FROM report_definitions r WHERE r.organization_id = ${org} AND r.deleted_at IS NULL`,
   roles: (org) => sql`
     SELECT r.id::text, r.created_by, r.created_at, r.modified_by, r.updated_at AS modified_at,
-      (EXISTS (SELECT 1 FROM access_roles c
-          WHERE c.organization_id = r.organization_id AND c.parent_role_id = r.id)
-        OR EXISTS (SELECT 1 FROM invitations
-          WHERE invitations.organization_id = r.organization_id AND invitations.role_id = r.id
-            AND ${pendingInvitation(new Date())})
-        OR EXISTS (SELECT 1 FROM access_group_members g
-          WHERE g.organization_id = r.organization_id AND g.member_id = r.id
-            AND g.member_kind IN ('role', 'role_and_subordinates'))
-        OR EXISTS (SELECT 1 FROM access_sharing_rules s
-          WHERE s.organization_id = r.organization_id
-            AND ((s.source_id = r.id AND s.source_kind <> 'group')
-              OR (s.target_id = r.id AND s.target_kind <> 'group')))
-        OR EXISTS (SELECT 1 FROM security_policies s
-          WHERE s.organization_id = r.organization_id
-            AND s.assignees @> jsonb_build_array(jsonb_build_object('id', r.id)))
-        OR EXISTS (SELECT 1 FROM email_template_shares t
-          WHERE t.organization_id = r.organization_id AND t.role_id = r.id)
-        OR EXISTS (SELECT 1 FROM inventory_template_shares t
-          WHERE t.organization_id = r.organization_id AND t.role_id = r.id)
-        OR EXISTS (SELECT 1 FROM macro_shares t
-          WHERE t.organization_id = r.organization_id AND t.role_id = r.id)) AS referenced
+      ${roleReferenced()} AS referenced
     FROM access_roles r WHERE r.organization_id = ${org}`,
   profiles: (org) => sql`
     SELECT p.id::text, p.created_by, p.created_at, p.modified_by, p.updated_at AS modified_at,

@@ -1715,6 +1715,31 @@ describe("second round of real-data import behaviour", () => {
     expect(rowCount).toBe(await s.records.count("Campaigns", { viewId: "all-campaigns" }));
   });
 
+  it("takes at most one salutation off a typed name", async () => {
+    const s = setup();
+    const named = await s.records.create("Contacts", { First_Name: "Dr", Last_Name: "T001" });
+    const other = await s.records.create("Contacts", { Last_Name: "T001" });
+    const account = await s.records.create("Accounts", { Account_Name: "A" });
+    const deal = (Contact_Name: string) => ({
+      ...{ Deal_Name: Contact_Name, Closing_Date: "2026-12-01", Stage: "Qualification" },
+      ...{ Account_Name: account.id, Contact_Name },
+    });
+    const job = await s.run("Deals", ["Mr. Dr T001", "Dr T001", "Mr. T001"].map(deal));
+    expect(job.rows).toEqual([]);
+    const view = (await s.records.listViews("Deals")).find((item) => item.isDefault);
+    const { records } = await s.records.list("Deals", {
+      viewId: view?.id ?? "",
+      page: 1,
+      perPage: 10,
+    });
+    const linked = records.map(({ fields }) => [fields.Deal_Name, fields.Contact_Name]);
+    expect(Object.fromEntries(linked)).toMatchObject({
+      "Mr. Dr T001": { id: named.id },
+      "Dr T001": { id: named.id },
+      "Mr. T001": { id: other.id },
+    });
+  });
+
   it("sees everybody of the same name before it picks the one of the account", async () => {
     const s = setup();
     const accounts = await Promise.all(

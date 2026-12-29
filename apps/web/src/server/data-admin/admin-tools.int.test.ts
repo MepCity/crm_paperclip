@@ -1,12 +1,13 @@
-import { createInvitation, revokeInvitation } from "@crm/core";
+import { createInvitation, revokeInvitation, withOrg } from "@crm/core";
 import { cloneProfile, createRole, getProfile, listProfiles, listRoles } from "@crm/core/access";
 import { type Criterion, listDeletions, readStorage } from "@crm/core/data-admin";
 import { createRecordPersistence, installRecordPersistence } from "@crm/core/records/persistence";
 import { addAccessTestMember, createTestOrganization } from "@crm/core/testing";
-import { closeDb, createDb, type Database } from "@crm/db";
+import { closeDb, createDb, type Database, sql } from "@crm/db";
 import { createRecordStoreRepository } from "@crm/db/record-store";
 import { createTenantDatabase } from "@crm/db/tenancy";
-import { afterAll, beforeAll, expect, it, vi } from "vitest";
+import { Pool } from "pg";
+import { afterAll, beforeAll, expect, it, onTestFinished, vi } from "vitest";
 import { getAutomationRules } from "@/lib/automation";
 import { definitionPorts } from "@/lib/definitions/ports";
 import { getRecordService } from "@/lib/records";
@@ -188,4 +189,42 @@ it("refuses criteria that do not belong to the feature", async () => {
   await expect(findUnused(ctx, "roles", never)).rejects.toMatchObject({ code: "validation" });
   await expect(findUnused(ctx, "users", never)).rejects.toMatchObject({ code: "validation" });
   await expect(deleteUnused(ctx, "views", [], ["x"])).rejects.toMatchObject({ code: "validation" });
+});
+
+it("keeps a role that somebody is invited to while unused roles are deleted", async () => {
+  const { ctx } = await createTestOrganization();
+  const observer = new Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
+  onTestFinished(() => observer.end());
+  const top = (await listRoles(ctx)).find(({ parentRoleId }) => parentRoleId === null);
+  const role = await createRole(ctx, { name: "Quiet", parentRoleId: top?.id ?? "" });
+  const waiting = async (count: number) => {
+    await vi.waitFor(
+      async () => {
+        const { rows } = await observer.query(`SELECT count(*)::int AS total FROM pg_stat_activity
+          WHERE datname = current_database() AND wait_event_type = 'Lock'`);
+        expect(rows[0]?.total).toBe(count);
+      },
+      { timeout: 10_000, interval: 50 },
+    );
+  };
+  const holder = await observer.connect();
+  await holder.query("BEGIN");
+  await holder.query("SELECT 1 FROM organizations WHERE id = $1 FOR NO KEY UPDATE", [ctx.orgId]);
+  // Both wait for this lock; the invitation is first in line.
+  const invitation = createInvitation(ctx, {
+    email: "late@example.test",
+    role: "member",
+    roleId: role.id,
+  });
+  await waiting(1);
+  const deletion = deleteUnused(ctx, "roles", noUsers, [role.id]);
+  await waiting(2);
+  await holder.query("COMMIT");
+  holder.release();
+  await invitation;
+  expect(await deletion).toMatchObject({ deleted: [], kept: [{ name: "Quiet" }] });
+  const { rows } = await withOrg(ctx, (tx) =>
+    tx.execute(sql`SELECT role_id FROM invitations WHERE organization_id = ${ctx.orgId}`),
+  );
+  expect(rows).toEqual([{ role_id: role.id }]);
 });

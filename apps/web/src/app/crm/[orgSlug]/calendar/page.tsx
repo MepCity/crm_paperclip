@@ -1,4 +1,4 @@
-import { getCompanyCalendar, shiftOf } from "@crm/core";
+import { getCompanyCalendar, getOrganizationTimeZone, shiftOf } from "@crm/core";
 import { getCalendarPreferenceRepository } from "@crm/core/definitions/runtime";
 import { zonedDay } from "@crm/core/format";
 import { MandatoryFieldsGate } from "@/components/records/form/mandatory-fields-gate";
@@ -59,6 +59,7 @@ export default async function CalendarPage({
             initialPreferences={preferences}
             businessHours={hours}
             holidays={holidays}
+            seriesTimeZone={await getOrganizationTimeZone(context.orgId)}
           />
         </MandatoryFieldsGate>
       </ApiProvider>

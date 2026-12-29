@@ -1,3 +1,5 @@
+import { DATE_CELL, NUMBER_CELL } from "./source-table";
+
 /** A small spreadsheet writer: one sheet, typed cells, no formulas. Runs in browser and server. */
 
 export type XlsxCell =
@@ -6,11 +8,17 @@ export type XlsxCell =
   | number
   | boolean
   /** `YYYY-MM-DD` or `YYYY-MM-DDTHH:mm:ss`, already in the time zone it should show. */
-  | { date: string };
+  | { date: string }
+  /** Its digits as they are; a JavaScript number does not hold all of them. */
+  | { number: string };
 export interface XlsxRow {
   cells: readonly XlsxCell[];
   bold?: boolean;
 }
+
+/** The cell that `readXlsx` reads as this text and kind. */
+export const sourceCell = (text: string, kind?: number): XlsxCell =>
+  kind === NUMBER_CELL ? { number: text } : kind === DATE_CELL ? { date: text } : text;
 
 const CRC_TABLE = Uint32Array.from({ length: 256 }, (_, index) => {
   let value = index;
@@ -89,16 +97,19 @@ export function zip(
   return result;
 }
 
-/** `_x0007_` stands for a character; a text that itself looks like one has its `_` written so. */
+/** `_x0007_` stands for a character. */
 const escaped = (character: string) =>
   `_x${character.charCodeAt(0).toString(16).toUpperCase().padStart(4, "0")}_`;
 
+/** XML 1.0 forbids these, turns a carriage return into a line feed, and UTF-8 has no half pair. */
+const UNWRITABLE =
+  "[\\u0000-\\u0008\\u000b-\\u001f\\ufffe\\uffff]|[\\ud800-\\udbff](?![\\udc00-\\udfff])|(?<![\\ud800-\\udbff])[\\udc00-\\udfff]";
+/** Also the `_` of a text that would itself look like such a character once it is written. */
+const TO_ESCAPE = new RegExp(`_(?=x[0-9a-f]{4}(?:_|${UNWRITABLE}))|${UNWRITABLE}`, "gi");
+
 const escapeXml = (value: string) =>
   value
-    .replace(/_(?=x[0-9a-f]{4}_)/gi, escaped)
-    // XML 1.0 forbids these, and turns a carriage return into a line feed.
-    // biome-ignore lint/suspicious/noControlCharactersInRegex: exactly these.
-    .replace(/[\u0000-\u0008\u000b-\u001f\ufffe\uffff]/g, escaped)
+    .replace(TO_ESCAPE, escaped)
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
@@ -138,11 +149,20 @@ function cellXml(cell: XlsxCell, ref: string, bold: boolean): string {
     return Number.isFinite(cell) ? `<c r="${ref}" s="${base}"><v>${cell}</v></c>` : "";
   if (typeof cell === "boolean")
     return `<c r="${ref}" s="${base}" t="b"><v>${cell ? 1 : 0}</v></c>`;
+  if (typeof cell === "object" && "number" in cell)
+    return /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(cell.number)
+      ? `<c r="${ref}" s="${base}"><v>${cell.number}</v></c>`
+      : cellXml(cell.number, ref, bold);
   if (typeof cell === "object") {
     const time = Date.parse(cell.date.length === 10 ? `${cell.date}T00:00:00Z` : `${cell.date}Z`);
     if (Number.isFinite(time)) {
-      const serial = (time - Date.UTC(1899, 11, 30)) / DAY_MS;
-      return `<c r="${ref}" s="${base + (cell.date.length === 10 ? 1 : 2)}"><v>${serial}</v></c>`;
+      const style = base + (cell.date.length === 10 ? 1 : 2);
+      const days = (time - Date.UTC(1899, 11, 30)) / DAY_MS;
+      // Spreadsheets count a 29 February 1900 that never was, and no day before that year.
+      const serial = days < 61 ? days - 1 : days;
+      return serial < 0
+        ? `<c r="${ref}" s="${style}" t="d"><v>${cell.date}</v></c>`
+        : `<c r="${ref}" s="${style}"><v>${serial}</v></c>`;
     }
     return cellXml(cell.date, ref, bold);
   }

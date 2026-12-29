@@ -923,6 +923,8 @@
     "no": "Hayır",
     "createFieldType": "{column} için alan türü",
     "downloadRefused": "Atlanan ve başarısız satırları indir (XLSX)",
+    "refusedReason": "Aktarılmama nedeni",
+    "refusedMissing": "Aktarılmayan {count} satır daha var; saklanamadığı için bu dosyada yok.",
     "refusedSheet": "Satırlar",
     "refusedSuffix": "aktarilmayanlar",
     "applyFilter": "Filtre Uygula",
