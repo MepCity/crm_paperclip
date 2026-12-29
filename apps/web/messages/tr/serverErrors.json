@@ -107,6 +107,7 @@
     "supportedParent": "Desteklenen bir üst kayıt seçin.",
     "supportedUltimateParent": "Desteklenen bir en üst kayıt seçin.",
     "attachmentStorageFixed": "Ekin depolama türü değiştirilemez.",
+    "attachmentWithoutContent": "Dosya eki, içeriği olmadan oluşturulamaz. Dosyayı kaydın üzerinden yükleyin ya da $type alanı link, $link_url alanı adres olan bir bağlantı ekleyin.",
     "chooseFileOrLink": "Dosya veya bağlantı seçin.",
     "nonnegativeByteSize": "Sıfır veya daha büyük bir bayt boyutu seçin.",
     "linkAttachmentUrl": "Yalnızca bağlantı eklerinin URL’si olabilir.",

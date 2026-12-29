@@ -291,6 +291,17 @@ describe("creating and updating", () => {
     expect(more.refused).toMatch(/100/);
   }, 120_000);
 
+  it("refuses an attachment without its content, and keeps links", async () => {
+    const [lead] = (await create("Leads", [{ Last_Name: "Ek", Company: "X" }])).results;
+    const Parent_Id = { module: "Leads", id: lead.id };
+    const file = { File_Name: "teklif.pdf", Size: "10", Parent_Id };
+    const refused = await create("Attachments", [file]);
+    expect(refused.refused).toContain("$link_url");
+    const url = "https://example.test/teklif.pdf";
+    const link = { File_Name: url, Size: "0", Parent_Id, $type: "link", $link_url: url };
+    expect((await create("Attachments", [link])).results[0].id).toBeTruthy();
+  });
+
   it("stores nothing twice when a call is repeated with its key", async () => {
     const count = async () =>
       (

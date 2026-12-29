@@ -113,10 +113,30 @@ describe("Attachments record contract", () => {
     ).toBe(false);
     expect((await service.list("Attachments", listQuery)).records).toEqual([]);
   });
+  it("makes no file attachment without its content", async () => {
+    const { service } = make();
+    const parent = await lead(service);
+    for (const input of [
+      file("Leads", parent.id),
+      { ...file("Leads", parent.id), $type: null },
+      { File_Name: "a.pdf", Size: "10", Parent_Id: { module: "Leads", id: parent.id } },
+    ])
+      await expect(service.create("Attachments", input)).rejects.toMatchObject({
+        fieldErrors: { File_Name: [expect.stringContaining("without its content")] },
+      });
+    const made = await service.create("Attachments", file("Leads", parent.id), {
+      attachedFile: true,
+    });
+    await expect(
+      service.create("Attachments", file("Leads", parent.id), { cloneFrom: made.id }),
+    ).rejects.toBeInstanceOf(ValidationError);
+  });
   it("excludes ready Attachments from discovery and rejects child merges", async () => {
     const { service, lifecycle } = make();
     const parent = await lead(service);
-    const attachment = await service.create("Attachments", file("Leads", parent.id));
+    const attachment = await service.create("Attachments", file("Leads", parent.id), {
+      attachedFile: true,
+    });
     lifecycle.publish(attachment.id, published);
     const linked = await service.create("Attachments", link("Leads", parent.id));
     expect((await service.get("Attachments", attachment.id)).id).toBe(attachment.id);
@@ -196,7 +216,9 @@ describe("Attachments record contract", () => {
                 ? { Subject: "Synthetic", Status: "New", Case_Origin: "Phone" }
                 : { Subject: "Synthetic" },
       );
-      const attachment = await service.create("Attachments", file(module, parent.id));
+      const attachment = await service.create("Attachments", file(module, parent.id), {
+        attachedFile: true,
+      });
       lifecycle.publish(attachment.id, published);
       expect((await service.get("Attachments", attachment.id)).id).toBe(attachment.id);
       const other = make();
@@ -204,7 +226,7 @@ describe("Attachments record contract", () => {
         NotFoundError,
       );
       await expect(
-        other.service.create("Attachments", file(module, parent.id)),
+        other.service.create("Attachments", file(module, parent.id), { attachedFile: true }),
       ).rejects.toBeInstanceOf(ValidationError);
       await expect(other.service.delete("Attachments", [attachment.id])).rejects.toBeInstanceOf(
         NotFoundError,
@@ -272,17 +294,19 @@ describe("Attachments record contract", () => {
     const { service } = make();
     const parent = await lead(service);
     for (const module of ["Calls", "Attachments", "Unknown"]) {
-      await expect(service.create("Attachments", file(module, parent.id))).rejects.toBeInstanceOf(
-        ValidationError,
-      );
+      await expect(
+        service.create("Attachments", file(module, parent.id), { attachedFile: true }),
+      ).rejects.toBeInstanceOf(ValidationError);
     }
-    await expect(service.create("Attachments", file("Leads", "missing"))).rejects.toBeInstanceOf(
-      ValidationError,
-    );
+    await expect(
+      service.create("Attachments", file("Leads", "missing"), { attachedFile: true }),
+    ).rejects.toBeInstanceOf(ValidationError);
     for (const field of ["File_Name", "Size", "Parent_Id"]) {
       const input = { ...file("Leads", parent.id) };
       delete input[field];
-      await expect(service.create("Attachments", input)).rejects.toBeInstanceOf(ValidationError);
+      await expect(
+        service.create("Attachments", input, { attachedFile: true }),
+      ).rejects.toBeInstanceOf(ValidationError);
     }
     for (const extra of <RecordInput[]>[
       { File_Name: "x".repeat(101) },
@@ -293,14 +317,16 @@ describe("Attachments record contract", () => {
       { $type: "other" },
     ]) {
       await expect(
-        service.create("Attachments", file("Leads", parent.id, extra)),
+        service.create("Attachments", file("Leads", parent.id, extra), { attachedFile: true }),
       ).rejects.toBeInstanceOf(ValidationError);
     }
   });
   it("hides pending from get, list, search and exposes only ready public fields", async () => {
     const { service, lifecycle } = make();
     const parent = await lead(service);
-    const record = await service.create("Attachments", file("Leads", parent.id));
+    const record = await service.create("Attachments", file("Leads", parent.id), {
+      attachedFile: true,
+    });
     expect(record.fields.$state).toBeUndefined();
     expect(lifecycle.isReady(record.id)).toBe(false);
     expect(lifecycle.mediaType(record.id)).toBeNull();
@@ -369,11 +395,17 @@ describe("Attachments record contract", () => {
     const parent = await lead(service);
     const other = await lead(service, "Other");
     const note = await service.create("Notes", { Parent_Id: { module: "Leads", id: parent.id } });
-    const direct = await service.create("Attachments", file("Leads", parent.id));
+    const direct = await service.create("Attachments", file("Leads", parent.id), {
+      attachedFile: true,
+    });
     lifecycle.publish(direct.id, published);
-    const nested = await service.create("Attachments", file("Notes", note.id));
+    const nested = await service.create("Attachments", file("Notes", note.id), {
+      attachedFile: true,
+    });
     lifecycle.publish(nested.id, { ...published, storageKey: "note-key" });
-    const pending = await service.create("Attachments", file("Leads", parent.id));
+    const pending = await service.create("Attachments", file("Leads", parent.id), {
+      attachedFile: true,
+    });
     const retained = await service.create("Attachments", link("Leads", other.id));
     await expect(service.delete("Leads", [parent.id, "missing"])).rejects.toBeInstanceOf(
       NotFoundError,
@@ -415,12 +447,16 @@ describe("Attachments record contract", () => {
   it("keeps cleanup intents across store replacements and rolls back failed cascades", async () => {
     const { service, lifecycle, context, purge } = make();
     const parent = await lead(service);
-    const first = await service.create("Attachments", file("Leads", parent.id));
+    const first = await service.create("Attachments", file("Leads", parent.id), {
+      attachedFile: true,
+    });
     lifecycle.publish(first.id, published);
     await service.delete("Attachments", [first.id]);
     expect(lifecycle.cleanupIntents()).toEqual([]);
     await purge();
-    const second = await service.create("Attachments", file("Leads", parent.id));
+    const second = await service.create("Attachments", file("Leads", parent.id), {
+      attachedFile: true,
+    });
     lifecycle.publish(second.id, { ...published, storageKey: "second-key" });
     const expected = [{ attachmentId: first.id, storageKey: "opaque-key" }];
     expect(lifecycle.cleanupIntents()).toEqual(expected);
@@ -453,7 +489,9 @@ describe("Attachments record contract", () => {
       },
     });
     const parent = await lead(service);
-    const attachment = await service.create("Attachments", file("Leads", parent.id));
+    const attachment = await service.create("Attachments", file("Leads", parent.id), {
+      attachedFile: true,
+    });
     lifecycle.publish(attachment.id, published);
     rejectHistory = true;
     await expect(service.delete("Leads", [parent.id])).rejects.toThrow("History unavailable");
@@ -489,7 +527,9 @@ describe("Attachments record contract", () => {
         Campaign: { module: "Campaigns", id: campaign.id },
         [module === "Leads" ? "Lead" : "Contact"]: { module, id: parent.id },
       });
-      const attachment = await service.create("Attachments", file(module, parent.id));
+      const attachment = await service.create("Attachments", file(module, parent.id), {
+        attachedFile: true,
+      });
       lifecycle.publish(attachment.id, published);
       await service.delete(module, [parent.id]);
       expect(lifecycle.cleanupIntents()).toEqual([]);
@@ -508,12 +548,16 @@ describe("Attachments record contract", () => {
     const { service, lifecycle, purge } = make();
     const parent = await lead(service);
     const note = await service.create("Notes", { Parent_Id: { module: "Leads", id: parent.id } });
-    const child = await service.create("Attachments", file("Notes", note.id));
+    const child = await service.create("Attachments", file("Notes", note.id), {
+      attachedFile: true,
+    });
     lifecycle.publish(child.id, published);
     await service.delete("Notes", [note.id]);
     expect(lifecycle.cleanupIntents()).toEqual([]);
     await expect(service.get("Attachments", child.id)).rejects.toBeInstanceOf(NotFoundError);
-    const direct = await service.create("Attachments", file("Leads", parent.id));
+    const direct = await service.create("Attachments", file("Leads", parent.id), {
+      attachedFile: true,
+    });
     lifecycle.publish(direct.id, published);
     await service.delete("Attachments", [direct.id]);
     expect(lifecycle.cleanupIntents()).toEqual([]);
@@ -538,8 +582,12 @@ describe("Attachments record contract", () => {
               ).records.find((row) => row.fields.Locked__s !== true),
             );
       const note = await service.create("Notes", { Parent_Id: { module, id: parent.id } });
-      const direct = await service.create("Attachments", file(module, parent.id));
-      const nested = await service.create("Attachments", file("Notes", note.id));
+      const direct = await service.create("Attachments", file(module, parent.id), {
+        attachedFile: true,
+      });
+      const nested = await service.create("Attachments", file("Notes", note.id), {
+        attachedFile: true,
+      });
       lifecycle.publish(direct.id, published);
       lifecycle.publish(nested.id, published);
       await service.delete(module, [parent.id]);
@@ -564,9 +612,13 @@ describe("Attachments record contract", () => {
       const note = await service.create("Notes", {
         Parent_Id: { module, id: requireValue(duplicate).id },
       });
-      const direct = await service.create("Attachments", file(module, requireValue(duplicate).id));
+      const direct = await service.create("Attachments", file(module, requireValue(duplicate).id), {
+        attachedFile: true,
+      });
       lifecycle.publish(direct.id, published);
-      const nested = await service.create("Attachments", file("Notes", note.id));
+      const nested = await service.create("Attachments", file("Notes", note.id), {
+        attachedFile: true,
+      });
       lifecycle.publish(nested.id, published);
       await service.merge(module, {
         masterId: requireValue(master).id,
@@ -593,9 +645,11 @@ describe("Attachments record contract", () => {
     const second = make();
     const parent = await lead(first.service);
     await expect(
-      second.service.create("Attachments", file("Leads", parent.id)),
+      second.service.create("Attachments", file("Leads", parent.id), { attachedFile: true }),
     ).rejects.toBeInstanceOf(ValidationError);
-    const attachment = await first.service.create("Attachments", file("Leads", parent.id));
+    const attachment = await first.service.create("Attachments", file("Leads", parent.id), {
+      attachedFile: true,
+    });
     first.lifecycle.publish(attachment.id, published);
     await expect(second.service.get("Attachments", attachment.id)).rejects.toBeInstanceOf(
       NotFoundError,

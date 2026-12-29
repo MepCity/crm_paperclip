@@ -104,11 +104,15 @@ describe("system filter related history", () => {
     const options = { now: () => new Date(period.from) };
     const service = createFixtureRecordService(ctx, options);
     const parent = await service.create("Leads", { Last_Name: "Parent", Company: "Synthetic" });
-    const attachment = await service.create("Attachments", {
-      Parent_Id: { module: "Leads", id: parent.id },
-      File_Name: "example.pdf",
-      Size: "12",
-    });
+    const attachment = await service.create(
+      "Attachments",
+      {
+        Parent_Id: { module: "Leads", id: parent.id },
+        File_Name: "example.pdf",
+        Size: "12",
+      },
+      { attachedFile: true },
+    );
     const count = (action: "added" | "deleted") =>
       service.count("Leads", {
         viewId: "all-leads",
@@ -164,11 +168,15 @@ describe("system filter related history", () => {
     await service.delete("Notes", [note.id]);
     expect(await stream("note_added")).toHaveLength(0);
 
-    const attachment = await service.create("Attachments", {
-      Parent_Id: { module: "Leads", id: parent.id },
-      File_Name: "tombstone.pdf",
-      Size: "12",
-    });
+    const attachment = await service.create(
+      "Attachments",
+      {
+        Parent_Id: { module: "Leads", id: parent.id },
+        File_Name: "tombstone.pdf",
+        Size: "12",
+      },
+      { attachedFile: true },
+    );
     expect(await stream("attachment_added")).toHaveLength(0);
     service.attachmentLifecycle.publish(attachment.id, {
       storageKey: "opaque-key",
@@ -196,11 +204,15 @@ describe("system filter related history", () => {
       Note_Content: "Body",
     });
     const publish = async (ref: { module: string; id: string }, file: string) => {
-      const a = await service.create("Attachments", {
-        Parent_Id: ref,
-        File_Name: file,
-        Size: "1",
-      });
+      const a = await service.create(
+        "Attachments",
+        {
+          Parent_Id: ref,
+          File_Name: file,
+          Size: "1",
+        },
+        { attachedFile: true },
+      );
       service.attachmentLifecycle.publish(a.id, {
         storageKey: `k${file.replace(/\W/g, "")}`,
         checksum: "c",
@@ -239,11 +251,15 @@ describe("system filter related history", () => {
       Parent_Id: { module: "Leads", id: parent.id },
       Note_Content: "Body",
     });
-    const a = await service.create("Attachments", {
-      Parent_Id: { module: "Notes", id: note.id },
-      File_Name: "nested.pdf",
-      Size: "1",
-    });
+    const a = await service.create(
+      "Attachments",
+      {
+        Parent_Id: { module: "Notes", id: note.id },
+        File_Name: "nested.pdf",
+        Size: "1",
+      },
+      { attachedFile: true },
+    );
     service.attachmentLifecycle.publish(a.id, {
       storageKey: "knested",
       checksum: "c",

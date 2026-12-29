@@ -130,18 +130,26 @@ describe("recoverable fixture record deletion contract", () => {
     const tag = await service.tags.createTag("Leads", { name: "Before" });
     const removedTag = await service.tags.createTag("Leads", { name: "Removed" });
     await service.tags.addTags("Leads", parent.id, [tag.id, removedTag.id]);
-    const direct = await service.create("Attachments", {
-      Parent_Id: { module: "Leads", id: parent.id },
-      File_Name: "file.txt",
-      Size: "3",
-      $type: "file",
-    });
-    const nested = await service.create("Attachments", {
-      Parent_Id: { module: "Notes", id: note.id },
-      File_Name: "nested.txt",
-      Size: "3",
-      $type: "file",
-    });
+    const direct = await service.create(
+      "Attachments",
+      {
+        Parent_Id: { module: "Leads", id: parent.id },
+        File_Name: "file.txt",
+        Size: "3",
+        $type: "file",
+      },
+      { attachedFile: true },
+    );
+    const nested = await service.create(
+      "Attachments",
+      {
+        Parent_Id: { module: "Notes", id: note.id },
+        File_Name: "nested.txt",
+        Size: "3",
+        $type: "file",
+      },
+      { attachedFile: true },
+    );
     const lifecycle = createFixtureAttachmentLifecycle(ctx);
     lifecycle.publish(direct.id, {
       storageKey: "direct",
@@ -298,11 +306,15 @@ describe("recoverable fixture record deletion contract", () => {
   it("keeps empty selection inert and only queues blob cleanup on permanent purge", async () => {
     const { service, ctx } = make();
     const parent = await lead(service);
-    const file = await service.create("Attachments", {
-      Parent_Id: { module: "Leads", id: parent.id },
-      File_Name: "retained.txt",
-      Size: "3",
-    });
+    const file = await service.create(
+      "Attachments",
+      {
+        Parent_Id: { module: "Leads", id: parent.id },
+        File_Name: "retained.txt",
+        Size: "3",
+      },
+      { attachedFile: true },
+    );
     const lifecycle = createFixtureAttachmentLifecycle(ctx);
     lifecycle.publish(file.id, {
       storageKey: "retained",
@@ -580,11 +592,15 @@ describe("recoverable fixture record deletion contract", () => {
     const lifecycle = createFixtureAttachmentLifecycle(ctx);
     const files = [];
     for (const parent of [a, b]) {
-      const file = await service.create("Attachments", {
-        Parent_Id: { module: "Leads", id: parent.id },
-        File_Name: "shared.txt",
-        Size: "3",
-      });
+      const file = await service.create(
+        "Attachments",
+        {
+          Parent_Id: { module: "Leads", id: parent.id },
+          File_Name: "shared.txt",
+          Size: "3",
+        },
+        { attachedFile: true },
+      );
       lifecycle.publish(file.id, {
         storageKey: "shared",
         checksum: "hash",

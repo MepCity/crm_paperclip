@@ -632,12 +632,16 @@ describe("Attachments HTTP handlers", () => {
       await post(deps, id, form({ attachmentUrl: `https://example.test/doc/${index}` }));
     await post(deps, other, form({ attachmentUrl: "https://example.test/other" }));
     await post(foreign, foreignId, form({ attachmentUrl: "https://example.test/foreign" }));
-    await deps.records.create("Attachments", {
-      File_Name: "pending.pdf",
-      Size: "10",
-      Parent_Id: { module: "Leads", id },
-      $type: "file",
-    });
+    await deps.records.create(
+      "Attachments",
+      {
+        File_Name: "pending.pdf",
+        Size: "10",
+        Parent_Id: { module: "Leads", id },
+        $type: "file",
+      },
+      { attachedFile: true },
+    );
 
     const count = vi.spyOn(deps.records, "count");
     const list = vi.spyOn(deps.records, "list");
@@ -760,12 +764,16 @@ describe("Attachments HTTP handlers", () => {
   it("hides pending attachments from the list and the download until published", async () => {
     const deps = setup();
     const id = await lead(deps);
-    const pending = await deps.records.create("Attachments", {
-      File_Name: "staged.pdf",
-      Size: "10",
-      Parent_Id: { module: "Leads", id },
-      $type: "file",
-    });
+    const pending = await deps.records.create(
+      "Attachments",
+      {
+        File_Name: "staged.pdf",
+        Size: "10",
+        Parent_Id: { module: "Leads", id },
+        $type: "file",
+      },
+      { attachedFile: true },
+    );
     const parent = { module: "Leads", recordId: id };
     expect(deps.lifecycle.isReady(pending.id)).toBe(false);
     expect((await call(deps, parent)).status).toBe(204);

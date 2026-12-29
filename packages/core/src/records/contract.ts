@@ -667,6 +667,8 @@ export interface RecordWriteOptions {
   sourceTimes?: { createdTime?: string; modifiedTime?: string; lastActivityTime?: string };
   /** Internal identifier of the import that owns the lock, including during its undo. */
   importJobId?: string;
+  /** Create only: the upload that makes this attachment stores its content right after. */
+  attachedFile?: true;
   /** Create only. Import a manual lock in the same write as the record. */
   sourceLocked?: true;
   /** Source audit actors resolved by an import. The history entry still uses the writer. */

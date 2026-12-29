@@ -255,12 +255,16 @@ describe("restart", () => {
     });
     const tag = await records.tags.createTag("Leads", { name: "Hot", color: null });
     await records.tags.addTags("Leads", created.id, [tag.id]);
-    const file = await records.create("Attachments", {
-      File_Name: "a.pdf",
-      Size: "3",
-      Parent_Id: { module: "Notes", id: note.id },
-      $type: "file",
-    });
+    const file = await records.create(
+      "Attachments",
+      {
+        File_Name: "a.pdf",
+        Size: "3",
+        Parent_Id: { module: "Notes", id: note.id },
+        $type: "file",
+      },
+      { attachedFile: true },
+    );
     await createFixtureAttachmentLifecycle(ctx).publish(file.id, {
       storageKey: "key",
       checksum: "sum",

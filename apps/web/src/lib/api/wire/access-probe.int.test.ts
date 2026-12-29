@@ -358,12 +358,16 @@ describe("access security probe (MEP-1468)", () => {
         $link_url: url,
       });
     }
-    await records.create("Attachments", {
-      File_Name: "pending.pdf",
-      Size: "10",
-      Parent_Id: { module: "Leads", id: ids.rep },
-      $type: "file",
-    });
+    await records.create(
+      "Attachments",
+      {
+        File_Name: "pending.pdf",
+        Size: "10",
+        Parent_Id: { module: "Leads", id: ids.rep },
+        $type: "file",
+      },
+      { attachedFile: true },
+    );
     const visible = await call(
       "attachments",
       rep,

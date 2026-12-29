@@ -107,6 +107,7 @@
     "supportedParent": "Choose a supported parent record.",
     "supportedUltimateParent": "Choose a supported ultimate parent record.",
     "attachmentStorageFixed": "The attachment storage type cannot be changed.",
+    "attachmentWithoutContent": "A file attachment cannot be created without its content. Upload the file to the record, or create a link with $type link and $link_url.",
     "chooseFileOrLink": "Choose file or link.",
     "nonnegativeByteSize": "Choose a nonnegative byte size.",
     "linkAttachmentUrl": "Only link attachments have a URL.",

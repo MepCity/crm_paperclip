@@ -188,7 +188,10 @@ function base(module: string, own: Record<string, string>): RecordInput {
       Service_Name: ref("Services__s", own.Services__s ?? ""),
       Appointment_Start_Time: when,
     },
-    Attachments: { File_Name: "f.txt", Size: "1", Parent_Id: lead },
+    Attachments: {
+      ...{ File_Name: "f", Size: "0", Parent_Id: lead },
+      ...{ $type: "link", $link_url: "https://example.test/f" },
+    },
     Calls: {
       Subject: "S",
       Call_Type: "Outbound",

@@ -7086,6 +7086,15 @@ export function createFixtureRecordService(
         webformRecordsCreated++;
       }
       assertModuleWritable(module);
+      if (module === "Attachments" && input.$type !== "link" && !createOpts?.attachedFile)
+        throw new ValidationError({
+          File_Name: [
+            errorText(
+              "attachmentWithoutContent",
+              "A file attachment cannot be created without its content. Upload the file to the record, or create a link with $type link and $link_url.",
+            ),
+          ],
+        });
       if (createOpts?.idempotencyKey) {
         const moduleState = moduleStore(module);
         const existingId = moduleState.idempotencyMap?.get(createOpts.idempotencyKey);

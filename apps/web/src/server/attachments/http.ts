@@ -411,9 +411,10 @@ export async function attachFile(
     $type: "file",
     ...(audit?.owner === undefined ? {} : { Owner: audit.owner }),
   };
-  const { id } = audit
-    ? await deps.records.create("Attachments", input, audit.options)
-    : await deps.records.create("Attachments", input);
+  const { id } = await deps.records.create("Attachments", input, {
+    ...audit?.options,
+    attachedFile: true,
+  });
   const blobKey = { orgId: deps.ctx.orgId, attachmentId: id };
   try {
     const result = await deps.blobs.stage(
