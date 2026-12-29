@@ -4,7 +4,12 @@ import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getDb } from "../database";
 import { ConflictError, ForbiddenError, ValidationError } from "../errors";
-import { acceptInvitation, createInvitation, requireOrgContext } from "../tenancy";
+import {
+  acceptInvitation,
+  changeMemberRole,
+  createInvitation,
+  requireOrgContext,
+} from "../tenancy";
 import {
   addAccessTestMember,
   createStandardManagerUser,
@@ -229,6 +234,28 @@ describe("profiles", () => {
       .from(schema.memberships)
       .where(eq(schema.memberships.userId, member.user.id));
     expect(row?.role).toBe("member");
+  });
+
+  it("gives the members and invitations of a deleted profile the role of the new one", async () => {
+    const s = await setup();
+    const clone = await admin.cloneProfile(s.ctx, {
+      sourceProfileId: s.standardId,
+      name: "Promoted",
+    });
+    const moved = await addAccessTestMember(s.ctx, { profile: clone.id });
+    const other = await addAccessTestMember(s.ctx);
+    await admin.deleteProfile(s.ctx, {
+      profileId: clone.id,
+      replacementProfileId: s.administratorId,
+    });
+    const ctx = await requireOrgContext(moved.headers, s.ctx.orgSlug);
+    expect((await getAccessSnapshot(ctx)).profileKind).toBe("administrator");
+    expect(ctx.role).toBe("admin");
+    expect((await requireOrgContext(other.headers, s.ctx.orgSlug)).role).toBe("member");
+    // Taking the role back takes the profile back as well.
+    await changeMemberRole(s.ctx, { userId: moved.user.id, role: "member" });
+    const after = await requireOrgContext(moved.headers, s.ctx.orgSlug);
+    expect((await getAccessSnapshot(after)).profileKind).toBe("standard");
   });
 
   it("requires a replacement only for invitations that can still be accepted", async () => {
