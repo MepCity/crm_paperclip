@@ -32,6 +32,7 @@ beforeEach(() => {
   mocks.session.mockResolvedValue({ orgId: "test-org", userId: "test-admin", role: "admin" });
   mocks.service.mockReturnValue(mocks);
   mocks.list.mockResolvedValue({ entries: [], total: 0 });
+  mocks.empty.mockResolvedValue([]);
 });
 
 test("read reauthorizes and passes supported criteria and paging to the org-bound service", async () => {

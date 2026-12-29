@@ -92,20 +92,3 @@ export async function recordAuditEvents(
       };
     });
 }
-
-/** The recycle bin's entries as they are now; `ids` null means all of them. */
-export async function deletedRecordNames(
-  ctx: OrgContext,
-  ids: readonly string[] | null,
-): Promise<{ module: string; id: string; recordId: string; name: string }[]> {
-  await openRecordStore(ctx);
-  const deletions = readyStore(ctx, () => new Date())?.deletions;
-  if (!deletions) return [];
-  const chosen = ids ? ids.flatMap((id) => deletions.get(id) ?? []) : [...deletions.values()];
-  return chosen.map(({ entry: { module, id, recordId, name } }) => ({
-    module,
-    id,
-    recordId,
-    name,
-  }));
-}
