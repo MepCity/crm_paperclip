@@ -52,6 +52,7 @@ import {
   loadAccessState,
   withinOwnRights,
 } from "./rank";
+import { roleReferenced } from "./role-usage";
 import { bumpAccessVersion } from "./seed";
 import { loadPeople, loadTerritories } from "./store";
 import {
@@ -782,11 +783,21 @@ async function assertNoPolicyNames(
   if (rows.length) throw new ConflictError(refusal);
 }
 
+async function roleInUse(tx: Transaction, orgId: string, roleId: string): Promise<boolean> {
+  const { rows } = await tx.execute(sql`
+    SELECT EXISTS (SELECT 1 FROM member_access m
+        WHERE m.organization_id = r.organization_id AND m.role_id = r.id)
+      OR ${roleReferenced()} AS used
+    FROM access_roles r WHERE r.organization_id = ${orgId} AND r.id = ${roleId}`);
+  return rows[0]?.used === true;
+}
+
 export async function deleteRole(
   ctx: OrgContext,
-  input: { roleId: string; transferRoleId: string },
+  /** Without `transferRoleId` only a role that nothing uses is deleted. */
+  input: { roleId: string; transferRoleId?: string },
 ): Promise<void> {
-  const values = parseInput(z.object({ roleId: uuid, transferRoleId: uuid }), input);
+  const values = parseInput(z.object({ roleId: uuid, transferRoleId: uuid.optional() }), input);
   await write(ctx, async (tx, actor, state) => {
     const row = await loadRole(tx, ctx.orgId, values.roleId);
     if (row.parentRoleId === null) throw new ConflictError("The top role cannot be deleted.");
@@ -800,18 +811,24 @@ export async function deleteRole(
         "A security policy is for this role. Change the policy first.",
       ),
     );
-    if (values.transferRoleId === row.id) {
+    if (!values.transferRoleId && (await roleInUse(tx, ctx.orgId, row.id)))
+      throw new ValidationError({
+        transferRoleId: [errorText("chooseReplacementRole", "Choose a replacement role.")],
+      });
+    // What an unused role still has are old invitations.
+    const transferRoleId = values.transferRoleId ?? row.parentRoleId;
+    if (transferRoleId === row.id) {
       throw new ValidationError({ transferRoleId: ["Choose a different role."] });
     }
-    await loadRole(tx, ctx.orgId, values.transferRoleId);
-    assertRoleWithin(actor, state.roles, values.transferRoleId);
-    if (descendantRoleIds(state.roles, row.id).has(values.transferRoleId)) {
+    await loadRole(tx, ctx.orgId, transferRoleId);
+    assertRoleWithin(actor, state.roles, transferRoleId);
+    if (descendantRoleIds(state.roles, row.id).has(transferRoleId)) {
       throw new ValidationError({ transferRoleId: ["Choose a role that is not a subordinate."] });
     }
     const org = { organizationId: ctx.orgId };
     await tx
       .update(schema.memberAccess)
-      .set({ roleId: values.transferRoleId })
+      .set({ roleId: transferRoleId })
       .where(
         and(
           eq(schema.memberAccess.organizationId, org.organizationId),
@@ -820,7 +837,7 @@ export async function deleteRole(
       );
     await tx
       .update(schema.accessRoles)
-      .set({ parentRoleId: values.transferRoleId })
+      .set({ parentRoleId: transferRoleId })
       .where(
         and(
           eq(schema.accessRoles.organizationId, ctx.orgId),
@@ -829,7 +846,7 @@ export async function deleteRole(
       );
     await tx
       .update(schema.invitations)
-      .set({ roleId: values.transferRoleId })
+      .set({ roleId: transferRoleId })
       .where(
         and(
           eq(schema.invitations.organizationId, ctx.orgId),
@@ -860,12 +877,12 @@ export async function deleteRole(
           );
         await tx
           .insert(schema.accessGroupMembers)
-          .values(old.map((m) => ({ ...m, memberId: values.transferRoleId })))
+          .values(old.map((m) => ({ ...m, memberId: transferRoleId })))
           .onConflictDoNothing();
       }
       await tx
         .update(schema.accessSharingRules)
-        .set({ sourceId: values.transferRoleId })
+        .set({ sourceId: transferRoleId })
         .where(
           and(
             eq(schema.accessSharingRules.organizationId, ctx.orgId),
@@ -875,7 +892,7 @@ export async function deleteRole(
         );
       await tx
         .update(schema.accessSharingRules)
-        .set({ targetId: values.transferRoleId })
+        .set({ targetId: transferRoleId })
         .where(
           and(
             eq(schema.accessSharingRules.organizationId, ctx.orgId),

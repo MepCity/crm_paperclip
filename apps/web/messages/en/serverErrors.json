@@ -191,6 +191,7 @@
     "recordLockedForApproval": "This record is locked while an approval is pending.",
     "checkFields": "Check the highlighted fields.",
     "chooseReplacementProfile": "Choose a replacement profile.",
+    "chooseReplacementRole": "Choose a replacement role.",
     "chooseDifferentProfile": "Choose a different profile.",
     "schemaStale": "The schema changed. Refresh metadata before retrying.",
     "recordLockedDelete": "cannot delete record that is not approved yet",
