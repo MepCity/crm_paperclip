@@ -367,6 +367,133 @@ describe("profiles", () => {
     expect(rows).toEqual([{ role_id: s.managerId, level: "view" }]);
   });
 
+  /** Something made by the owner and shared with the role, for every kind of share. */
+  const shareEverything = (s: Awaited<ReturnType<typeof setup>>, roleId: string) => {
+    const [org, by] = [s.ctx.orgId, s.ctx.userId];
+    const made = {
+      document_shares: sql`INSERT INTO document_nodes (organization_id, kind, name, created_by, modified_by)
+        VALUES (${org}, 'folder', 'Shared', ${by}, ${by}) RETURNING id`,
+      email_template_shares: sql`INSERT INTO email_templates (organization_id, module, name, status, visibility, created_by, modified_by)
+        VALUES (${org}, 'Leads', 'Shared', 'active', 'shared', ${by}, ${by}) RETURNING id`,
+      inventory_template_shares: sql`INSERT INTO inventory_templates (organization_id, module, name, definition, visibility, created_by)
+        VALUES (${org}, 'Quotes', 'Shared', '{}', 'shared', ${by}) RETURNING id`,
+      macro_shares: sql`INSERT INTO macros (organization_id, module, name, actions, visibility, created_by)
+        VALUES (${org}, 'Leads', 'Shared', '[]', 'shared', ${by}) RETURNING id`,
+    };
+    return ROLE_COLUMNS.flatMap(({ table, shared }) =>
+      shared
+        ? [
+            {
+              table,
+              share: () =>
+                withOrg(s.ctx, async (tx) => {
+                  const { rows } = await tx.execute(made[table as keyof typeof made]);
+                  const what =
+                    { document_shares: "node_id", macro_shares: "macro_id" }[table] ??
+                    "template_id";
+                  const more = table === "document_shares" ? sql`'admin', ${by}` : null;
+                  await tx.execute(sql`INSERT INTO ${sql.identifier(table)}
+                    (organization_id, ${sql.identifier(what)}, role_id${more ? sql`, level, created_by` : sql``})
+                    VALUES (${org}, ${rows[0]?.id}, ${roleId}${more ? sql`, ${more}` : sql``})`);
+                }),
+              roles: async () =>
+                (
+                  await withOrg(s.ctx, (tx) =>
+                    tx.execute(
+                      sql`SELECT role_id FROM ${sql.identifier(table)} WHERE organization_id = ${org}`,
+                    ),
+                  )
+                ).rows.map(({ role_id }) => role_id),
+            },
+          ]
+        : [],
+    );
+  };
+
+  it("leaves it to administrators to hand over what is shared with a role", async () => {
+    const s = await setup();
+    const profile = await admin.cloneProfile(s.ctx, {
+      sourceProfileId: s.standardId,
+      name: "People",
+    });
+    const permissions = structuredClone(profile.permissions);
+    permissions.admin.userManagement = true;
+    await admin.updateProfile(s.ctx, { profileId: profile.id, permissions });
+    const { ctx } = await addAccessTestMember(s.ctx, { profile: profile.id, role: "Manager" });
+    const below = () => admin.createRole(s.ctx, { name: "Below", parentRoleId: s.managerId });
+    const unshared = await below();
+    await admin.deleteRole(ctx, { roleId: unshared.id, transferRoleId: s.managerId });
+    for (const index of [0, 1, 2, 3]) {
+      const role = await below();
+      const one = shareEverything(s, role.id)[index];
+      await one?.share();
+      for (const transferRoleId of [undefined, s.managerId])
+        await expect(
+          admin.deleteRole(ctx, { roleId: role.id, ...(transferRoleId && { transferRoleId }) }),
+          one?.table,
+        ).rejects.toMatchObject({ messageKey: "roleHasShares" });
+      expect(await one?.roles()).toEqual([role.id]);
+      await admin.deleteRole(s.ctx, { roleId: role.id, transferRoleId: s.managerId });
+      expect(await one?.roles()).toEqual([s.managerId]);
+    }
+  });
+
+  /** Runs a statement on another connection, and `work` until that waits; then both finish. */
+  const whileHeld = async (statement: string, values: unknown[], work: () => Promise<unknown>) => {
+    const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
+    const holder = await pool.connect();
+    try {
+      await holder.query("BEGIN");
+      await holder.query(statement, values);
+      const done = work().catch((error: unknown) => error);
+      const { rows } = await holder.query("SELECT pg_backend_pid() AS pid");
+      await expect
+        .poll(async () => {
+          const waiting = await pool.query(
+            "SELECT 1 FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))",
+            [rows[0].pid],
+          );
+          return waiting.rowCount;
+        })
+        .toBeGreaterThan(0);
+      await holder.query("COMMIT");
+      return await done;
+    } finally {
+      holder.release();
+      await pool.end();
+    }
+  };
+  async function sharedFolder() {
+    const s = await setup();
+    const role = await admin.createRole(s.ctx, { name: "Readers", parentRoleId: s.ceoId });
+    const documents = new DocumentStore(s.ctx, {
+      capabilities: async () => ({ view: true, createTeamFolder: true, editTeamFolder: true }),
+    } as Partial<DocumentDeps> as DocumentDeps);
+    const { id } = await documents.createFolder({ name: "Shared" });
+    return { ...s, role, documents, id };
+  }
+
+  it("hands over also what is shared with a role while it is deleted", async () => {
+    const { ctx, role, documents, id, managerId } = await sharedFolder();
+    const share = `INSERT INTO document_shares (organization_id, node_id, role_id, level, created_by)
+      VALUES ($1, $2, $3, 'view', $4)`;
+    await whileHeld(share, [ctx.orgId, id, role.id, ctx.userId], () =>
+      admin.deleteRole(ctx, { roleId: role.id, transferRoleId: managerId }),
+    );
+    const { shares } = await documents.listShares(id);
+    expect(shares.map(({ subject }) => subject.id)).toEqual([managerId]);
+  });
+
+  it("tells who shares something with a role that is just deleted that it is gone", async () => {
+    const { ctx, role, documents, id } = await sharedFolder();
+    const failed = await whileHeld(
+      "DELETE FROM access_roles WHERE organization_id = $1 AND id = $2",
+      [ctx.orgId, role.id],
+      () => documents.setShares(id, [{ type: "role", id: role.id, level: "view" }]),
+    );
+    expect(failed).toBeInstanceOf(ValidationError);
+  });
+
   it("requires a replacement only for invitations that can still be accepted", async () => {
     const s = await setup();
     const clone = await admin.cloneProfile(s.ctx, {

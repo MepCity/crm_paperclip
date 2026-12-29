@@ -964,6 +964,7 @@
     "policyLocksYouOut": "Bu değişiklik sizi dışarıda bırakır: şu anki adresiniz {address} listede yok.",
     "policyNameTaken": "Bu adda bir ilke var.",
     "policyPeopleHigher": "Bu değişiklik, sizin için ya da sizden daha yetkili biri için geçerli olan güvenlik politikasını değiştirirdi.",
+    "roleHasShares": "Bu rolle paylaşılan belgeler, şablonlar veya makrolar var. Rolü yalnızca bir yönetici silebilir.",
     "roleInSecurityPolicy": "Bir güvenlik politikası bu rol için geçerli. Önce politikayı değiştirin.",
     "groupInSecurityPolicy": "Bir güvenlik politikası bu grup için geçerli. Önce politikayı değiştirin.",
     "policyAddressUnknown": "Bu sunucu kişilerin hangi adresten geldiğini bilmediği için adresler sınırlanamaz. Bunun için güvenilir bir vekil sunucunun arkasında çalışması gerekir (TRUST_PROXY).",

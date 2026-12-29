@@ -53,7 +53,7 @@ import {
   loadAccessState,
   withinOwnRights,
 } from "./rank";
-import { copyRoleShares, roleReferenced } from "./role-usage";
+import { copyRoleShares, roleHasShares, roleReferenced } from "./role-usage";
 import { bumpAccessVersion } from "./seed";
 import { loadPeople, loadTerritories } from "./store";
 import {
@@ -800,9 +800,20 @@ export async function deleteRole(
 ): Promise<void> {
   const values = parseInput(z.object({ roleId: uuid, transferRoleId: uuid.optional() }), input);
   await write(ctx, async (tx, actor, state) => {
+    // Whoever shares something with the role right now is waited for, or hears that it is gone.
+    await tx.execute(sql`SELECT 1 FROM access_roles
+      WHERE organization_id = ${ctx.orgId} AND id = ${values.roleId} FOR UPDATE`);
     const row = await loadRole(tx, ctx.orgId, values.roleId);
     if (row.parentRoleId === null) throw new ConflictError("The top role cannot be deleted.");
     assertRoleBelow(actor, state.roles, row.id);
+    // The other role, maybe their own, would open what was never shared with it.
+    if (!actor.administrator && (await roleHasShares(tx, ctx.orgId, row.id)))
+      throw new ConflictError(
+        errorText(
+          "roleHasShares",
+          "Documents, templates or macros are shared with this role. Only an administrator can delete it.",
+        ),
+      );
     await assertNoPolicyNames(
       tx,
       ctx.orgId,

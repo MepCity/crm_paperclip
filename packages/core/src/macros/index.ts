@@ -181,7 +181,7 @@ export function createMacroStore(deps: { jobQueue: JobQueue; now?: () => Date })
         user: sql`SELECT ${orgId}::uuid, ${id}::uuid, user_id FROM memberships
           WHERE organization_id = ${orgId} AND user_id = ${target}`,
         role: sql`SELECT ${orgId}::uuid, ${id}::uuid, id FROM access_roles
-          WHERE organization_id = ${orgId} AND id = ${target}`,
+          WHERE organization_id = ${orgId} AND id = ${target} FOR KEY SHARE`,
         group: sql`SELECT ${orgId}::uuid, ${id}::uuid, id FROM access_groups
           WHERE organization_id = ${orgId} AND id = ${target}`,
       }[type];

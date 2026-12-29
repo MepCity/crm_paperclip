@@ -482,7 +482,7 @@ export class EmailTemplateStore {
                 where m.organization_id = ${orgId} and m.user_id = ${share.id} returning id`
             : sql`insert into email_template_shares (organization_id, template_id, role_id)
                 select ${orgId}, ${id}, r.id from access_roles r
-                where r.organization_id = ${orgId} and r.id = ${share.id} returning id`,
+                where r.organization_id = ${orgId} and r.id = ${share.id} for key share returning id`,
         );
         if (added.rows.length === 0) {
           throw new ValidationError({ shares: ["This person or role no longer exists."] });

@@ -11,8 +11,8 @@ export const ROLE_COLUMNS: readonly {
   table: string;
   column: string;
   also?: () => SQL;
-  /** Of a table of shares, which go with their role: the column that names what is shared. */
-  shared?: string;
+  /** Whether it is a table of shares, which go with their role. */
+  shared?: true;
 }[] = [
   { table: "access_roles", column: "parent_role_id" },
   {
@@ -22,10 +22,10 @@ export const ROLE_COLUMNS: readonly {
       WHERE invitations.organization_id = one.organization_id AND invitations.id = one.id
         AND ${pendingInvitation(new Date())})`,
   },
-  { table: "document_shares", column: "role_id", shared: "node_id" },
-  { table: "email_template_shares", column: "role_id", shared: "template_id" },
-  { table: "inventory_template_shares", column: "role_id", shared: "template_id" },
-  { table: "macro_shares", column: "role_id", shared: "macro_id" },
+  { table: "document_shares", column: "role_id", shared: true },
+  { table: "email_template_shares", column: "role_id", shared: true },
+  { table: "inventory_template_shares", column: "role_id", shared: true },
+  { table: "macro_shares", column: "role_id", shared: true },
 ];
 
 /** Whether anything but its members still names the role of a query on `access_roles r`. */
@@ -48,6 +48,19 @@ export const roleReferenced = () => sql`(${sql.join(
           WHERE s.organization_id = r.organization_id
             AND s.assignees @> jsonb_build_array(jsonb_build_object('id', r.id))))`;
 
+export async function roleHasShares(tx: Transaction, orgId: string, roleId: string) {
+  const { rows } = await tx.execute(
+    sql`SELECT 1 WHERE ${sql.join(
+      ROLE_COLUMNS.filter(({ shared }) => shared).map(
+        ({ table, column }) => sql`EXISTS (SELECT 1 FROM ${sql.identifier(table)}
+        WHERE organization_id = ${orgId} AND ${sql.identifier(column)} = ${roleId})`,
+      ),
+      sql` OR `,
+    )}`,
+  );
+  return rows.length > 0;
+}
+
 /**
  * Shares with another role what is shared with this one; it keeps a share it has already. The
  * rows of the old role go with it.
@@ -55,13 +68,11 @@ export const roleReferenced = () => sql`(${sql.join(
 export async function copyRoleShares(tx: Transaction, orgId: string, from: string, to: string) {
   for (const { table, column, shared } of ROLE_COLUMNS)
     if (shared) {
-      const [shares, role, what] = [table, column, shared].map((name) => sql.identifier(name));
+      const shares = sql.identifier(table);
       await tx.execute(sql`INSERT INTO ${shares}
         SELECT (jsonb_populate_record(s, jsonb_build_object('id', uuidv7(), ${column}::text, ${to}::text))).*
         FROM ${shares} s
-        WHERE s.organization_id = ${orgId} AND s.${role} = ${from}
-          AND NOT EXISTS (SELECT 1 FROM ${shares} other
-            WHERE other.organization_id = ${orgId} AND other.${what} = s.${what}
-              AND other.${role} = ${to})`);
+        WHERE s.organization_id = ${orgId} AND s.${sql.identifier(column)} = ${from}
+        ON CONFLICT DO NOTHING`);
     }
 }

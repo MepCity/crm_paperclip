@@ -964,6 +964,7 @@
     "policyLocksYouOut": "This would lock you out: your present address, {address}, is not in the list.",
     "policyNameTaken": "A policy with this name exists.",
     "policyPeopleHigher": "This would change which security policy holds for you or for somebody with more rights.",
+    "roleHasShares": "Documents, templates or macros are shared with this role. Only an administrator can delete it.",
     "roleInSecurityPolicy": "A security policy is for this role. Change the policy first.",
     "groupInSecurityPolicy": "A security policy is for this group. Change the policy first.",
     "policyAddressUnknown": "This server does not know from which address people come, so addresses cannot be limited. It has to run behind a trusted proxy (TRUST_PROXY).",

@@ -729,7 +729,7 @@ export class DocumentStore {
               ? sql`exists (select 1 from memberships
                   where organization_id = ${this.ctx.orgId} and user_id = ${share.id})`
               : sql`exists (select 1 from access_roles
-                  where organization_id = ${this.ctx.orgId} and id = ${share.id})`
+                  where organization_id = ${this.ctx.orgId} and id = ${share.id} for key share)`
           } returning id`);
         if (inserted.rows.length !== 1) throw invalid("This person or role no longer exists.");
       }
