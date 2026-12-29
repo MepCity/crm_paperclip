@@ -3,6 +3,7 @@ import type { FieldValue } from "../records";
 import {
   alarmValue,
   callReminderMinutes,
+  enteredAlarm,
   parseAlarm,
   parseRepeat,
   planReminders,
@@ -84,6 +85,18 @@ describe("when a reminder is due", () => {
         "2027-01-24T00:00:00Z",
       ),
     ).toEqual([["owner", "2027-01-25T06:00:00.000Z", "POPUP"]]);
+  });
+
+  it("saves a new reminder with its full hour and leaves a stored one alone", () => {
+    const alarm = (time: string) => ({ ALARM: `ALARM:FREQ=NONE;TRIGGER=-P1D;TIME=${time}` });
+    expect(enteredAlarm(alarm("7:45"))).toEqual(alarm("07:45"));
+    expect(enteredAlarm(alarm("7:45"), alarm("8:00"))).toEqual(alarm("07:45"));
+    for (const kept of [alarm("17:45"), alarm("07:45"), null, { ALARM: "TRIGGER=-PT15M" }])
+      expect(enteredAlarm(kept)).toBe(kept);
+    const stored = alarm("7:45");
+    expect(enteredAlarm(stored, alarm("7:45"))).toBe(stored);
+    // What is no time stays none and is refused.
+    expect(parseAlarm(enteredAlarm(alarm("7:5")))).toBeNull();
   });
 
   it("repeats a task reminder until the task is closed", () => {

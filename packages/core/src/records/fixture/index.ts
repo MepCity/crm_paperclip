@@ -8,6 +8,7 @@ import {
   LAST_ACTIVITY_TIME,
   RELATED_ACTIVITIES,
 } from "../../activity-automation/record-activity";
+import { enteredAlarm } from "../../activity-automation/values";
 import { isAttachmentParent } from "../../attachments/modules";
 import { isAutomationModule } from "../../automation/model";
 import {
@@ -442,6 +443,8 @@ const normalizeInput = (
   input: RecordInput,
   stringFields: Set<string>,
   fields: readonly FieldDefinition[],
+  /** The record that is changed or copied. */
+  current?: RecordData["fields"],
 ): RecordInput => {
   const lists = new Map(fields.filter(isSubform).map((field) => [field.apiName, field]));
   for (const field of fields) {
@@ -468,6 +471,9 @@ const normalizeInput = (
   const instants = new Set(
     fields.filter((field) => field.dataType === "datetime").map((field) => field.apiName),
   );
+  const alarms = new Set(
+    fields.filter((field) => field.dataType === "ALARM").map((field) => field.apiName),
+  );
   return copy(
     Object.fromEntries(
       Object.entries(input).map(([name, value]) => [
@@ -482,7 +488,9 @@ const normalizeInput = (
                 ? normalizedRows(lists.get(name) as FieldDefinition, value, (row, columns) =>
                     normalizeInput(row, stringNames(columns), columns),
                   )
-                : value,
+                : alarms.has(name)
+                  ? enteredAlarm(value, current?.[name])
+                  : value,
       ]),
     ),
   );
@@ -6688,6 +6696,7 @@ export function createFixtureRecordService(
           withDefaults(given, bundle.metadata.fields, clock(), timeZone),
           stringFields,
           bundle.metadata.fields,
+          source === undefined ? undefined : recordFor(module, source).fields,
         ),
       );
       const loaded = await loadUploads(
@@ -6840,7 +6849,12 @@ export function createFixtureRecordService(
         const safe = concealUnreadable(module, values, { fields: record.fields, mode: "update" });
         return dropIgnored(
           bundle,
-          normalizeInput(restoreRefs(module, safe, id, "update").input, stringFields, definitions),
+          normalizeInput(
+            restoreRefs(module, safe, id, "update").input,
+            stringFields,
+            definitions,
+            record.fields,
+          ),
         );
       };
       const validate = (values: RecordInput, current: RecordData["fields"]) => {
@@ -6861,7 +6875,10 @@ export function createFixtureRecordService(
       if (guarded && Object.keys(input).some((name) => writer?.absentFields(module).has(name)))
         throw new ForbiddenError(undefined, "field_forbidden");
       const entered = guarded
-        ? dropIgnored(bundle, normalizeInput(input, stringFields, definitions))
+        ? dropIgnored(
+            bundle,
+            normalizeInput(input, stringFields, definitions, recordFor(module, id).fields),
+          )
         : enter(input, recordFor(module, id));
       await loadUploads(module, entered);
       const current = recordFor(module, id).fields;
