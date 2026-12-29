@@ -11,10 +11,16 @@ const LOCK_KEY = 7_302_911_001;
 
 export type MigrationResult = { applied: string[]; skipped: string[] };
 
+/** `-- supersedes: <sha256>` in a migration: earlier forms of it that databases may have run. */
+const supersedes = (contents: string) =>
+  [...contents.matchAll(/^-- supersedes: ([0-9a-f]{64})$/gm)].map((match) => match[1]);
+
 /**
  * Applies the `*.sql` files of `dir` in file-name order, each in its own transaction.
- * Forward-only: an applied file whose contents changed is an error. An empty or missing
- * directory is fine. Concurrent runs against one database are serialised by an advisory lock.
+ * Forward-only: an applied file whose contents changed is an error. The exception is a file that
+ * could not run on some data: its corrected form names the hash of the one that others have
+ * applied, and a later migration brings those to the same schema. An empty or missing directory
+ * is fine. Concurrent runs against one database are serialised by an advisory lock.
  */
 export async function runMigrations(
   connection: string,
@@ -49,7 +55,7 @@ export async function runMigrations(
       const hash = createHash("sha256").update(contents).digest("hex");
       const previous = done.get(file);
       if (previous !== undefined) {
-        if (previous !== hash) {
+        if (previous !== hash && !supersedes(contents).includes(previous)) {
           throw new Error(`migration ${file} was edited after it was applied; add a new migration`);
         }
         result.skipped.push(file);
