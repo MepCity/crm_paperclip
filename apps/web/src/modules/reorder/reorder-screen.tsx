@@ -1,6 +1,6 @@
 "use client";
 
-import { formatNumber } from "@crm/core/format";
+import { formatQuantity } from "@crm/core/format";
 import type { FieldValue } from "@crm/core/records";
 import { MAX_LINE_ITEMS } from "@crm/core/records/line-items";
 import { useRouter } from "next/navigation";
@@ -128,10 +128,10 @@ export function ReorderScreen({
                       <td className="px-3 py-2">{product.name}</td>
                       <td className="px-3 py-2">{product.code}</td>
                       <td className="px-3 py-2 text-right">
-                        {formatNumber(product.stock, format)}
+                        {formatQuantity(product.stock, format)}
                       </td>
                       <td className="px-3 py-2 text-right">
-                        {formatNumber(product.level, format)}
+                        {formatQuantity(product.level, format)}
                       </td>
                     </tr>
                   ))}

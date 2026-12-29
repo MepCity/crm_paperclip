@@ -7,7 +7,13 @@ import {
 import { safeFileName } from "@crm/core/attachments";
 import { defaultLanguage } from "@crm/core/default-language";
 import { ForbiddenError, NotFoundError, ValidationError } from "@crm/core/errors";
-import { type FormatOptions, formatCurrency, formatDate, formatNumber } from "@crm/core/format";
+import {
+  type FormatOptions,
+  formatCurrency,
+  formatDate,
+  formatNumber,
+  formatQuantity,
+} from "@crm/core/format";
 import { changeRows, cleanTemplateHtml } from "@crm/core/inventory-templates/html";
 import {
   type BlockOf,
@@ -307,7 +313,7 @@ export async function fillTemplate(
       case "Description":
         return line.Description ?? "";
       case "Quantity":
-        return formatNumber(line.Quantity ?? 0, format);
+        return formatQuantity(line.Quantity ?? 0, format);
       case "Discount":
         return some(line.Discount);
       case "Tax":

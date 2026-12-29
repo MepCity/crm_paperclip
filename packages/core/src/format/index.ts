@@ -351,6 +351,14 @@ export function formatNumber(
   );
 }
 
+/** Decimals a quantity can be entered with. */
+export const QUANTITY_DECIMALS = 9;
+
+/** Formats a quantity with every decimal it has: one that is there never reads as 0. */
+export function formatQuantity(value: number | null | undefined, options: FormatOptions): string {
+  return formatNumber(value, { ...options, maximumFractionDigits: QUANTITY_DECIMALS });
+}
+
 /**
  * Formats an amount of money. `currency` is an ISO 4217 code and decides the fraction digits:
  * JPY renders whole units, USD two decimals.

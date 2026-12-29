@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatCurrency, formatNumber, formatPercent } from "./index";
+import { formatCurrency, formatNumber, formatPercent, formatQuantity } from "./index";
 
 // The time zone is part of every option set but has no effect on a number.
 const TIME_ZONE = "UTC";
@@ -112,6 +112,19 @@ describe("formatCurrency", () => {
         RangeError,
       );
     }
+  });
+});
+
+describe("formatQuantity", () => {
+  it.each([
+    [0.0004, "0,0004", "0.0004"],
+    [0.000000001, "0,000000001", "0.000000001"],
+    [12345.0625, "12.345,0625", "12,345.0625"],
+    [2, "2", "2"],
+    [0, "0", "0"],
+  ])("writes %s with all its decimals", (value, turkish, english) => {
+    expect(formatQuantity(value, { locale: "tr-TR", timeZone: TIME_ZONE })).toBe(turkish);
+    expect(formatQuantity(value, { locale: "en-US", timeZone: TIME_ZONE })).toBe(english);
   });
 });
 

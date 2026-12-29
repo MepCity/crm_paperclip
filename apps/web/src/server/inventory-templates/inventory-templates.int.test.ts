@@ -179,6 +179,42 @@ describe("a printed document", () => {
     },
   );
 
+  it.each(INVENTORY_TEMPLATE_MODULES)("never prints a quantity of %s as 0", async (module) => {
+    const records = createFixtureRecordService(org.ctx);
+    const parts = DOCUMENT_MODULES[module];
+    const target = module === "Purchase_Orders" ? "Vendors" : "Accounts";
+    const party = await records.create(target, { [parts.party]: "Az" });
+    const product = await records.create("Products", { Product_Name: `Az ${module}` });
+    const line = (Quantity: number, List_Price: number) => ({
+      ...{ Product_Name: { module: "Products", id: product.id }, Quantity, List_Price },
+    });
+    const { id } = await records.create(module, {
+      ...{ Subject: "Az", [parts.party]: { module: target, id: party.id } },
+      [parts.items]: [line(0.0004, 10_000), line(0.000000001, 0), line(1234.5678, 0)],
+    });
+    const record = await records.get(module, id);
+    expect(record.fields.Grand_Total).toBe(4);
+    for (const [numberFormat, expected] of [
+      ["dot-comma", ["0,0004", "0,000000001", "1.234,5678"]],
+      ["comma-dot", ["0.0004", "0.000000001", "1,234.5678"]],
+    ] as const) {
+      const ctx = { ...org.ctx, format: { datePattern: null, clock: null, numberFormat } };
+      const filled = await fillTemplate(ctx, {
+        ...{ module, record, hasLogo: false },
+        definition: standardDefinition(module),
+      });
+      const table = flat(filled).find((block) => block.type === "products");
+      expect(table?.type === "products" ? table.rows.map((row) => row[2]?.text) : []).toEqual(
+        expected,
+      );
+      const page = await fillTemplate(ctx, {
+        ...{ module, record, hasLogo: false },
+        definition: html(`<table><tr><td>${mergeToken("Products", "Quantity")}</td></tr></table>`),
+      });
+      for (const text of expected) expect(JSON.stringify(flat(page))).toContain(text);
+    }
+  });
+
   it("is the one that was printed before there were templates", async () => {
     const { document, templateId } = await print("Quotes", quote);
     const blocks = flat(document);
