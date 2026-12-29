@@ -1665,6 +1665,55 @@ describe("second round of real-data import behaviour", () => {
     expect(job.counts.warnings).toBeUndefined();
   });
 
+  it.each([
+    ["Contacts", "Account_Name", "Accounts", { Account_Name: "Örnek Firma" }],
+    ["Products", "Vendor_Name", "Vendors", { Vendor_Name: "Örnek Tedarikçi" }],
+  ] as const)(
+    "%s find their %s by name whatever the module is called",
+    async (module, field, target, fields) => {
+      const s = setup();
+      const parent = await s.records.create(target, fields);
+      const [name = ""] = Object.values(fields);
+      const getModule = s.records.getModule.bind(s.records);
+      vi.spyOn(s.records, "getModule").mockImplementation(async (asked, options) => {
+        const metadata = await getModule(asked, options);
+        return asked === target
+          ? { ...metadata, singularLabel: "Şirket", pluralLabel: "Şirketler" }
+          : metadata;
+      });
+      const own = module === "Contacts" ? "Last_Name" : "Product_Name";
+      const job = await s.run(module, [
+        { [own]: "Exact", [field]: name },
+        { [own]: "Approximate", [field]: name.toUpperCase() },
+      ]);
+      expect(job.counts).toMatchObject({ created: 2, errors: 0 });
+      expect(job.counts.warnings).toBeUndefined();
+      const exported = await s.service.runExport(s.ctx, {
+        module,
+        fields: { include: [own, field] },
+      });
+      const csv = parseCsv(
+        await csvBytes((await s.service.downloadExport(s.ctx, exported.id)).body),
+        { charset: "UTF-8", maxColumns: 10, maxRows: 5000 },
+      );
+      const imported = csv.rows.filter((row) => row.some((cell) => cell === parent.id));
+      expect(imported.map((row) => row.filter((cell) => cell === name))).toEqual([[name], [name]]);
+    },
+  );
+
+  it("exports every record of a module whose new name is that of a filtered view", async () => {
+    const s = setup();
+    for (const Status of ["Active", "Planning"])
+      await s.records.create("Campaigns", { Campaign_Name: Status, Type: "Webinar", Status });
+    const getModule = s.records.getModule.bind(s.records);
+    vi.spyOn(s.records, "getModule").mockImplementation(async (asked, options) => ({
+      ...(await getModule(asked, options)),
+      pluralLabel: "Active Campaigns",
+    }));
+    const { rowCount } = await s.service.runExport(s.ctx, { module: "Campaigns", fields: "all" });
+    expect(rowCount).toBe(await s.records.count("Campaigns", { viewId: "all-campaigns" }));
+  });
+
   it("sees everybody of the same name before it picks the one of the account", async () => {
     const s = setup();
     const accounts = await Promise.all(

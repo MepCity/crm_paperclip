@@ -35,6 +35,7 @@ import {
   type RecordService,
   type RecordWriteOptions,
 } from "../records/contract";
+import { bundleOf } from "../records/fixture/made/store";
 import { isFileField, isImageField, isRecordFileId } from "../records/files";
 import { LOCK_FIELD } from "../records/locking";
 import { isMultiLookup, singleLookup, storedLinks } from "../records/multi-lookup";
@@ -401,30 +402,16 @@ export function matchFields(
   ];
 }
 /** The field that names a record, used to show and to look up related records. */
-export function nameFieldOf(metadata: ModuleMetadata) {
-  return (
-    metadata.fields.find(
-      (item) => item.apiName === `${metadata.singularLabel.replace(/\s/g, "")}_Name`,
-    ) ??
-    metadata.fields.find((item) => item.apiName === "Full_Name") ??
-    metadata.fields.find((item) => item.apiName === "Last_Name") ??
-    // Activities, cases and documents are named by their subject, solutions by their title.
-    metadata.fields.find((item) =>
-      ["Subject", "Event_Title", "Solution_Title"].includes(item.apiName),
-    )
-  );
+export function nameFieldOf(metadata: ModuleMetadata): FieldDefinition | undefined {
+  // The module's own answer; its labels are for people, who may change them.
+  const name = bundleOf(metadata.apiName)?.displayNameField;
+  return name === "id" ? undefined : metadata.fields.find(({ apiName }) => apiName === name);
 }
 const isReference = (field: FieldDefinition) => isReferenceType(field.dataType);
-export async function allView(
-  records: Pick<RecordService, "getModule" | "listViews">,
-  module: string,
-) {
-  const metadata = await records.getModule(module);
+/** The ready-made view a module starts with, which is the one of all its records. */
+export async function allView(records: Pick<RecordService, "listViews">, module: string) {
   const views = await records.listViews(module);
-  const view =
-    views.find(
-      (candidate) => candidate.systemDefined && candidate.name === `All ${metadata.pluralLabel}`,
-    ) ?? views.find((candidate) => candidate.isDefault);
+  const view = views.find(({ systemDefined, isDefault }) => systemDefined && isDefault);
   if (!view) throw new NotFoundError(errorText("viewNotFound", "View not found."));
   return view;
 }
