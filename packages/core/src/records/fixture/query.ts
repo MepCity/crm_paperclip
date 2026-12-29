@@ -439,6 +439,12 @@ export function withLineItemFilterFields(
   return out;
 }
 
+/** The lookups of the line items of a document: they lead its lists like a field of its own. */
+export const lineItemLookups = (fields: readonly FieldDefinition[]): FieldDefinition[] => {
+  const all = withLineItemFilterFields(new Map(fields.map((field) => [field.apiName, field])));
+  return [...all.values()].filter(({ apiName }) => LINE_ITEM_PRODUCT.test(apiName));
+};
+
 export function validateCriteria(
   criteria: Criteria,
   fields: ReadonlyMap<string, FieldDefinition>,
@@ -920,7 +926,7 @@ function sortKeys(
   const field = fields.get(sort.field);
   if (!field || !isSortable(field))
     throw new ValidationError({ sort: [errorText("unknownSort", "Unknown sort field or order.")] });
-  // The options have an order of their own; a value that is no option any more follows them.
+  // The options have an order of their own; any other text follows them in the order of texts.
   const places =
     field.dataType === "picklist" && field.picklist && !field.alphabetical
       ? new Map(field.picklist.map(({ storedValue }, index) => [storedValue, index]))
@@ -931,7 +937,7 @@ function sortKeys(
       : undefined;
   const normalize = (value: FieldValue): SortKey => {
     if (value === null || value === "") return null;
-    if (places) return places.get(String(value)) ?? places.size;
+    if (places) return places.get(String(value)) ?? String(value);
     if (texts) return texts.get(String(value)) ?? String(value);
     // Kept as text because it can be longer than a number.
     if (field.dataType === "bigint" && typeof value === "string")
@@ -960,11 +966,16 @@ function compareKeys(left: SortKey, right: SortKey, direction: number): number {
   const comparison =
     typeof left === "string" && typeof right === "string"
       ? compareText(left, right)
-      : left < right
-        ? -1
-        : left > right
+      : typeof left !== typeof right
+        ? // The place of an option before a text that is none.
+          typeof left === "string"
           ? 1
-          : 0;
+          : -1
+        : left < right
+          ? -1
+          : left > right
+            ? 1
+            : 0;
   return direction * comparison;
 }
 

@@ -22,6 +22,7 @@ import { isSystemFieldId } from "../records/currencies";
 import { parentChoices } from "../records/field-dependencies";
 import { addressFieldsOf, concealedFields } from "../records/field-visibility";
 import { historyBundle, historyDefinitions } from "../records/fixture/picklist-history";
+import { lineItemLookups } from "../records/fixture/query";
 import type { ModuleNamePair } from "../records/made-modules";
 import { isPicklistHistoryModule } from "../records/picklist-history";
 import { STAGE_FIELD_ID } from "../records/pipelines";
@@ -625,18 +626,22 @@ export class CustomizationService {
       case "relatedList.columns": {
         const { module: listed } = command;
         guard = () => {
-          const { key, fields, active } = this.relatedListFields(
+          const { key, legacy, fields } = this.relatedListFields(
             module,
             command,
             current.relatedListColumns,
           );
           patch.relatedListColumns = { [key]: { module: listed, fields } };
-          // An order by a column that is no longer there could be neither seen nor changed. A field
-          // that is only deleted comes back with its order.
-          const { [key]: sort, ...others }: Record<string, RelatedListSort> =
-            current.relatedListSorts ?? {};
-          if (sort?.module === listed && active.has(sort.field) && !fields.includes(sort.field))
-            patch.relatedListSorts = others;
+          // An order by a column that is no longer there could be neither seen nor changed; that of
+          // a deleted field would come back with the field, without its column.
+          const sorts = Object.entries(current.relatedListSorts ?? {});
+          const kept = sorts.filter(
+            ([id, sort]) =>
+              (id !== key && id !== legacy) ||
+              sort.module !== listed ||
+              fields.includes(sort.field),
+          );
+          if (kept.length < sorts.length) patch.relatedListSorts = Object.fromEntries(kept);
         };
         break;
       }
@@ -810,7 +815,13 @@ export class CustomizationService {
     const known = isLookupRelatedListKey(listId)
       ? linked !== undefined ||
         leading.some((field) => lookupRelatedListId(module, field.apiName) === listId)
-      : leading.length > 0 || linkRelation(parent, module) !== undefined;
+      : leading.length > 0 ||
+        linkRelation(parent, module) !== undefined ||
+        lineItemLookups(source.fields).some(
+          (field) =>
+            lookupTargetModules(field).includes(parent) &&
+            !hidden?.has(field.apiName.split(".")[0] ?? ""),
+        );
     if (!known) invalid("Unknown related list.");
     const name = kept ? undefined : this.relatedListCatalog?.nameField(module);
     const absent = access?.absentFields(module);
@@ -847,7 +858,7 @@ export class CustomizationService {
         if (active.has(field) && absent?.has(field)) selected.splice(Math.max(1, index), 0, field);
       });
     if (selected.length > RELATED_LIST_COLUMN_LIMIT) invalid("Too many related list columns.");
-    return { key, fields: selected, active };
+    return { key, legacy: linked?.legacy, fields: selected };
   }
 
   private assertSetCapacity(changes: readonly (readonly [string, number, string])[]) {

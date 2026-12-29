@@ -7,6 +7,8 @@ import {
   HISTORY_HOURS,
   HISTORY_MOVED_TO,
   HISTORY_PARENT,
+  HISTORY_SYSTEM_FIELDS,
+  historyFieldName,
   STAGE_HISTORY_COLUMNS,
 } from "../picklist-history";
 import { sameValue } from "../same-value";
@@ -50,20 +52,8 @@ export function historyDefinitions(customization: ReadonlyMap<string, StoredCust
   return found;
 }
 
-const systemFields = [
-  [HISTORY_PARENT, "Parent Record", "lookup"],
-  [HISTORY_DAYS, "Duration (Days)", "integer"],
-  [HISTORY_HOURS, "Duration (Hours)", "double"],
-  [HISTORY_MOVED_TO, "Moved To", "picklist"],
-  ["Modified_By", "Modified By", "ownerlookup"],
-  ["Modified_Time", "Modified Time", "datetime"],
-  ["Last_Activity_Time", "Last Activity Time", "datetime"],
-  ["id", "Record Id", "bigint"],
-] as const;
-
 export const STAGE_HISTORY_DAYS = "Stage_Duration_Calendar_Days";
 const STAGE_COLUMNS: readonly string[] = STAGE_HISTORY_COLUMNS;
-const reserved = new Set<string>(systemFields.map(([name]) => name));
 const bundles = new WeakMap<
   Definition,
   WeakMap<readonly FieldDefinition[], ReturnType<typeof buildHistoryBundle>>
@@ -106,11 +96,7 @@ function buildHistoryBundle(definition: Definition, parentFields: readonly Field
   const tracked = byId.get(definition.fieldId);
   const value = tracked?.apiName ?? "Value";
   const stage = definition.apiName === "DealHistory";
-  const prefix = "History_Field_";
-  const snapshotName = (name: string) =>
-    reserved.has(name) || name.startsWith(prefix) || (stage && name === "Potential_Name")
-      ? `${prefix}${name}`
-      : name;
+  const snapshotName = (name: string) => historyFieldName(name, stage);
   const valueName = snapshotName(value);
   const followed = definition.fields.flatMap((id) => {
     const field = byId.get(id);
@@ -158,7 +144,7 @@ function buildHistoryBundle(definition: Definition, parentFields: readonly Field
     alphabetical,
   });
   const fields = [
-    ...systemFields.map(([name, label, type]) => ({
+    ...HISTORY_SYSTEM_FIELDS.map(([name, label, type]) => ({
       ...column(name, label, type),
       ...(name === HISTORY_PARENT ? { lookup: { module: definition.parent } } : {}),
       ...(name === HISTORY_MOVED_TO

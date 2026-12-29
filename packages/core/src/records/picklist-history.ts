@@ -5,6 +5,24 @@ export const HISTORY_MOVED_TO = "Moved_To__s";
 export const HISTORY_DAYS = "Duration_Days";
 export const HISTORY_HOURS = "Duration_Hours";
 
+export const HISTORY_SYSTEM_FIELDS = [
+  [HISTORY_PARENT, "Parent Record", "lookup"],
+  [HISTORY_DAYS, "Duration (Days)", "integer"],
+  [HISTORY_HOURS, "Duration (Hours)", "double"],
+  [HISTORY_MOVED_TO, "Moved To", "picklist"],
+  ["Modified_By", "Modified By", "ownerlookup"],
+  ["Modified_Time", "Modified Time", "datetime"],
+  ["Last_Activity_Time", "Last Activity Time", "datetime"],
+  ["id", "Record Id", "bigint"],
+] as const;
+const reserved = new Set<string>(HISTORY_SYSTEM_FIELDS.map(([name]) => name));
+const PREFIX = "History_Field_";
+/** The name that a field of the parent has in the history of a pick list. */
+export const historyFieldName = (name: string, stage = false): string =>
+  reserved.has(name) || name.startsWith(PREFIX) || (stage && name === "Potential_Name")
+    ? `${PREFIX}${name}`
+    : name;
+
 export function historyDurationDigits(
   field: Pick<FieldDefinition, "apiName" | "custom" | "dataType" | "readOnly" | "decimalPlaces">,
 ): number | undefined {

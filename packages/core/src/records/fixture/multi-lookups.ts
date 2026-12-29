@@ -215,7 +215,6 @@ export function fixtureLinkedLists(deps: Dependencies) {
       const { holder, field } = definition(module, name, access);
       deps.assertModuleView(access, holder);
       checkPaging(page, perPage);
-      if (sort) access?.assertCriteria(holder, undefined, sort);
       const rows = deps
         .namedIn(holder, field.apiName, module, id)
         .filter(deps.lists.readable(holder, search))

@@ -5,9 +5,14 @@ import {
   type TemplateDefinition,
 } from "../inventory-templates/model";
 import { DATE_ONLY_SUFFIX, DOCUMENT_MERGE_FIELD } from "../mail/merge";
-import { type FieldDefinition, lookupTargetModules } from "../records/contract";
+import {
+  type FieldDefinition,
+  lookupTargetModules,
+  type RelatedListSort,
+} from "../records/contract";
 import { criteriaRows } from "../records/criteria-pattern";
 import { renameFormulaFields } from "../records/formula/parse";
+import { historyFieldName, isPicklistHistoryModule } from "../records/picklist-history";
 import {
   linkedRelatedColumnKey,
   linkedRelatedColumnKeys,
@@ -119,12 +124,35 @@ export function renamedRelatedListKeys(
   }
 }
 
+/** The new path of a saved order: its field, one that a lookup leads to, or one in a history. */
+export function renamedOrder(
+  { module: listed, field }: RelatedListSort,
+  owner: string,
+  rename: FieldRename,
+  fieldsOf: (module: string) => readonly FieldDefinition[] | undefined,
+): string {
+  const { module } = rename;
+  const name = nameAfter(rename);
+  const [first = "", leaf] = field.split(".");
+  // The history has the fields of the record under names of its own.
+  const stage = listed === "DealHistory";
+  const history = isPicklistHistoryModule(listed);
+  const named = (one: string) => (history ? historyFieldName(one, stage) : one);
+  const source = history ? owner : listed;
+  const link = fieldsOf(source)?.find(({ apiName }) => named(apiName) === first);
+  const own = link && source === module ? named(name(link.apiName)) : first;
+  if (leaf === undefined) return own;
+  return `${own}.${link?.lookup?.module === module ? name(leaf) : leaf}`;
+}
+
 /** Layouts, business cards, validation/layout rules and dependencies already use stable IDs. */
 export function renamedDefinition(
   snapshot: CustomizationSnapshot,
   owner: string,
   rename: FieldRename,
   listKeys?: ReturnType<typeof renamedRelatedListKeys>,
+  /** The new path of a saved order that goes by a renamed field. */
+  sortedBy: (sort: RelatedListSort) => string = ({ field }) => field,
 ): CustomizationSnapshot {
   const { module, names, fieldIds } = rename;
   const prefix = `${module}.`;
@@ -193,11 +221,13 @@ export function renamedDefinition(
   const lists = <T extends { module: string }>(
     settings: Readonly<Record<string, T>> | undefined,
     renamed: (setting: T) => T,
+    /** Settings that can name a field of another module than the listed one. */
+    everywhere = false,
   ) => {
     if (!settings) return settings;
     const next: Record<string, T> = { ...settings };
     for (const [id, setting] of Object.entries(settings))
-      if (setting.module === module) next[id] = renamed(setting);
+      if (everywhere || setting.module === module) next[id] = renamed(setting);
     if (listKeys) {
       const prior = listKeys.before.find((id) => next[id]?.module === module);
       const setting = prior ? next[prior] : undefined;
@@ -213,8 +243,13 @@ export function renamedDefinition(
       ? { ...selection, fields: selection.fields.map(name) }
       : selection,
   );
-  const sorts = lists(snapshot.relatedListSorts, (sort) =>
-    names.has(sort.field) ? { ...sort, field: name(sort.field) } : sort,
+  const sorts = lists(
+    snapshot.relatedListSorts,
+    (sort) => {
+      const field = sortedBy(sort);
+      return field === sort.field ? sort : { ...sort, field };
+    },
+    true,
   );
   if (
     fields.every((field, i) => field === snapshot.fields[i]) &&

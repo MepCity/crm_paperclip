@@ -244,7 +244,6 @@ export function fixtureLinkService(deps: Dependencies): RecordLinkService {
       deps.assertModuleView(access, module);
       access?.assert(module, deps.record(module, id).fields, "read");
       deps.assertModuleView(access, related);
-      if (sort) access?.assertCriteria(related, undefined, sort);
       const ids = linkedIds(deps.links.get(), module, id, related);
       const readable = deps.lists.readable(related, search);
       const rows = ids.flatMap((relatedId) => {

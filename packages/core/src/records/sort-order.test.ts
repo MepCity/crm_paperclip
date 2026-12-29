@@ -75,6 +75,55 @@ describe("the order of a column", () => {
   });
 });
 
+/** Values that a field takes although they are in no list of options. */
+it("puts texts that are no option after the options, in their own order", async () => {
+  for (const state of ["TR-35", "TR-06", "TR-16", null])
+    await service.create("Contacts", { Last_Name: "Statewise", Mailing_State: state });
+  const view = (await service.listViews("Contacts")).find(({ isDefault }) => isDefault);
+  const { fields } = await service.getModule("Contacts");
+  const [first] = fields.find(({ apiName }) => apiName === "Mailing_State")?.picklist ?? [];
+  if (first)
+    await service.create("Contacts", { Last_Name: "Statewise", Mailing_State: first.storedValue });
+  const states = async (order: "asc" | "desc") => {
+    const sort = { field: "Mailing_State", order };
+    const query = { viewId: view?.id ?? "", page: 1, perPage: 10, search: "Statewise", sort };
+    return (await service.list("Contacts", query)).records.map((row) => row.fields.Mailing_State);
+  };
+  const up = [...(first ? [first.storedValue] : []), "TR-06", "TR-16", "TR-35"];
+  expect(await states("asc")).toEqual([...up, null]);
+  expect(await states("desc")).toEqual([...up.toReversed(), null]);
+});
+
+it("reaches through a lookup in lists of linked records too", async () => {
+  await addTestFields(ctx, "Contacts", [
+    {
+      ...{ ...fieldBase, massUpdate: false, acceptsJsonArray: true, relatedLabel: "Used by" },
+      ...{ apiName: "Uses", label: "Uses", dataType: "multiselectlookup" },
+      lookup: { module: "Products" },
+    },
+  ]);
+  const product = await service.create("Products", { Product_Name: "P" });
+  const ids: string[] = [];
+  for (const Phone of ["3", "1", "2"]) {
+    const account = await service.create("Accounts", { Account_Name: `A${Phone}`, Phone });
+    const contact = await service.create("Contacts", {
+      ...{ Last_Name: Phone, Uses: [{ module: "Products", id: product.id }] },
+      Account_Name: { module: "Accounts", id: account.id },
+    });
+    ids.push(contact.id);
+  }
+  await service.links.add("Products", product.id, "Contacts", ids);
+  const sort = { field: "Account_Name.Phone", order: "asc" } as const;
+  for (const list of ["Contacts", "Contacts.Uses"]) {
+    const { records } = await service.links.list("Products", product.id, list, { sort });
+    expect(records.map((row) => row.fields.Last_Name)).toEqual(["1", "2", "3"]);
+    const wrong = { ...sort, field: "Account_Name.Nothing" };
+    await expect(
+      service.links.list("Products", product.id, list, { sort: wrong }),
+    ).rejects.toBeInstanceOf(ValidationError);
+  }
+});
+
 describe("an order by a field of the record that a lookup leads to", () => {
   const roles = async () => {
     const account = await service.create("Accounts", { Account_Name: "Home" });

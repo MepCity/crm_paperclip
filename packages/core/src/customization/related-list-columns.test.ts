@@ -59,6 +59,23 @@ function setup() {
   return { ctx, metadata, records, revision, execute, catalog };
 }
 
+/** The same on the record store, which a renamed field needs. */
+function stored() {
+  const ctx = { ...setup().ctx, orgId: randomUUID() };
+  const records = createFixtureRecordService(ctx);
+  const service = new CustomizationService(ctx, fixtureCustomizationPort(), true);
+  const execute = async (module: string, command: CustomizationCommand) =>
+    service.execute(
+      module,
+      { expectedRevision: (await records.getModuleProjection(module)).revision, command },
+      [command.type],
+    );
+  const idOf = async (module: string, name: string) =>
+    (await records.getModuleProjection(module)).fields.find(({ apiName }) => apiName === name)
+      ?.id ?? "";
+  return { records, execute, idOf };
+}
+
 const columns = {
   type: "relatedList.columns",
   listId: "contacts",
@@ -403,17 +420,8 @@ it("saves the order of every list that a relation makes, without a table of list
 });
 
 it("saves the order of the history of a pick list", async () => {
-  const ctx = { ...setup().ctx, orgId: randomUUID() };
-  const records = createFixtureRecordService(ctx);
-  const service = new CustomizationService(ctx, fixtureCustomizationPort(), true);
-  const execute = async (module: string, command: CustomizationCommand) =>
-    service.execute(
-      module,
-      { expectedRevision: (await records.getModuleProjection(module)).revision, command },
-      [command.type],
-    );
-  const fields = (await records.getModuleProjection("Accounts")).fields;
-  const fieldId = fields.find(({ apiName }) => apiName === "Rating")?.id ?? "";
+  const { records, execute, idOf } = stored();
+  const fieldId = await idOf("Accounts", "Rating");
   await execute("Accounts", {
     type: "field.patch",
     fieldId,
@@ -428,6 +436,68 @@ it("saves the order of the history of a pick list", async () => {
     module,
     ...sort,
   });
+});
+
+it("keeps the order of a history when a field in it gets another API name", async () => {
+  const { records, execute, idOf } = stored();
+  const projection = () => records.getModuleProjection("Accounts");
+  const text = { ...fieldBase, label: "Phase", dataType: "text" } as const;
+  const picklist = [{ displayValue: "One", storedValue: "One" }];
+  await execute("Accounts", {
+    type: "field.create",
+    field: { ...text, apiName: "Phase", dataType: "picklist", picklist },
+  });
+  await execute("Accounts", {
+    type: "field.create",
+    field: { ...text, apiName: "Reason", label: "Reason" },
+  });
+  await execute("Accounts", {
+    type: "field.patch",
+    fieldId: await idOf("Accounts", "Phase"),
+    properties: {
+      historyTracking: {
+        enabled: true,
+        label: "Phases",
+        fields: [await idOf("Accounts", "Reason")],
+      },
+    },
+  });
+  const module = (await projection()).picklistHistoryLists?.[0]?.module ?? "";
+  for (const [from, to] of [
+    ["Phase", "Step"],
+    ["Reason", "Why"],
+  ] as const) {
+    const sort = { field: from, order: "desc" } as const;
+    await execute("Accounts", { ...order, listId: module, module, sort });
+    await execute("Accounts", {
+      type: "field.rename",
+      fieldId: await idOf("Accounts", from),
+      apiName: to,
+    });
+    expect((await projection()).relatedListSorts?.[module]).toEqual({ module, ...sort, field: to });
+  }
+});
+
+it("keeps an order that reaches through a lookup when either field gets another API name", async () => {
+  const { records, execute, idOf } = stored();
+  const lookup = { dataType: "lookup", lookup: { module: "Vendors" } } as const;
+  await execute("Contacts", {
+    type: "field.create",
+    field: { ...fieldBase, apiName: "Agency", label: "Agency", ...lookup },
+  });
+  await execute("Vendors", {
+    type: "field.create",
+    field: { ...fieldBase, apiName: "Rank", label: "Rank", dataType: "integer" },
+  });
+  await execute("Accounts", { ...order, sort: { field: "Agency.Rank", order: "asc" } });
+  const rename = async (module: string, from: string, apiName: string) =>
+    execute(module, { type: "field.rename", fieldId: await idOf(module, from), apiName });
+  const saved = async () =>
+    (await records.getModuleProjection("Accounts")).relatedListSorts?.contacts?.field;
+  await rename("Vendors", "Rank", "Place");
+  expect(await saved()).toBe("Agency.Place");
+  await rename("Contacts", "Agency", "Bureau");
+  expect(await saved()).toBe("Bureau.Place");
 });
 
 it("drops the order together with the column it goes by", async () => {
@@ -462,12 +532,41 @@ it("leaves the order by a deleted field out until the field is restored", async 
   });
   await execute("Contacts", { type: "field.retire", fieldId });
   expect((await records.getModuleProjection("Accounts")).relatedListSorts).toEqual({});
-  // The page can still be changed afterwards, and the field restored with its order.
-  await execute("Accounts", { ...columns, fields: [...columns.fields] });
   await execute("Contacts", { type: "field.restore", fieldId });
   expect((await records.getModuleProjection("Accounts")).relatedListSorts?.contacts?.field).toBe(
     "Rank",
   );
+  // Columns saved without the field leave no order behind that comes back with it.
+  await execute("Contacts", { type: "field.retire", fieldId });
+  await execute("Accounts", { ...columns, fields: [...columns.fields] });
+  await execute("Contacts", { type: "field.restore", fieldId });
+  expect((await records.getModuleProjection("Accounts")).relatedListSorts ?? {}).toEqual({});
+});
+
+it.each([
+  ["quotes", "Quotes", "Quote_Number"],
+  ["sales-orders", "Sales_Orders", "SO_Number"],
+  ["invoices", "Invoices", "Invoice_Number"],
+])("saves the order of %s that line items lead to", async (listId, module, field) => {
+  const { execute, records } = setup();
+  const sort = { field, order: "asc" } as const;
+  await execute("Products", { ...order, listId, module, sort });
+  expect((await records.getModuleProjection("Products")).relatedListSorts).toEqual({
+    [listId]: { module, ...sort },
+  });
+  await expect(
+    execute("Vendors", { ...order, listId: "invoices", module: "Invoices", sort }),
+  ).rejects.toBeInstanceOf(ValidationError);
+});
+
+it("saves the columns of a list that line items lead to", async () => {
+  const { execute, records, catalog } = setup();
+  catalog.nameField = () => "Subject";
+  const fields = ["Subject", "Quote_Number"];
+  await execute("Products", { ...columns, listId: "quotes", module: "Quotes", fields });
+  expect((await records.getModuleProjection("Products")).relatedListColumns).toEqual({
+    quotes: { module: "Quotes", fields },
+  });
 });
 
 it.each(["hidden", "masked"] as const)(

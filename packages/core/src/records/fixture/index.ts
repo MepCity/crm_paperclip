@@ -3405,6 +3405,37 @@ export function createFixtureRecordService(
     });
   };
   /**
+   * What an order leads to, for every kind of list: a saved order is checked against the same
+   * rule. Refuses a field that the reader may not see, here or in the record that a lookup leads to.
+   */
+  const orderOf = (
+    module: string,
+    sort: SortSpec,
+    acc: RecordAccessChecker | undefined,
+  ): SortedField | undefined => {
+    const order = sortedField(module, sort.field, (name) =>
+      acc && name !== module && !acc.canView(name) ? undefined : bundleFor(name).metadata.fields,
+    );
+    const { through } = order ?? {};
+    if (order && through) {
+      acc?.assertCriteria(module, undefined, { ...sort, field: through.lookup });
+      acc?.assertCriteria(through.module, undefined, { ...sort, field: order.field.apiName });
+    } else acc?.assertCriteria(module, undefined, sort);
+    return order;
+  };
+  const orderedPageOf = (
+    module: string,
+    found: FoundRecords,
+    sort: SortSpec,
+    order: SortedField | undefined,
+    query: Pick<ListQuery, "page" | "perPage">,
+    fields: ReadonlyMap<string, FieldDefinition>,
+    now: Date,
+  ): Promise<RecordData[]> =>
+    order?.through
+      ? joinedPageOf(found, sort, { ...order, through: order.through }, query, now)
+      : pageOf(module, found, sort, query, fields, now);
+  /**
    * What a list query asks of one stored record, and the record as the reader sees it. `reads`
    * tells that some condition needs the record as it is read, not only as it is stored.
    */
@@ -4122,12 +4153,14 @@ export function createFixtureRecordService(
       const fields = new Map(
         bundleFor(module).metadata.fields.map((field) => [field.apiName, field]),
       );
+      const order = sort && orderOf(module, sort, reader);
       // Found and put in order by the real values, like every list.
       const records = sort
-        ? await pageOf(
+        ? await orderedPageOf(
             module,
             FoundRecords.stored(rows, show),
             sort,
+            order,
             { page, perPage },
             fields,
             now,
@@ -6438,20 +6471,7 @@ export function createFixtureRecordService(
         throw new ValidationError({
           sort: [errorText("unknownSort", "Unknown sort field or order.")],
         });
-      const joined = sortedField(module, applied.field, (name) =>
-        viewAcc && name !== module && !viewAcc.canView(name)
-          ? undefined
-          : bundleFor(name).metadata.fields,
-      );
-      const { through } = joined ?? {};
-      if (through) {
-        viewAcc?.assertCriteria(module, undefined, { ...applied, field: through.lookup });
-        const { apiName } = joined?.field ?? {};
-        viewAcc?.assertCriteria(through.module, undefined, {
-          ...applied,
-          field: apiName ?? "",
-        });
-      } else if (!byRelevance) viewAcc?.assertCriteria(module, undefined, applied);
+      const order = byRelevance ? undefined : orderOf(module, applied, viewAcc);
       const found = await findRecords(module, query, true, now);
       const hidden = viewAcc?.hiddenFields(module);
       const nameField = bundle.displayNameField;
@@ -6467,9 +6487,7 @@ export function createFixtureRecordService(
             !hidden?.has("Modified_Time"),
             query,
           )
-        : joined && through
-          ? await joinedPageOf(found, applied, { ...joined, through }, query, now)
-          : await pageOf(module, found, applied, query, fieldMap, now);
+        : await orderedPageOf(module, found, applied, order, query, fieldMap, now);
       const activities = query.includeActivitySummary
         ? linkedActivities(module, now, viewAcc)
         : undefined;
