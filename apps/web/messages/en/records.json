@@ -923,6 +923,8 @@
     "no": "No",
     "createFieldType": "Type of the field for {column}",
     "downloadRefused": "Download skipped and failed rows (XLSX)",
+    "refusedReason": "Reason not imported",
+    "refusedMissing": "{count, plural, one {# more row was not taken and could not be kept. It is not in this file.} other {# more rows were not taken and could not be kept. They are not in this file.}}",
     "refusedSheet": "Rows",
     "refusedSuffix": "not-imported",
     "applyFilter": "Apply Filter",

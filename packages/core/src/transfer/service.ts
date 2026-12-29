@@ -563,10 +563,13 @@ export function createTransferService(deps: TransferDependencies): TransferServi
         file,
         dependent
           ? { ...limits, importRows: limits.importRows * DEPENDENT_IMPORT_ROW_MULTIPLIER }
-          : limits,
+          : // The rows that were not taken come back with a column more, which says why.
+            { ...limits, columns: limits.columns + 1 },
         fields,
         !dependent,
       );
+      if (source.headers.length > limits.columns && !hasReasons(source.headers, locale))
+        throw new AppError("too_many_columns", "Too many columns.");
       if (dependent)
         fields.push({
           apiName: "id",

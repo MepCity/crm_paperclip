@@ -140,6 +140,8 @@ export interface RefusedRows {
     /** What each cell is, as in `SourceTable`; absent when every cell is text. */
     kinds?: number[];
   }[];
+  /** How many more there were than could be kept. */
+  missing?: number;
 }
 /** "warning" rows belong to an imported record: a value was cleared or defaulted. */
 export type RowOutcome = "created" | "updated" | "skipped" | "error" | "warning";
@@ -310,6 +312,8 @@ export interface TransferLocale {
   recordIdLabel: string;
   lineIdLabel?: string;
   lineIdAliases?: readonly string[];
+  /** The headers, in every language, of the column with the reasons in a file of refused rows. */
+  refusedReasons?: readonly string[];
   parentIdAliases?: readonly string[];
   /** Header of the companion id column written next to a name column. */
   idColumnLabel(label: string): string;

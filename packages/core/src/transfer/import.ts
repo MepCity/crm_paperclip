@@ -73,7 +73,7 @@ import {
   OPTION_SEPARATOR,
 } from "./mapping";
 import { shownCell } from "./shown-cell";
-import { DATE_CELL, lineOf, NUMBER_CELL, TEXT_CELL } from "./source-table";
+import { DATE_CELL, hasReasons, lineOf, NUMBER_CELL, TEXT_CELL } from "./source-table";
 import {
   type Actor,
   englishLocale,
@@ -1352,16 +1352,23 @@ export async function startImport(
   const createdIds: string[] = [];
   const refused: RefusedRows["rows"] = [];
   let room = REFUSED_CHARACTERS;
+  /** Rows there was no room for. */
+  let missing = 0;
+  // The reasons of the last time make room for the new ones, unless somebody uses the column.
+  const reasons = upload.headers.length - 1;
+  const width =
+    hasReasons(upload.headers, locale) &&
+    !settings.mapping.some(({ column, field }) => column === reasons && field !== null)
+      ? reasons
+      : upload.headers.length;
   /** Keeps a row that was not taken, as long as all of them together are of a reasonable size. */
-  const refuse = (index: number, cells: readonly string[]) => {
-    const kinds = upload.kinds?.[index];
+  const refuse = (index: number, row: readonly string[]) => {
+    const cells = row.slice(0, width);
+    const typed = upload.kinds?.[index]?.subarray(0, width);
+    const kinds = typed?.some((kind) => kind !== TEXT_CELL) ? [...typed] : undefined;
     room -= cells.reduce((sum, text) => sum + text.length + (kinds ? 6 : 4), 0);
-    if (room >= 0)
-      refused.push({
-        row: lineOf(upload, index),
-        cells: [...cells],
-        ...(kinds?.some((kind) => kind !== TEXT_CELL) ? { kinds: [...kinds] } : {}),
-      });
+    if (room < 0) missing++;
+    else refused.push({ row: lineOf(upload, index), cells, ...(kinds && { kinds }) });
   };
   /** What a row says about the mapped fields, before anything is read out of it. */
   const textsOf = (row: readonly string[]) => {
@@ -1874,6 +1881,7 @@ export async function startImport(
           job.counts.createdWithoutLines = (job.counts.createdWithoutLines ?? 0) + 1;
         createdIds.push(result.id);
       }
+      indexWritten(records, upload.module, result);
       use(texts);
     } catch (error) {
       if (!(error instanceof RowError) && !isAppError(error)) throw error;
@@ -1881,7 +1889,6 @@ export async function startImport(
         error instanceof ConflictError
           ? error.field
           : error instanceof ValidationError
-      indexWritten(records, upload.module, result);
             ? error.duplicateField
             : undefined;
       const field =
@@ -1970,6 +1977,7 @@ export async function startImport(
   const snapshot = () => ({
     next,
     room,
+    missing,
     counts: { ...job.counts },
     rows: job.rows.length,
     created: createdIds.length,
@@ -1984,6 +1992,8 @@ export async function startImport(
       allowed.clear();
       definitions.delete(records);
       lineLookups.clear();
+      // Between two parts somebody may have changed what a name stands for.
+      referenceCache.clear();
       if (hasProductFile || upload.module === "Products")
         taxes = (await records.listTaxes?.()) ?? organisationTaxes;
       // Asked for each part: somebody may be erased between two of them.
@@ -1992,8 +2002,6 @@ export async function startImport(
         : undefined;
       while (next < upload.rows.length) {
         await takeRow(next, upload.rows[next] ?? []);
-      // Between two parts somebody may have changed what a name stands for.
-      referenceCache.clear();
         next++;
         if (next < upload.rows.length && pause()) return false;
       }
@@ -2007,7 +2015,7 @@ export async function startImport(
     reset() {
       if (!taken) return;
       taken = false;
-      ({ next, room } = kept);
+      ({ next, room, missing } = kept);
       job.counts = { ...kept.counts };
       job.rows.length = kept.rows;
       createdIds.length = kept.created;
@@ -2034,7 +2042,15 @@ export async function startImport(
       job.undoable = createdIds.length > 0;
       return {
         createdIds,
-        ...(refused.length ? { refused: { headers: upload.headers, rows: refused } } : {}),
+        ...(refused.length || missing
+          ? {
+              refused: {
+                headers: upload.headers.slice(0, width),
+                rows: refused,
+                ...(missing ? { missing } : {}),
+              },
+            }
+          : {}),
       };
     },
   };

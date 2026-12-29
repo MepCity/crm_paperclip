@@ -18,6 +18,12 @@ export interface SourceTable {
 export const lineOf = (table: Pick<SourceTable, "lines">, index: number): number =>
   table.lines?.[index] ?? index + 2;
 
+/** Whether the last column is the one that says why each row was not taken the last time. */
+export const hasReasons = (
+  headers: readonly string[],
+  { refusedReasons }: { refusedReasons?: readonly string[] },
+): boolean => refusedReasons?.includes(headers.at(-1) ?? "") === true;
+
 /** Repeated names (the reference CRM repeats some) get " (2)", " (3)", ... */
 export function uniqueHeaders(names: readonly string[]): string[] {
   const used = new Set<string>();

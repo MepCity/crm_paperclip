@@ -535,11 +535,19 @@ test("the rows that were not taken can be downloaded as they were", async () => 
   );
   await waitFor(() => expect(click).toHaveBeenCalledTimes(1));
   const text = (await blob?.text()) ?? "";
-  for (const value of ["Telefon", "Reason", "+90 1", "Required value is missing (Last_Name)"])
+  for (const value of [
+    "Telefon",
+    "Reason not imported",
+    "+90 1",
+    "Required value is missing (Last_Name)",
+  ])
     expect(text).toContain(value);
   // No cell of a spreadsheet can hold this one, and nothing of it may be lost.
   const long = `${"a".repeat(32_767)}END`;
-  refusedRows.mockResolvedValue({ headers: ["Not"], rows: [{ row: 7, cells: [long] }] });
+  refusedRows.mockResolvedValue({
+    ...{ headers: ["Not"], rows: [{ row: 7, cells: [long] }], missing: 2 },
+  });
+  expect(screen.queryByRole("status")).toBeNull();
   await user.click(screen.getByRole("button", { name: "Download skipped and failed rows (XLSX)" }));
   await waitFor(() => expect(click).toHaveBeenCalledTimes(2));
   expect(click.mock.contexts.map((link) => (link as HTMLAnchorElement).download.slice(-5))).toEqual(
@@ -547,6 +555,7 @@ test("the rows that were not taken can be downloaded as they were", async () => 
   );
   expect(blob?.type).toContain("text/csv");
   expect(await blob?.text()).toContain(long);
+  await screen.findByText(/2 more rows were not taken/);
   click.mockRestore();
 });
 
