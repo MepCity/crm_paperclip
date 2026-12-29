@@ -476,6 +476,31 @@ describe("a request whose answer got lost", () => {
     expect(send.mock.calls.map(([input]) => input.record.id)).toEqual(["merged", "master"]);
   });
 
+  test("is written anew after a plain refusal, which stored nothing", async () => {
+    const closed = await opened();
+    closed.send.mockRejectedValue(new AppError("mail_sending_closed", "Sending is switched off."));
+    fill("To", "person@example.test");
+    fillSubjectAndText();
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    await screen.findByText(/^Sending is switched off/);
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(closed.onClose).toHaveBeenCalled());
+    closed.send.mockRejectedValue(new Error("The answer got lost."));
+    await closed.reopen({ mailboxes: [{ id: "other", address: "other@example.test" }] });
+    await closed.press();
+    expect(closed.send.mock.calls.map(([input]) => input.mailboxId)).toEqual([
+      "fixture-mailbox",
+      "other",
+    ]);
+    // Refused after an answer that got lost: the first one may have been taken.
+    closed.send.mockRejectedValue(new AppError("mail_sending_closed", "Sending is switched off."));
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    await screen.findByText(/^Sending is switched off/);
+    closed.send.mockRejectedValue(new Error("The answer got lost."));
+    await closed.press();
+    expect(new Set(closed.requests().slice(1)).size).toBe(1);
+  });
+
   test("is not another one when an address only becomes a chip", async () => {
     const { press, requests } = await opened();
     fill("To", "person@example.test");

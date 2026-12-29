@@ -343,7 +343,9 @@ describe("when a request counts", () => {
           sql`UPDATE mail_sender_settings SET sending_since = ${at(400)} WHERE ${own}`,
         );
         await tx.execute(sql`UPDATE macro_runs SET created_at = ${at(micros)} WHERE ${own}`);
-        await tx.execute(sql`UPDATE sticky_notes SET remind_at = ${at(micros)}, reminded_at = NULL WHERE ${own}`);
+        await tx.execute(
+          sql`UPDATE sticky_notes SET remind_at = ${at(micros)}, reminded_at = NULL WHERE ${own}`,
+        );
         return tx.execute(sql`UPDATE automation_runs SET asked_at = ${at(micros)}
           WHERE ${own} AND status = 'pending' RETURNING id,
             (SELECT floor(extract(epoch FROM remind_at))::bigint FROM sticky_notes WHERE ${own}) AS due`);

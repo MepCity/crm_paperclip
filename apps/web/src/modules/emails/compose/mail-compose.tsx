@@ -71,6 +71,12 @@ const recipientFields = ["To", "Cc", "Bcc"] as const;
 
 const CHANGED = "mail_sending_changed";
 
+/** Answers that say the request was not taken. */
+const REFUSED = new Set([
+  ...["mail_sending_closed", CHANGED, "recipient_not_allowed", "mail_not_permitted"],
+  ...["permission_denied", "record_locked", "validation"],
+]);
+
 /** An address that becomes a chip is written in another way, but it is the same address. */
 const isSamePart = (part: string, before: unknown, now: unknown) =>
   before === now ||
@@ -414,7 +420,8 @@ function ComposeWindow({
       ...(separately.current ? { separately: true } : {}),
       ...from,
     };
-    const request = sentBefore() ?? {
+    const before = sentBefore();
+    const request = before ?? {
       ...written,
       idempotencyKey: `${id}-${crypto.randomUUID()}`,
     };
@@ -436,7 +443,14 @@ function ComposeWindow({
     } catch (failure) {
       const needsConnection = isAppError(failure) && failure.code === "mail_not_connected";
       setConnectionNeeded(needsConnection);
-      if (isAppError(failure) && failure.code === "mail_not_sent") decided();
+      // It certainly did not leave. One sent before may have: a refusal says nothing about that one.
+      if (
+        isAppError(failure) &&
+        (failure.code === "mail_not_sent" || (!before && REFUSED.has(failure.code)))
+      ) {
+        decided();
+        change(latest.current);
+      }
       if (isAppError(failure) && ["mail_sending_closed", CHANGED].includes(failure.code))
         onSendingChanged?.();
       const reason = needsConnection
