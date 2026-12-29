@@ -386,6 +386,7 @@ export function ImportWizard({
             <ImportMappingStep
               headers={preview.headers}
               sampleRows={preview.sampleRows}
+              sampleTexts={preview.sampleTexts}
               columns={preview.columns}
               matchField={mode === "add" ? undefined : matchField}
               fields={mappingFields}

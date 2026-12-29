@@ -37,6 +37,8 @@
     "./time-zone": "./src/time-zone.ts",
     "./usage-period": "./src/usage-period.ts",
     "./transfer/csv": "./src/transfer/csv.ts",
+    "./transfer/shown-cell": "./src/transfer/shown-cell.ts",
+    "./transfer/source-table": "./src/transfer/source-table.ts",
     "./transfer/xlsx": "./src/transfer/xlsx.ts",
     "./text": "./src/text/index.ts",
     "./transfer/storage": "./src/transfer/storage.ts",

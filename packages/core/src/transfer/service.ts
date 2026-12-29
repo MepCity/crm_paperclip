@@ -44,14 +44,14 @@ import {
   PLAIN_NUMBERS,
   parseSourceTime,
   planDependents,
-  shownCell,
   startImport,
   validateMapping,
   writable,
 } from "./import";
 import { type ColumnHint, suggestedFormat, suggestMapping } from "./mapping";
+import { shownCell } from "./shown-cell";
 import { readSourceFile } from "./source-file";
-import { TEXT_CELL } from "./source-table";
+import { NUMBER_CELL, TEXT_CELL } from "./source-table";
 import {
   createMemoryTransferStore,
   ImportTakenOverError,
@@ -570,7 +570,6 @@ export function createTransferService(deps: TransferDependencies): TransferServi
             ? ["Line ID", ...(locale.lineIdAliases ?? [])]
             : [englishLocale.recordIdLabel, locale.recordIdLabel],
         );
-      const fieldOf = new Map(suggested.map(({ column, field }) => [column, field]));
       const uploadId = crypto.randomUUID();
       const uploads = uploadsIn(ctx);
       const related = [...uploads.values()].filter(
@@ -592,6 +591,14 @@ export function createTransferService(deps: TransferDependencies): TransferServi
         at: clock().getTime(),
       });
       const assignmentRules = await deps.assignmentRules?.(ctx, module);
+      const sampleOf = (type?: string) =>
+        rows
+          .slice(0, 5)
+          .map((row, index) =>
+            row.map((text, column) =>
+              shownCell(text, kinds?.[index]?.[column] ?? TEXT_CELL, usual, type).slice(0, 200),
+            ),
+          );
       return copy({
         ...(assignmentRules?.length ? { assignmentRules } : {}),
         uploadId,
@@ -599,18 +606,10 @@ export function createTransferService(deps: TransferDependencies): TransferServi
         charset: file.charset,
         ...about,
         headers,
-        sampleRows: rows
-          .slice(0, 5)
-          .map((row, index) =>
-            row.map((text, column) =>
-              shownCell(
-                text,
-                kinds?.[index]?.[column] ?? TEXT_CELL,
-                usual,
-                typeOf.get(fieldOf.get(column) ?? ""),
-              ).slice(0, 200),
-            ),
-          ),
+        sampleRows: sampleOf(),
+        ...(kinds?.slice(0, 5).some((row) => row.includes(NUMBER_CELL))
+          ? { sampleTexts: sampleOf("text") }
+          : {}),
         rowCount: rows.length,
         columns,
         ...(dependent

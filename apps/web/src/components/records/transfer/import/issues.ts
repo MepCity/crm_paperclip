@@ -98,7 +98,11 @@ export function issuesCsv(job: ImportJob, t: Translate): string {
 }
 
 /** The rows an import did not take, each with its reasons in a last column. */
-export function refusedRowsTable(refused: RefusedRows, job: ImportJob, t: Translate): string[][] {
+export function refusedRowsTable(
+  refused: RefusedRows,
+  job: ImportJob,
+  t: Translate,
+): { headers: string[]; rows: RefusedRows["rows"] } {
   const reasons = new Map<number, string>();
   for (const row of issueRows(job))
     if (row.outcome !== "warning" && (!row.fileName || row.parentRow !== undefined)) {
@@ -107,10 +111,13 @@ export function refusedRowsTable(refused: RefusedRows, job: ImportJob, t: Transl
       const field = row.fieldLabel ?? row.field;
       reasons.set(row.parentRow ?? row.row, field ? `${why} (${field})` : why);
     }
-  return [
-    [...refused.headers, t("records.transfer.colReason")],
-    ...refused.rows.map(({ row, cells }) => [...cells, reasons.get(row) ?? ""]),
-  ];
+  return {
+    headers: [...refused.headers, t("records.transfer.colReason")],
+    rows: refused.rows.map((entry) => ({
+      ...entry,
+      cells: [...entry.cells, reasons.get(entry.row) ?? ""],
+    })),
+  };
 }
 
 /** The name of the imported file without its ending, safe for a new file. */

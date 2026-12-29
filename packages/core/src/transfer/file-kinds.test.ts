@@ -7,7 +7,14 @@ import type { OrgContext } from "../tenancy/types";
 import { serializeCsv } from "./csv";
 import { createTransferService } from "./service";
 import { STYLES, textRow, workbook } from "./test-files";
-import type { ImportPreview, ImportSettings, TransferDependencies, TransferModule } from "./types";
+import type {
+  ImportPreview,
+  ImportSettings,
+  RefusedRows,
+  TransferDependencies,
+  TransferModule,
+} from "./types";
+import { serializeXlsx, sourceCell } from "./xlsx";
 import { readXlsx } from "./xlsx-read";
 
 let ctx: OrgContext;
@@ -68,6 +75,15 @@ const found = async (module: TransferModule, field: string, value: string) =>
 const number = (reference: string, value: number, style: number) =>
   `<c r="${reference}" s="${style}"><v>${value}</v></c>`;
 
+/** The file a person gets of the rows that were not taken. */
+const refusedFile = ({ headers, rows }: RefusedRows) =>
+  serializeXlsx("Refused", [
+    { cells: headers, bold: true },
+    ...rows.map(({ cells, kinds }) => ({
+      cells: cells.map((text, column) => sourceCell(text, kinds?.[column])),
+    })),
+  ]);
+
 describe("importing a spreadsheet", () => {
   it("shows and gives back a number exactly as the import used it", async () => {
     const [plain, padded] = [
@@ -87,29 +103,65 @@ describe("importing a spreadsheet", () => {
       },
     ]);
     const preview = await upload("Accounts", "a.xlsx", file);
-    expect(preview.sampleRows).toEqual([
-      ["00123", "First", "", ""],
-      ["00123", "4.5", "4,5", "007"],
-    ]);
+    // A field for numbers shows them as the person writes them, one for text takes the digits.
+    expect(preview.sampleRows[1]).toEqual(["00123", "4,5", "4,5", "007"]);
+    expect(preview.sampleTexts?.[1]).toEqual(["00123", "4.5", "4.5", "007"]);
     const job = await run("Accounts", preview, { mode: "update" });
     expect(job.counts).toMatchObject({ updated: 1 });
-    const { headers, rows } = await service.refusedRows(ctx, job.id);
-    expect(rows.map(({ cells }) => cells)).toEqual([["00123", "4.5", "4,5", "007"]]);
-
-    const again = await upload(
-      "Accounts",
-      "b.csv",
-      serializeCsv(
-        [...headers],
-        rows.map(({ cells }) => [...cells]),
-      ),
-    );
+    const refused = await service.refusedRows(ctx, job.id);
+    expect(refused.rows).toEqual([
+      { row: 3, cells: ["00123", "4.5", "4.5", "007"], kinds: [1, 1, 1, 1] },
+    ]);
+    const again = await upload("Accounts", "b.xlsx", refusedFile(refused));
     await run("Accounts", again, { mode: "update" });
     expect((await records.get("Accounts", plain.id)).fields.Description).toBe("Keep this");
     expect((await records.get("Accounts", padded.id)).fields).toMatchObject({
       Description: "4.5",
       Annual_Revenue: 4.5,
     });
+  });
+
+  it("gives a refused row back with every cell as it was, whatever its column is for", async () => {
+    const texts = ["+00123", "100.0000000000000001", "123456789012345.6789", "_x0041_", "\u0007a"];
+    const cells = [
+      ...texts.slice(0, 3).map((value, index) => `<c r="${"BCD"[index]}2"><v>${value}</v></c>`),
+      `<c r="E2" t="inlineStr"><is><t>_x005F_x0041_</t></is></c>`,
+      `<c r="F2" t="inlineStr"><is><t>_x0007_a</t></is></c>`,
+      number("G2", 46402.32336805556, STYLES.datetime),
+    ].join("");
+    const headers = ["Account_Name", "N1", "N2", "N3", "T1", "T2", "Seen"];
+    const file = workbook([
+      { name: "A", rows: `${textRow(1, ...headers)}<row r="2">${cells}</row>` },
+    ]);
+    const refusedOf = async (bytes: Uint8Array) => {
+      const job = await run("Accounts", await upload("Accounts", "a.xlsx", bytes));
+      return service.refusedRows(ctx, job.id);
+    };
+    const refused = await refusedOf(file);
+    expect(refused.rows).toEqual([
+      { row: 2, cells: ["", ...texts, "2027-01-15T07:45:39"], kinds: [0, 1, 1, 1, 0, 0, 2] },
+    ]);
+    expect(await refusedOf(refusedFile(refused))).toEqual(refused);
+  });
+
+  it("takes a cell of spaces alone as an empty one, whatever the kind of the file", async () => {
+    const preview = await upload(
+      "Deals",
+      "a.csv",
+      "Deal_Name;Closing_Date;Amount\nA;03.12.2026;  ",
+    );
+    const account = await records.create("Accounts", { Account_Name: "Örnek" });
+    const job = await run("Deals", preview, {
+      defaults: [
+        { field: "Account_Name", value: account.id },
+        { field: "Stage", value: "Qualification" },
+      ],
+      mapping: preview.suggestedMapping.map((entry) =>
+        entry.field === "Amount" ? { ...entry, replaceEmptyWith: "7" } : entry,
+      ),
+    });
+    expect(job.counts).toMatchObject({ created: 1, errors: 0 });
+    expect((await found("Deals", "Deal_Name", "A"))[0]?.fields.Amount).toBe(7);
   });
 
   const deals = () =>

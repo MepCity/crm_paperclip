@@ -90,6 +90,7 @@ export function DependentMappingStep({
       <ImportMappingStep
         headers={preview.headers}
         sampleRows={preview.sampleRows}
+        sampleTexts={preview.sampleTexts}
         columns={preview.columns}
         fields={preview.fields}
         recordIdLabels={[

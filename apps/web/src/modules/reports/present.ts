@@ -707,7 +707,8 @@ export function exportRows(
 const csvCell = (cell: XlsxCell, numberFormat: FormatOptions): string => {
   if (cell === null) return "";
   if (typeof cell === "number") return formatNumberInput(cell, numberFormat);
-  return typeof cell === "object" ? cell.date.replace("T", " ") : String(cell);
+  if (typeof cell !== "object") return String(cell);
+  return "date" in cell ? cell.date.replace("T", " ") : cell.number;
 };
 
 export function exportFile(

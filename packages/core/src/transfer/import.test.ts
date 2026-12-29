@@ -670,11 +670,11 @@ describe("importRows", () => {
   });
 
   it.each([false, true])(
-    "only uses a complete approximate name index (truncated: %s)",
-    async (truncated) => {
+    "compares a similar name with all names, however many pages they fill (twice there: %s)",
+    async (twice) => {
       const store = createFixtureRecordService({ ...ctx, orgId: randomUUID() });
       const exact = await store.create("Accounts", { Account_Name: "North Supply" });
-      const duplicate = truncated
+      const duplicate = twice
         ? await store.create("Accounts", { Account_Name: "NorthSupply" })
         : undefined;
       const blank = { id: "other", fields: { Account_Name: "Other" } };
@@ -699,7 +699,7 @@ describe("importRows", () => {
           page: query.page,
           perPage: query.perPage,
           sort: { field: "id", order: "asc" },
-          moreRecords: query.page < (truncated ? 61 : 60),
+          moreRecords: query.page < (twice ? 61 : 60),
           records:
             query.page === 1 ? [exact] : query.page === 61 && duplicate ? [duplicate] : [blank],
         };
@@ -719,12 +719,14 @@ describe("importRows", () => {
       finishScan();
       await task;
 
-      expect(pages).toHaveLength(60);
+      expect(pages).toHaveLength(twice ? 61 : 60);
       expect(job.rows).toEqual(
-        truncated ? [{ row: 2, outcome: "warning", code: "not_found", field: "Account_Name" }] : [],
+        twice
+          ? [{ row: 2, outcome: "warning", code: "multiple_matches", field: "Account_Name" }]
+          : [],
       );
       expect(create.mock.calls.map(([, fields]) => fields.Account_Name)).toEqual([
-        truncated ? undefined : { module: "Accounts", id: exact.id },
+        twice ? undefined : { module: "Accounts", id: exact.id },
         { module: "Accounts", id: exact.id },
       ]);
     },
