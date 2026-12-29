@@ -13,7 +13,7 @@ import { type CSSProperties, useEffect, useId, useRef, useState, useTransition }
 import { CellValue } from "@/components/records/list/cell-value";
 import { ColumnResizeHandle } from "@/components/records/list/column-resize-handle";
 import { clampColumnWidth, parseColumnWidths } from "@/components/records/list/column-widths";
-import { listPersonName } from "@/components/records/list/person-name";
+import { listCellValue } from "@/components/records/list/person-name";
 import { RecordTableFooter } from "@/components/records/list/record-table-footer";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
@@ -557,11 +557,11 @@ export function Workqueue({
                               ) : (
                                 <CellValue
                                   field={field}
-                                  value={listPersonName(
-                                    definition.module,
+                                  value={listCellValue(
+                                    record,
                                     field.apiName,
                                     record.fields[field.apiName] ?? null,
-                                    record.fields.Salutation,
+                                    orgFormat,
                                   )}
                                   href={
                                     field.apiName === linkField

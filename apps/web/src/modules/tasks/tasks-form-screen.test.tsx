@@ -235,7 +235,8 @@ test("the service accepts legacy repeat and reminder values and keeps them throu
   expect(edited.fields).toMatchObject({
     Subject: "Updated task",
     Recurring_Activity: storedRepeat,
-    Remind_At: storedReminder,
+    // The same time in its full form.
+    Remind_At: { ALARM: "FREQ=NONE;ACTION=POPUP;TRIGGER=-P1D;TIME=09:00" },
   });
 });
 

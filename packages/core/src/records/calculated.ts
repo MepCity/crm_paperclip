@@ -5,6 +5,7 @@ import {
   FormulaError,
   MAX_REFRESHING_FORMULAS,
 } from "./formula";
+import { systemCalculations } from "./system-calculations";
 
 export interface Calculation {
   field: FieldDefinition;
@@ -83,6 +84,8 @@ export function hiddenWithFormulas(
 ): ReadonlySet<string> {
   if (!hidden.size) return hidden;
   const all = new Set(hidden);
+  for (const [name, { uses }] of Object.entries(systemCalculations(module)))
+    if (uses.some((used) => all.has(used))) all.add(name);
   // Each formula comes after the ones it uses, so one pass reaches all of them.
   for (const { field, formula } of formulasOf(fields, module))
     if ([...formula.uses].some((name) => all.has(name))) all.add(field.apiName);

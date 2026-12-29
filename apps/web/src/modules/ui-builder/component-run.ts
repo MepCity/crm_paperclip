@@ -28,6 +28,8 @@ export interface RunSnapshot {
 export type Ask = (query: ComponentQuery, params: Record<string, string>) => Promise<QueryResult>;
 type Values = Readonly<Record<string, string | number | boolean | null>>;
 
+/** Asked with values that no longer count, whatever they come to be. */
+const ANEW = "";
 const NOTHING: Answer = { loading: false, failed: null, result: null, rows: [] };
 
 /**
@@ -39,8 +41,18 @@ export class ComponentRun {
   private readonly asked = new Map<string, string>();
   private readonly timers = new Map<string, ReturnType<typeof setTimeout>>();
   private readonly latest = new Map<string, number>();
+  /** Inputs somebody or an action has filled; their start value is over. */
+  private readonly filled = new Set<string>();
   /** A draft can have queries that start each other; those wait for a button. */
   private readonly circling: ReadonlySet<string>;
+  /** Every query one builds on, directly or through others and the rows chosen from them. */
+  private readonly below: ReadonlyMap<string, readonly ComponentQuery[]>;
+  /** The ones whose answer it has to wait for. */
+  private readonly awaited: ReadonlyMap<string, readonly ComponentQuery[]>;
+  /** The query each table shows. */
+  private readonly shownBy: ReadonlyMap<string, ComponentQuery>;
+  /** What the query of a table stood on when a row was chosen from it. */
+  private readonly chosenFrom = new Map<string, string>();
   private running = false;
   private user: Row = {};
   private snap: RunSnapshot;
@@ -56,16 +68,35 @@ export class ComponentRun {
     this.circling = new Set(
       componentProblems(definition).flatMap(({ code, name }) => (code === "loop" ? [name] : [])),
     );
-    const start = { ...given, user: this.user };
-    const inputs = Object.fromEntries(
+    const named = new Map(definition.queries.map((query) => [query.name, query]));
+    this.shownBy = new Map(
       elementsOf(definition.design).flatMap(({ element }) => {
-        if (element.kind !== "input") return [];
-        const text = fillTemplate(element.start, start);
-        return [[element.key, element.input === "checkbox" ? text === "true" : text]];
+        if (element.kind !== "table") return [];
+        const query = named.get(element.query);
+        return query ? [[element.key, query] as const] : [];
       }),
     );
+    const heads = new Map(
+      definition.queries.map(({ name, params }) => [
+        name,
+        [
+          ...new Set(
+            Object.values(params).flatMap((text) => pathsIn(text).map(([head]) => String(head))),
+          ),
+        ],
+      ]),
+    );
+    this.below = this.reached((name) =>
+      (heads.get(name) ?? []).flatMap((head) => named.get(head) ?? this.shownBy.get(head) ?? []),
+    );
+    // A query that a button starts keeps its answer, so nothing waits for what is behind it.
+    const passes = (name: string) => named.get(name)?.run === "auto" && !this.circling.has(name);
+    this.awaited = this.reached(
+      (name) => (heads.get(name) ?? []).flatMap((head) => named.get(head) ?? []),
+      passes,
+    );
     this.snap = this.with({
-      inputs,
+      inputs: this.startValues(),
       answers: Object.fromEntries(definition.queries.map(({ name }) => [name, NOTHING])),
       selected: {},
     });
@@ -79,6 +110,17 @@ export class ComponentRun {
     };
   };
 
+  /** What the inputs nobody has filled yet begin with. */
+  private startValues(): Record<string, string | boolean> {
+    const scope = { ...this.given, user: this.user };
+    return Object.fromEntries(
+      elementsOf(this.definition.design).flatMap(({ element }) => {
+        if (element.kind !== "input" || this.filled.has(element.key)) return [];
+        const text = fillTemplate(element.start, scope);
+        return [[element.key, element.input === "checkbox" ? text === "true" : text]];
+      }),
+    );
+  }
   private with({ inputs, answers, selected }: Omit<RunSnapshot, "scope">): RunSnapshot {
     const scope: Record<string, unknown> = { user: this.user, ...this.given };
     for (const { element } of elementsOf(this.definition.design)) {
@@ -92,7 +134,9 @@ export class ComponentRun {
   }
   private change(next: Partial<Omit<RunSnapshot, "scope">>) {
     this.snap = this.with({ ...this.snap, ...next });
-    this.follow();
+    // A row that is let go of can be what another query is asked with.
+    do this.follow();
+    while (this.released());
     for (const listener of this.listeners) listener();
   }
 
@@ -128,29 +172,93 @@ export class ComponentRun {
       Object.entries(params).map(([name, text]) => [name, fillTemplate(text, this.snap.scope)]),
     );
   }
-  private waits({ name, params }: ComponentQuery): boolean {
-    return Object.values(params)
-      .flatMap(pathsIn)
-      .some(([head]) => head !== name && this.snap.answers[String(head)]?.loading);
+  /** For every query the others that `next` leads to, each of them once. */
+  private reached(
+    next: (name: string) => readonly ComponentQuery[],
+    passes: (name: string) => boolean = () => true,
+  ): ReadonlyMap<string, readonly ComponentQuery[]> {
+    return new Map(
+      this.definition.queries.map(({ name }) => {
+        const found = new Set<ComponentQuery>();
+        const from = [name];
+        for (const at of from)
+          for (const query of next(at)) {
+            if (query.name === name || found.has(query)) continue;
+            found.add(query);
+            if (passes(query.name)) from.push(query.name);
+          }
+        return [name, [...found]] as const;
+      }),
+    );
+  }
+  /** Whether a query this one builds on, directly or through others, has yet to answer. */
+  private waits({ name }: ComponentQuery): boolean {
+    return (this.awaited.get(name) ?? []).some((query) => this.snap.answers[query.name]?.loading);
+  }
+  /**
+   * What the rows of a query stand on: which answer it shows and what it and the queries below it
+   * are asked with. The rows of a query that a button starts stay the ones that were asked for,
+   * whatever is typed since.
+   */
+  private basis(query: ComponentQuery): string {
+    return JSON.stringify(
+      [query, ...(this.below.get(query.name) ?? [])].map((one) => [
+        this.latest.get(one.name) ?? 0,
+        this.snap.answers[one.name]?.loading,
+        one.run === "auto" ? this.params(one) : null,
+      ]),
+    );
+  }
+  /** Lets go of the rows whose table shows, or is about to show, something else. */
+  private released(): boolean {
+    const gone = Object.entries(this.snap.selected).filter(([key, chosen]) => {
+      const query = chosen && this.shownBy.get(key);
+      return query && this.chosenFrom.get(key) !== this.basis(query);
+    });
+    if (!gone.length) return false;
+    const none = Object.fromEntries(gone.map(([key]) => [key, null]));
+    this.snap = this.with({ ...this.snap, selected: { ...this.snap.selected, ...none } });
+    return true;
+  }
+  /** From here on an answer still under way counts for nothing. */
+  private hold(name: string) {
+    this.outdate(name);
+    clearTimeout(this.timers.get(name));
+    const answer = this.snap.answers[name] ?? NOTHING;
+    this.snap = this.with({
+      ...this.snap,
+      answers: { ...this.snap.answers, [name]: { ...answer, loading: true } },
+    });
   }
 
-  /** Runs what has to run after a change. */
+  /** Runs what has to run after a change; one query that has to can concern those before it. */
   private follow() {
     if (!this.running) return;
-    for (const query of this.definition.queries) {
-      if (this.circling.has(query.name) || this.waits(query)) continue;
-      const key = JSON.stringify(this.params(query));
-      const before = this.asked.get(query.name);
-      if (before === key) continue;
-      this.asked.set(query.name, key);
-      const first = before === undefined;
-      if (first ? !query.onLoad : query.run !== "auto") continue;
-      clearTimeout(this.timers.get(query.name));
-      this.timers.set(
-        query.name,
-        setTimeout(() => void this.run(query.name), first ? 0 : query.delay),
-      );
+    while (this.definition.queries.filter((query) => this.followed(query)).length);
+  }
+  /** Whether the query was told to run, or to ask anew once those it builds on have answered. */
+  private followed(query: ComponentQuery): boolean {
+    const { name } = query;
+    if (this.circling.has(name)) return false;
+    const before = this.asked.get(name);
+    if (this.waits(query)) {
+      const underWay = before && this.snap.answers[name]?.loading;
+      if (query.run !== "auto" || !underWay) return false;
+      this.asked.set(name, ANEW);
+      this.hold(name);
+      return true;
     }
+    const key = JSON.stringify(this.params(query));
+    if (before === key) return false;
+    this.asked.set(name, key);
+    const first = before === undefined;
+    if (first ? !query.onLoad : query.run !== "auto") return false;
+    this.hold(name);
+    this.timers.set(
+      name,
+      setTimeout(() => void this.run(name), first ? 0 : query.delay),
+    );
+    return true;
   }
 
   async run(name: string): Promise<void> {
@@ -159,13 +267,13 @@ export class ComponentRun {
     clearTimeout(this.timers.get(name));
     const turn = this.outdate(name);
     const params = this.params(query);
-    const set = (answer: Partial<Answer>, more: Partial<RunSnapshot> = {}) =>
+    if (this.asked.has(name)) this.asked.set(name, JSON.stringify(params));
+    const set = (answer: Partial<Answer>) =>
       this.change({
         answers: {
           ...this.snap.answers,
           [name]: { ...(this.snap.answers[name] ?? NOTHING), ...answer },
         },
-        ...more,
       });
     set({ loading: true });
     try {
@@ -174,14 +282,7 @@ export class ComponentRun {
       const rows = result.rows.map((row) =>
         Object.fromEntries(result.columns.map(({ key }, index) => [key, row[index] ?? null])),
       );
-      // The chosen row belongs to the answer before.
-      const shown = elementsOf(this.definition.design).flatMap(({ element }) =>
-        element.kind === "table" && element.query === name ? [[element.key, null] as const] : [],
-      );
-      set(
-        { loading: false, failed: null, result, rows },
-        { selected: { ...this.snap.selected, ...Object.fromEntries(shown) } },
-      );
+      set({ loading: false, failed: null, result, rows });
     } catch (error) {
       if (this.latest.get(name) !== turn) return;
       set({ loading: false, failed: { message: this.failure(error) }, result: null, rows: [] });
@@ -189,15 +290,23 @@ export class ComponentRun {
   }
   /** Asks again after something changed that no value shows, such as a new record. */
   refresh() {
-    for (const query of this.definition.queries)
-      if (query.run === "auto" && this.snap.answers[query.name]?.result) void this.run(query.name);
+    const again = this.definition.queries.filter(
+      ({ name, run }) => run === "auto" && this.snap.answers[name]?.result,
+    );
+    for (const { name } of again) {
+      this.asked.set(name, ANEW);
+      this.hold(name);
+    }
+    // Those that build on another one follow when it has answered.
+    const first = again.filter((query) => this.circling.has(query.name) || !this.waits(query));
+    for (const { name } of first) void this.run(name);
   }
 
-  /** The name of the person can arrive after the component. */
+  /** The person can arrive after the component; start values that name them follow. */
   meet(user: Row) {
     if (user.id === this.user.id && user.name === this.user.name) return;
     this.user = user;
-    this.change({});
+    this.change({ inputs: { ...this.snap.inputs, ...this.startValues() } });
   }
   set(input: string, value: string | boolean) {
     const kind = elementsOf(this.definition.design).find(
@@ -205,9 +314,12 @@ export class ComponentRun {
     )?.element;
     if (kind?.kind !== "input") return;
     const next = kind.input === "checkbox" ? value === true || value === "true" : String(value);
+    this.filled.add(input);
     this.change({ inputs: { ...this.snap.inputs, [input]: next } });
   }
   select(key: string, id: string, row: Row) {
+    const query = this.shownBy.get(key);
+    if (query) this.chosenFrom.set(key, this.basis(query));
     this.change({ selected: { ...this.snap.selected, [key]: { id, row } } });
   }
 }

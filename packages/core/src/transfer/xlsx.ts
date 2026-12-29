@@ -89,10 +89,16 @@ export function zip(
   return result;
 }
 
+/** `_x0007_` stands for a character; a text that itself looks like one has its `_` written so. */
+const escaped = (character: string) =>
+  `_x${character.charCodeAt(0).toString(16).toUpperCase().padStart(4, "0")}_`;
+
 const escapeXml = (value: string) =>
   value
-    // biome-ignore lint/suspicious/noControlCharactersInRegex: XML 1.0 forbids exactly these.
-    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, "")
+    .replace(/_(?=x[0-9a-f]{4}_)/gi, escaped)
+    // XML 1.0 forbids these, and turns a carriage return into a line feed.
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: exactly these.
+    .replace(/[\u0000-\u0008\u000b-\u001f\ufffe\uffff]/g, escaped)
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
@@ -116,6 +122,15 @@ const STYLES = `<cellXfs count="6">${["0", "1"]
   )
   .join("")}</cellXfs>`;
 
+/** The most characters a cell holds; programs refuse or repair a file with more. */
+const CELL_CHARACTERS = 32_767;
+
+/** Whether a spreadsheet can hold every text of these rows. Where it cannot, give a CSV file. */
+export const fitsXlsx = (rows: readonly XlsxRow[]): boolean =>
+  rows.every(({ cells }) =>
+    cells.every((cell) => typeof cell !== "string" || cell.length <= CELL_CHARACTERS),
+  );
+
 function cellXml(cell: XlsxCell, ref: string, bold: boolean): string {
   const base = bold ? 3 : 0;
   if (cell === null || cell === "") return "";
@@ -132,7 +147,7 @@ function cellXml(cell: XlsxCell, ref: string, bold: boolean): string {
     return cellXml(cell.date, ref, bold);
   }
   // Text is always an inline string, so a value like "=1+1" can never become a formula.
-  return `<c r="${ref}" s="${base}" t="inlineStr"><is><t xml:space="preserve">${escapeXml(cell.slice(0, 32_767))}</t></is></c>`;
+  return `<c r="${ref}" s="${base}" t="inlineStr"><is><t xml:space="preserve">${escapeXml(cell)}</t></is></c>`;
 }
 
 const XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
@@ -143,7 +158,9 @@ const MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml";
 
 export const XLSX_MIME = `${MIME}.sheet`;
 
+/** Throws for rows that do not fit, so that no text is cut without a word. */
 export function serializeXlsx(sheetName: string, rows: readonly XlsxRow[]): Uint8Array {
+  if (!fitsXlsx(rows)) throw new RangeError("A text is longer than a cell can hold.");
   // Sheet names may not hold these characters, an edge apostrophe or more than 31 characters.
   const name =
     sheetName

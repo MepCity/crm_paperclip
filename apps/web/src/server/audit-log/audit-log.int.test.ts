@@ -3,10 +3,11 @@ import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { handleAuthRequest } from "@crm/core";
+import { cloneProfile, listProfiles, updateProfile } from "@crm/core/access";
 import { type AuditQuery, listAudit, listLogins, recordSettingChanges } from "@crm/core/audit-log";
 import { ForbiddenError, ValidationError } from "@crm/core/errors";
 import { addAccessTestMember, createTestOrganization } from "@crm/core/testing";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { DELETE as deleteRole } from "@/app/crm/v9/settings/roles/[roleId]/route";
 import { POST as createRole, GET as listRoles } from "@/app/crm/v9/settings/roles/route";
 import { getTransferService } from "@/lib/api/transfer-route";
@@ -131,7 +132,7 @@ describe("audit log", () => {
     const bin = getRecycleBinService(org.ctx);
     const { entries: deleted } = await bin.list({ page: 1, perPage: 30 });
     const entry = deleted.find((row) => row.name === "Purged");
-    await notingPurge(org.ctx, [entry?.id ?? ""], () => bin.purge([entry?.id ?? ""]));
+    await notingPurge(org.ctx, () => bin.purge([entry?.id ?? ""]));
     expect((await entries({ action: "purged" })).map((e) => [e.module, e.targetName])).toEqual([
       ["Leads", "Purged"],
     ]);
@@ -160,7 +161,7 @@ describe("audit log", () => {
       const bin = getRecycleBinService(org.ctx);
       const { entries: deleted } = await bin.list({ page: 1, perPage: 30 });
       const entry = deleted.find((row) => row.name === "Exported");
-      await notingPurge(org.ctx, [entry?.id ?? ""], () => bin.purge([entry?.id ?? ""]));
+      await notingPurge(org.ctx, () => bin.purge([entry?.id ?? ""]));
       const files = (await transfer.listExports(org.ctx)).map((job) => [job.id, job.file]);
       expect(files).toEqual([
         [deals.id, "stored"],
@@ -171,6 +172,118 @@ describe("audit log", () => {
       vi.unstubAllEnvs();
       await rm(folder, { recursive: true, force: true });
     }
+  });
+
+  describe("deleting for good", () => {
+    let folder: string;
+    beforeEach(async () => {
+      folder = await mkdtemp(path.join(tmpdir(), "exports-"));
+      vi.stubEnv("MEP_EXPORTS_DIR", folder);
+    });
+    afterEach(async () => {
+      vi.unstubAllEnvs();
+      await rm(folder, { recursive: true, force: true });
+    });
+    const entryOf = async (id: string) =>
+      (await getRecycleBinService(org.ctx).list({ page: 1, perPage: 100 })).entries.find(
+        (row) => row.recordId === id,
+      )?.id ?? "";
+    const purged = async () =>
+      (await entries({ entity: "setting:recycle_bin", limit: 100 })).map((e) => e.targetId);
+    const exported = async (module: "Leads" | "Contacts" | "Deals") =>
+      (await getTransferService().runExport(org.ctx, { module, fields: "all" })).id;
+    const fileOf = async (id: string) =>
+      (await getTransferService().listExports(org.ctx)).find((job) => job.id === id)?.file;
+
+    it("notes and erases everything that goes with a parent", async () => {
+      const records = getRecordService(org.ctx);
+      const account = await records.create("Accounts", { Account_Name: "Parent" });
+      const deal = await records.create("Deals", {
+        Deal_Name: "Child",
+        Account_Name: { module: "Accounts", id: account.id },
+        Stage: "Qualification",
+        Closing_Date: "2027-01-31",
+      });
+      const [deals, leads] = [await exported("Deals"), await exported("Leads")];
+      await records.delete("Accounts", [account.id]);
+      const entry = await entryOf(account.id);
+      await notingPurge(org.ctx, () => getRecycleBinService(org.ctx).purge([entry]));
+      expect(await purged()).toEqual(expect.arrayContaining([account.id, deal.id]));
+      expect([await fileOf(deals), await fileOf(leads)]).toEqual(["erased", "stored"]);
+      const history = (await entries({ entity: "record:Deals", limit: 100 })).filter(
+        ({ targetId }) => targetId === deal.id,
+      );
+      expect(new Set(history.map(({ targetName }) => targetName))).toEqual(new Set(["Child"]));
+    });
+
+    it("notes what emptying the bin removed, whatever others did meanwhile", async () => {
+      const records = getRecordService(org.ctx);
+      await getRecycleBinService(org.ctx).empty();
+      const back = await records.create("Leads", { Last_Name: "Back", Company: "Audit" });
+      await records.delete("Leads", [back.id]);
+      const late = await records.create("Contacts", { Last_Name: "Late" });
+      const [contacts, leads] = [await exported("Contacts"), await exported("Leads")];
+      await notingPurge(org.ctx, async () => {
+        await getRecycleBinService(org.ctx).restore([await entryOf(back.id)]);
+        await records.delete("Contacts", [late.id]);
+        return getRecycleBinService(org.ctx).empty();
+      });
+      expect((await records.get("Leads", back.id)).id).toBe(back.id);
+      const noted = await purged();
+      expect([noted.includes(late.id), noted.includes(back.id)]).toEqual([true, false]);
+      expect([await fileOf(contacts), await fileOf(leads)]).toEqual(["erased", "stored"]);
+    });
+  });
+
+  it("names records only to those who may see their module", async () => {
+    const [standard] = (await listProfiles(org.ctx)).filter(({ kind }) => kind === "standard");
+    const clone = await cloneProfile(org.ctx, {
+      sourceProfileId: standard?.id ?? "",
+      name: "Security without leads",
+    });
+    const permissions = structuredClone(clone.permissions);
+    permissions.admin.userManagement = true;
+    permissions.modules.Leads.view = false;
+    await updateProfile(org.ctx, { profileId: clone.id, permissions });
+    const reader = await addAccessTestMember(org.ctx, { profile: clone.id });
+    await recordSettingChanges(org.ctx, [
+      ...["Leads", "Contacts"].flatMap((module) => [
+        {
+          ...{ area: "recycle_bin" as const, action: "purged" as const, module },
+          ...{ targetId: `${module}-1`, targetName: "Somebody" },
+        },
+        {
+          ...{ area: "field_masking" as const, action: "revealed" as const, module },
+          ...{ targetId: `${module}-1`, targetName: "Somebody · Phone" },
+        },
+      ]),
+      { area: "tags", action: "created", module: "Leads", targetId: "t1", targetName: "Hot" },
+    ]);
+    const read = async (ctx: typeof org.ctx) =>
+      (await entries({ limit: 5 }, ctx))
+        .map(({ area, module, targetId, targetName }) => [area, module, targetId, targetName])
+        .sort();
+    const contacts = [
+      ["field_masking", "Contacts", "Contacts-1", "Somebody · Phone"],
+      ["recycle_bin", "Contacts", "Contacts-1", "Somebody"],
+    ];
+    const setting = ["tags", "Leads", "t1", "Hot"];
+    expect(await read(reader.ctx)).toEqual(
+      [
+        ...contacts,
+        ["field_masking", "Leads", null, null],
+        ["recycle_bin", "Leads", null, null],
+        setting,
+      ].sort(),
+    );
+    expect(await read(org.ctx)).toEqual(
+      [
+        ...contacts,
+        ["field_masking", "Leads", "Leads-1", "Somebody · Phone"],
+        ["recycle_bin", "Leads", "Leads-1", "Somebody"],
+        setting,
+      ].sort(),
+    );
   });
 
   it("stays inside the organization and closed to members without the right", async () => {

@@ -1,4 +1,5 @@
 import { type ErrorText, errorText, type FieldErrorInput, ValidationError } from "../errors";
+import { QUANTITY_DECIMALS } from "../format";
 import type { LinePriceRule, LineProductRule } from "./cpq/model";
 import { Decimal, roundAmount } from "./decimal";
 import { findTax, organisationTaxes, type TaxDefinition } from "./tax";
@@ -7,7 +8,7 @@ import { findTax, organisationTaxes, type TaxDefinition } from "./tax";
 export const MIN_LINE_ITEMS = 1;
 export const MAX_LINE_ITEMS = 200;
 /** Decimals a quantity and a list price keep, as in the reference metadata. */
-export const LINE_ITEM_DECIMALS = 9;
+export const LINE_ITEM_DECIMALS = QUANTITY_DECIMALS;
 /** Decimals of an amount unless the home currency says otherwise. */
 export const AMOUNT_DECIMALS = 2;
 

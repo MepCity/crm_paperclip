@@ -6,6 +6,7 @@ import {
   addTestFields,
   fieldBase,
   fieldOptions,
+  type NewField,
   retireTestField,
 } from "../../customization/test-fields";
 import { DOTTED_DAY_FIRST_FORMAT } from "../../format";
@@ -15,6 +16,7 @@ import { parseCsv, serializeCsv } from "../../transfer/csv";
 import { exportRecords } from "../../transfer/export";
 import { importMetadata } from "../../transfer/import";
 import { createTransferService, DEFAULT_TRANSFER_LIMITS } from "../../transfer/service";
+import type { Criteria } from "../contract";
 import { createFixtureRecordService } from ".";
 import { AbmService } from "./abm-service";
 import { recordAuditEvents } from "./audit-events";
@@ -219,6 +221,273 @@ describe("picklist history", () => {
     await expect(visible.writeImportedHistory?.(name, "job", lead.id, {})).rejects.toMatchObject({
       code: "permission_denied",
     });
+  });
+
+  it("shows what other records came to only to those who see all of them", async () => {
+    const ctx = { orgId: randomUUID(), orgSlug: "h", orgName: "H", userId: "owner", role: "admin" };
+    const owner = createFixtureRecordService(ctx as OrgContext);
+    const total = { ...fieldBase, readOnly: true, massUpdate: false };
+    await addTestFields(ctx as OrgContext, "Accounts", [
+      picklist,
+      {
+        ...total,
+        ...{ apiName: "Total", label: "Total", dataType: "currency" },
+        rollup: { module: "Deals", field: "Account_Name", function: "sum", aggregate: "Amount" },
+      },
+      {
+        ...total,
+        ...{ apiName: "Twice", label: "Twice", dataType: "double" },
+        // biome-ignore lint/suspicious/noTemplateCurlyInString: a formula names its fields this way
+        formula: { expression: "${Total} * 2", blank: "empty" },
+      },
+    ] as NewField[]);
+    const { fields, revision } = await owner.getModuleProjection("Accounts");
+    const idOf = (apiName: string) => fields.find((field) => field.apiName === apiName)?.id ?? "";
+    await new CustomizationService(ctx as OrgContext, fixtureCustomizationPort(), true).execute(
+      "Accounts",
+      {
+        expectedRevision: revision,
+        command: {
+          type: "field.patch",
+          fieldId: idOf("Resolution"),
+          properties: {
+            historyTracking: {
+              enabled: true,
+              label: "Resolution History",
+              fields: ["Total", "Twice", "Phone"].map(idOf),
+            },
+          },
+        },
+      },
+      ["field.patch"],
+    );
+    const account = await owner.create("Accounts", { Account_Name: "Example", Phone: "555" });
+    await owner.create("Deals", {
+      Deal_Name: "Secret",
+      Account_Name: { module: "Accounts", id: account.id },
+      Stage: "Qualification",
+      Closing_Date: "2027-01-31",
+      Amount: 123.45,
+    });
+    await owner.update("Accounts", account.id, { Resolution: "open" });
+    const [kept] = (await owner.list(name, query)).records;
+    expect(kept?.fields).toMatchObject({ Total: 123.45, Twice: 246.9, Phone: "555" });
+
+    const reader = (
+      deals: "private" | "public_read",
+      kind: "standard" | "administrator" = "standard",
+    ) =>
+      createFixtureRecordService({ ...ctx, userId: "reader", role: "member" } as OrgContext, {
+        access: async () =>
+          buildAccessSnapshot({
+            ...{ orgId: ctx.orgId, userId: "reader", version: 1, fieldRows: [], roles: [] },
+            profile: { id: "profile", kind, permissions: standardPermissions() },
+            ...{ members: [], groupMembers: [], rules: [] },
+            defaults: [
+              { module: "Accounts", level: "public_read" },
+              { module: "Deals", level: deals },
+            ],
+          }),
+      });
+    const outside = reader("private");
+    expect((await outside.get("Accounts", account.id)).fields).toMatchObject({
+      Total: 0,
+      Twice: 0,
+    });
+    const [seen] = (await outside.list(name, query)).records;
+    expect(seen?.fields).toMatchObject({ Phone: "555", Resolution: "open" });
+    for (const column of ["Total", "Twice"]) {
+      expect(seen?.fields).not.toHaveProperty(column);
+      expect((await outside.get(name, kept?.id ?? "")).fields).not.toHaveProperty(column);
+      expect((await outside.getModule(name)).fields.map(({ apiName }) => apiName)).not.toContain(
+        column,
+      );
+      for (const asked of [
+        { filters: { field: column, comparator: "greater_than" as const, value: 100 } },
+        { sort: { field: column, order: "desc" as const } },
+      ])
+        await expect(outside.list(name, { ...query, ...asked })).rejects.toMatchObject({
+          code: "field_forbidden",
+        });
+    }
+    for (const all of [reader("public_read"), reader("private", "administrator")])
+      expect((await all.list(name, query)).records[0]?.fields).toMatchObject({
+        Total: 123.45,
+        Twice: 246.9,
+      });
+  });
+
+  it("keeps values of an earlier formula from whoever does not see everything", async () => {
+    const ctx = { orgId: randomUUID(), orgSlug: "h", orgName: "H", userId: "owner", role: "admin" };
+    const owner = createFixtureRecordService(ctx as OrgContext);
+    const total = { ...fieldBase, readOnly: true, massUpdate: false };
+    const formula = (apiName: string, expression: string) => ({
+      ...total,
+      ...{ apiName, label: apiName, dataType: "double" },
+      formula: { expression, blank: "empty" },
+    });
+    await addTestFields(ctx as OrgContext, "Accounts", [
+      picklist,
+      {
+        ...total,
+        ...{ apiName: "Total", label: "Total", dataType: "currency" },
+        rollup: { module: "Deals", field: "Account_Name", function: "sum", aggregate: "Amount" },
+      },
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: a formula names its fields this way
+      formula("Changed", "${Total} * 2"),
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: a formula names its fields this way
+      formula("Hidden_Field", "${Employees} + 1"),
+      formula("Untouched", "3 + 4"),
+    ] as NewField[]);
+    const patch = async (name: string, properties: object) => {
+      const { fields, revision } = await owner.getModuleProjection("Accounts");
+      const idOf = (apiName: string) => fields.find((one) => one.apiName === apiName)?.id ?? "";
+      await new CustomizationService(ctx as OrgContext, fixtureCustomizationPort(), true).execute(
+        "Accounts",
+        {
+          expectedRevision: revision,
+          command: {
+            type: "field.patch",
+            fieldId: idOf(name),
+            properties:
+              name === "Resolution"
+                ? {
+                    historyTracking: {
+                      enabled: true,
+                      label: "Resolution History",
+                      fields: ["Changed", "Hidden_Field", "Untouched"].map(idOf),
+                    },
+                  }
+                : properties,
+          },
+        } as Parameters<CustomizationService["execute"]>[1],
+        ["field.patch"],
+      );
+    };
+    await patch("Resolution", {});
+    const account = await owner.create("Accounts", { Account_Name: "Example", Employees: 41 });
+    await owner.create("Deals", {
+      Deal_Name: "Secret",
+      Account_Name: { module: "Accounts", id: account.id },
+      Stage: "Qualification",
+      Closing_Date: "2027-01-31",
+      Amount: 123.45,
+    });
+    await owner.update("Accounts", account.id, { Resolution: "open" });
+    const old = { Changed: 246.9, Hidden_Field: 42, Untouched: 7 };
+    expect((await owner.list(name, query)).records[0]?.fields).toMatchObject(old);
+    for (const field of ["Changed", "Hidden_Field"])
+      await patch(field, { formula: { expression: "1 + 1", blank: "empty" } });
+
+    const reader = (
+      deals: "private" | "public_read",
+      kind: "standard" | "administrator" = "standard",
+    ) =>
+      createFixtureRecordService({ ...ctx, userId: "reader", role: "member" } as OrgContext, {
+        access: async () =>
+          buildAccessSnapshot({
+            ...{ orgId: ctx.orgId, userId: "reader", version: 1, roles: [] },
+            fieldRows: [{ module: "Accounts", field: "Employees", access: "hidden" }],
+            profile: { id: "profile", kind, permissions: standardPermissions() },
+            ...{ members: [], groupMembers: [], rules: [] },
+            defaults: [
+              { module: "Accounts", level: "public_read" },
+              { module: "Deals", level: deals },
+            ],
+          }),
+      });
+    await owner.update("Accounts", account.id, { Resolution: "closed" });
+    for (const limited of [reader("private"), reader("public_read")]) {
+      expect((await limited.get("Accounts", account.id)).fields).toMatchObject({
+        Changed: 2,
+        Hidden_Field: 2,
+        Untouched: 7,
+      });
+      const { records } = await limited.list(name, query);
+      const valuesOf = (one: (typeof records)[number] | undefined) => [
+        ...[one?.fields.Resolution, one?.fields.Untouched],
+        ...[one?.fields.Changed, one?.fields.Hidden_Field],
+      ];
+      expect(records.map(valuesOf).sort()).toEqual([
+        ["closed", 7, 2, 2],
+        ["open", 7, null, null],
+      ]);
+      // The old value answers no question either, alone or beside another field.
+      for (const column of ["Changed", "Hidden_Field"]) {
+        const above = { field: column, comparator: "greater_than" as const, value: 1 };
+        const resolved = { field: "Resolution", comparator: "is_not_empty" as const, value: null };
+        const asked: Criteria[] = [
+          above,
+          { groupOperator: "and" as const, group: [above, resolved] },
+          { groupOperator: "or" as const, group: [above, above] },
+        ];
+        for (const filters of asked) {
+          const found = await limited.list(name, { ...query, filters });
+          expect(found.records.map(valuesOf)).toEqual([["closed", 7, 2, 2]]);
+          expect(await limited.count(name, { ...query, filters })).toBe(1);
+        }
+        const secret = { ...above, value: 40 };
+        expect((await limited.list(name, { ...query, filters: secret })).records).toEqual([]);
+        const order = async (direction: "asc" | "desc") =>
+          (
+            await limited.list(name, { ...query, sort: { field: column, order: direction } })
+          ).records.map(({ fields }) => fields[column]);
+        expect(await order("desc")).toContain(2);
+        expect(new Set([...(await order("asc")), ...(await order("desc"))])).toEqual(
+          new Set([2, null]),
+        );
+      }
+      expect(JSON.stringify(records)).not.toContain("workedOut");
+    }
+    const all = (await reader("private", "administrator").list(name, query)).records.find(
+      ({ fields }) => fields.Resolution === "open",
+    );
+    expect(all?.fields).toMatchObject(old);
+    expect(JSON.stringify(all)).not.toContain("workedOut");
+  });
+
+  it("follows the fields of the deal in the fixed columns of the stage history", async () => {
+    const ctx = { orgId: randomUUID(), orgSlug: "h", orgName: "H", userId: "owner", role: "admin" };
+    const owner = createFixtureRecordService(ctx as OrgContext);
+    const account = await owner.create("Accounts", { Account_Name: "Example" });
+    const deal = await owner.create("Deals", {
+      Deal_Name: "Big",
+      Account_Name: { module: "Accounts", id: account.id },
+      Stage: "Qualification",
+      Closing_Date: "2027-01-31",
+      Amount: 5000,
+    });
+    await owner.update("Deals", deal.id, { Stage: "Needs Analysis" });
+    const hidden = ["Amount", "Expected_Revenue", "Closing_Date"];
+    const reader = createFixtureRecordService(
+      { ...ctx, userId: "reader", role: "member" } as OrgContext,
+      {
+        access: async () =>
+          buildAccessSnapshot({
+            ...{ orgId: ctx.orgId, userId: "reader", version: 1, roles: [] },
+            fieldRows: hidden.map((field) => ({ module: "Deals", field, access: "hidden" })),
+            profile: { id: "profile", kind: "standard", permissions: standardPermissions() },
+            ...{ members: [], groupMembers: [], rules: [] },
+            defaults: [{ module: "Deals", level: "public_read" }],
+          }),
+      },
+    );
+    const [view] = await owner.listViews("DealHistory");
+    const stages = { viewId: view?.id ?? "", page: 1, perPage: 10 };
+    const full = (await owner.list("DealHistory", stages)).records.find(
+      ({ fields }) => (fields.Potential_Name as { id?: string })?.id === deal.id,
+    );
+    expect(full?.fields).toMatchObject({ Amount: 5000 });
+    const seen = await reader.get("DealHistory", full?.id ?? "");
+    expect(seen.fields).toHaveProperty("Stage");
+    const columns = (await reader.getModule("DealHistory")).fields.map(({ apiName }) => apiName);
+    for (const field of hidden) {
+      expect(seen.fields).not.toHaveProperty(field);
+      expect(columns).not.toContain(field);
+      await expect(
+        reader.list("DealHistory", { ...stages, sort: { field, order: "desc" } }),
+      ).rejects.toMatchObject({ code: "field_forbidden" });
+    }
   });
 
   it("retains history on parent restore and masks copied values using the parent profile", async () => {

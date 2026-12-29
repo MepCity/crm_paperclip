@@ -6,12 +6,15 @@ import type { HistoryChange, RecordHistoryEvent, RecordHistoryService } from "..
 import type { RecordHistoryStore } from "../history-store";
 import { isMultiLookup, linkedRefs } from "../multi-lookup";
 import { RESTRICTED_NAME, RESTRICTED_PREFIX } from "../restricted";
+import { maskRefs } from "./restricted-refs";
 
 export interface FixtureHistoryPermissions {
   canReadRecord?: (module: string, recordId: string) => boolean;
   canReadField?: (module: string, apiName: string) => boolean;
   /** What a linked record the reader cannot open is called. */
   restrictedName?: () => string;
+  /** The name of a record whose stored name tells this reader too much. */
+  shownName?: (module: string, recordId: string) => string | undefined;
 }
 interface Cursor {
   scope: string;
@@ -67,13 +70,46 @@ export function fixtureHistoryReader(
       return canRead(value.module, value.id);
     return true;
   };
+  const named = (ref: ModuleRecordReference): ModuleRecordReference => {
+    const name = permissions.shownName?.(ref.module, ref.id);
+    return name === undefined ? ref : { ...ref, name };
+  };
+  /** The rows of a subform and the participants of a meeting name records too. */
+  const projectRows = (change: HistoryChange): HistoryChange => {
+    const rows = maskRefs({
+      hidden: (module, id) => permissions.canReadRecord?.(module, id) === false,
+      label: permissions.restrictedName?.() ?? RESTRICTED_NAME,
+      renamed: permissions.shownName,
+    });
+    const [old, next] = [change.old, change.new].map((value) =>
+      Array.isArray(value) ? rows(value, change.apiName) : value,
+    ) as [FieldValue, FieldValue];
+    return {
+      ...change,
+      ...(old === change.old ? {} : { old, oldDisplay: JSON.stringify(old) }),
+      ...(next === change.new ? {} : { new: next, newDisplay: JSON.stringify(next) }),
+    };
+  };
   /** A list of linked records tells how many there were, and the names of those one may open. */
   const projectLinks = (change: HistoryChange): HistoryChange => {
-    if (!isMultiLookup(change)) return change;
+    if (!isMultiLookup(change)) {
+      if (Array.isArray(change.old) || Array.isArray(change.new)) return projectRows(change);
+      const [old, next] = [change.old, change.new].map((value) => {
+        const [ref] = linkedRefs(value ? [value] : null);
+        return ref && permissions.shownName?.(ref.module, ref.id) !== undefined
+          ? named(ref)
+          : undefined;
+      });
+      return {
+        ...change,
+        ...(old ? { old, oldDisplay: old.name ?? null } : {}),
+        ...(next ? { new: next, newDisplay: next.name ?? null } : {}),
+      };
+    }
     const shown = (value: FieldValue) =>
       linkedRefs(value).map((ref, row) =>
         canRead(ref.module, ref.id)
-          ? ref
+          ? named(ref)
           : {
               module: ref.module,
               id: `${RESTRICTED_PREFIX}${row}`,

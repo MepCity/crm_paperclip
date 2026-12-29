@@ -1,3 +1,4 @@
+import { formatPersonName, nameParts } from "../../../format";
 import type { FieldValue, RecordData } from "../../contract";
 import { fixtureAccountId } from "../accounts/seed";
 import { fixtureVendorId, fixtureVendorName } from "../vendors/seed";
@@ -6,9 +7,7 @@ import { contactsMetadata } from "./metadata";
 const DAY_MS = 86_400_000;
 
 export function fullName(fields: Readonly<Record<string, FieldValue>>): string {
-  return [fields.Salutation, fields.First_Name, fields.Last_Name]
-    .filter((value) => typeof value === "string" && value.length > 0)
-    .join(" ");
+  return formatPersonName(nameParts(fields));
 }
 
 function iso(ms: number | null): string | null {

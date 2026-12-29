@@ -33,6 +33,12 @@ export const CLIENT_CODE_LIMITS = {
   widgetHosts: 10,
 } as const;
 
+/**
+ * What the frame of a packed widget may do. Its files are answered with the same rights: the
+ * browser keeps to the stricter of the two. A file it makes is saved by the browser of the person.
+ */
+export const WIDGET_SANDBOX = "allow-scripts allow-forms allow-downloads";
+
 export const SCRIPT_PAGES = ["create", "edit", "clone", "detail", "list", "command"] as const;
 export type ScriptPage = (typeof SCRIPT_PAGES)[number];
 export const SCRIPT_EVENTS = [

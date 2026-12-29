@@ -7,6 +7,11 @@ export interface ExpandRecurrenceInput {
   maxOccurrences?: number;
   /** Dates to keep when continuing a monthly series on days 29–31, including its start. */
   storedOccurrences?: readonly string[];
+  /**
+   * Whether a date without a stored one had already passed whenever a later one was stored. Such a
+   * date was missed and counts; any other was no date of the series. Without it none was missed.
+   */
+  missed?: (wall: string) => boolean;
 }
 
 export class UnsupportedRecurrenceError extends Error {
@@ -579,12 +584,26 @@ export function expandRecurrence(input: ExpandRecurrenceInput): string[] {
   } else if (rule.freq === "MONTHLY") {
     let m = 0;
     const byMonthDay = monthlyDay(rule, start.day);
+
+    const dayOf = (year: number, month: number): number | null => {
+      if (rule.monthlyByDay)
+        return getNthWeekdayOfMonth(year, month, rule.monthlyByDay.ord, rule.monthlyByDay.weekday);
+      if (byMonthDay === undefined) return null;
+      const last = getDaysInMonth(year, month);
+      if (rule.skipShortMonths && byMonthDay > last) return null;
+      return byMonthDay === -1 ? last : Math.min(byMonthDay, last);
+    };
+    // As with weeks, a start on another day than the rule's is the first one that COUNT counts.
+    // It is no date of the rule: its own record is there already.
+    const startsOff = dayOf(start.year, start.month) !== start.day;
+    if (startsOff) generatedCount++;
     const storedMonths = new Map<string, string>();
     let lastStoredMonth = "";
     if ((byMonthDay ?? 0) > 28) {
       // Keep the scheduled months of existing series. Their dates may have been generated
       // before short months were clamped, and those rows already occupy slots in COUNT.
       for (const wall of input.storedOccurrences ?? []) {
+        if (startsOff && wall.slice(0, 10) === start.iso.slice(0, 10)) continue;
         const month = wall.slice(0, 7);
         const first = storedMonths.get(month);
         if (first) generatedCount++;
@@ -592,6 +611,27 @@ export function expandRecurrence(input: ExpandRecurrenceInput): string[] {
         if (month > lastStoredMonth) lastStoredMonth = month;
       }
     }
+
+    const missed = (wall: string) => input.missed?.(wall) ?? false;
+    // Series from before short months were clamped show by a short month they left out although
+    // it was still to come. Up to there no short month was a date of theirs.
+    let clampedFrom = "";
+    if (lastStoredMonth)
+      for (let at = 0; ; at++) {
+        const months = start.year * 12 + (start.month - 1) + at * rule.interval;
+        const [year, month] = [Math.floor(months / 12), (months % 12) + 1];
+        const wall = formatWallDateTime(
+          year,
+          month,
+          dayOf(year, month) ?? 1,
+          start.hour,
+          start.minute,
+        );
+        const key = wall.slice(0, 7);
+        if (key > lastStoredMonth) break;
+        const short = getDaysInMonth(year, month) < (byMonthDay ?? 0);
+        if (short && !storedMonths.has(key) && !missed(wall)) clampedFrom = key;
+      }
 
     while (m < MAX_ITERATIONS) {
       const totalMonths = start.year * 12 + (start.month - 1) + m * rule.interval;
@@ -604,22 +644,17 @@ export function expandRecurrence(input: ExpandRecurrenceInput): string[] {
         break;
       }
 
-      let targetDay: number | null = null;
+      let targetDay = dayOf(year, month);
       const monthKey = monthFirstIso.slice(0, 7);
-      if (monthKey <= lastStoredMonth) {
+      if (monthKey <= lastStoredMonth && targetDay !== null) {
         const stored = storedMonths.get(monthKey);
+        const short = getDaysInMonth(year, month) < (byMonthDay ?? 0);
         if (stored) targetDay = Number(stored.slice(8, 10));
-      } else if (byMonthDay !== undefined) {
-        const last = getDaysInMonth(year, month);
-        if (!rule.skipShortMonths || byMonthDay <= last)
-          targetDay = byMonthDay === -1 ? last : Math.min(byMonthDay, last);
-      } else if (rule.monthlyByDay !== undefined) {
-        targetDay = getNthWeekdayOfMonth(
-          year,
-          month,
-          rule.monthlyByDay.ord,
-          rule.monthlyByDay.weekday,
-        );
+        else if (
+          (short && monthKey <= clampedFrom) ||
+          !missed(formatWallDateTime(year, month, targetDay, start.hour, start.minute))
+        )
+          targetDay = null;
       }
 
       if (targetDay !== null) {

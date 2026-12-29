@@ -707,7 +707,7 @@ describe("importRows", () => {
       const create = vi.spyOn(store, "create");
       const headers = ["Last_Name", "Account_Name"];
       const file = upload(headers, [
-        ["Approximate", "Ms. North Supply"],
+        ["Approximate", "NORTH  Supply"],
         ["Exact", "North Supply"],
       ]);
       const config = settings({ mapping: headers.map((field, column) => ({ field, column })) });

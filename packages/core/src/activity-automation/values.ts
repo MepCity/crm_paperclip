@@ -106,6 +106,17 @@ function parseTrigger(
   return { kind: "minutes", minutes: totalMinutes };
 }
 
+/**
+ * An alarm as it is saved: an hour of one digit gets its zero, because in a stored alarm it stands
+ * for the default time. An alarm that was `stored` like this before stays what it was.
+ */
+export function enteredAlarm<T>(value: T, stored?: unknown): T {
+  const raw = text(value, "ALARM");
+  if (!raw || raw === text(stored, "ALARM")) return value;
+  const ALARM = raw.replace(/(?:^|[;:])\s*TIME\s*=\s*(?=\d:)/i, (part) => `${part}0`);
+  return ALARM === raw ? value : { ...value, ALARM };
+}
+
 export function alarmValue(alarm: Alarm): { ALARM: string } {
   const { trigger } = alarm;
   const when =

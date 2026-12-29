@@ -1,3 +1,4 @@
+import type { OrgTransaction } from "@crm/db/tenancy";
 import type { ActionItem } from "../automation/model";
 import type { RecordData } from "./contract";
 
@@ -52,6 +53,31 @@ export interface RecordMoves {
   restored: readonly RecordSet[];
 }
 
+/** What the writer may do beyond the write itself; each refuses with the error of doing it. */
+export interface WriterRights {
+  /** Every check of deleting these records, one after another, without deleting them. */
+  assertDeletable(module: string, ids: readonly string[]): Promise<void>;
+  assertCreatable(module: string): Promise<void>;
+}
+
+/** What else belongs to a write: done with it, with the writer's rights, or neither is done. */
+export interface WriteCompanion {
+  /** Records that go with the write. The writer's right to delete them has been checked. */
+  remove: readonly { module: string; ids: readonly string[] }[];
+  /** What is stored with the records, worked out from the records as they were written. */
+  store?: (written: readonly WrittenRecord[]) => StoredCompanion;
+}
+export interface StoredCompanion {
+  /** Runs in the transaction that stores the records; both are stored or neither is. */
+  alongside(tx: OrgTransaction): Promise<void>;
+  /** Takes it back, with the records of a write that is refused after it was stored. */
+  undo(tx: OrgTransaction): Promise<void>;
+  /** The same in a transaction of its own, where records are only kept in memory. */
+  alone(undo?: boolean): Promise<void>;
+}
+
+export type WrittenRecord = Pick<RecordWriteEvent, "module" | "kind" | "record" | "previous">;
+
 export type WriteOrigin = Readonly<Record<string, string | readonly string[]>>;
 
 /** The earlier of two moments; null when one of them is unknown. `origin` may say nothing. */
@@ -85,6 +111,16 @@ export interface RecordWriteObserver {
     operation: "update" | "delete";
     fields?: readonly string[];
   }): Promise<void>;
+  /**
+   * Whether a write of any kind reaches further than its record. Asked once for every written
+   * record, so it only looks at the event.
+   */
+  reaches?(event: WrittenRecord): boolean;
+  /**
+   * What goes with the writes that `reaches` named. Refuses when the writer may not do it. No
+   * other write gets between this, the writes and what goes with them.
+   */
+  companion?(events: readonly WrittenRecord[], rights: WriterRights): Promise<WriteCompanion>;
   /**
    * Work that is a condition of the write (the approval request). Receives all writes, deletes
    * and restores of one commit, in the order of the commits, stores all of its work or none, and must not use the record service: the
@@ -137,6 +173,37 @@ export function combineWriteObservers(
       for (const o of active) {
         await o.assertEditable(input);
       }
+    },
+    reaches: (event) => active.some((o) => o.reaches?.(event)),
+    async companion(events, rights) {
+      const remove: WriteCompanion["remove"][number][] = [];
+      const stores: { of: RecordWriteObserver; store: NonNullable<WriteCompanion["store"]> }[] = [];
+      for (const o of active) {
+        const own = events.filter((event) => o.reaches?.(event));
+        const found = own.length ? await o.companion?.(own, rights) : undefined;
+        if (!found) continue;
+        remove.push(...found.remove);
+        if (found.store) stores.push({ of: o, store: found.store });
+      }
+      return {
+        remove,
+        store(written) {
+          const parts = stores.map(({ of, store }) =>
+            store(written.filter((event) => of.reaches?.(event))),
+          );
+          return {
+            async alongside(tx) {
+              for (const part of parts) await part.alongside(tx);
+            },
+            async undo(tx) {
+              for (const part of [...parts].reverse()) await part.undo(tx);
+            },
+            async alone(undo) {
+              for (const part of undo ? [...parts].reverse() : parts) await part.alone(undo);
+            },
+          };
+        },
+      };
     },
     afterWrite: (event) =>
       all((o) => (event.quiet && !o.complete ? undefined : o.afterWrite(event))),

@@ -45,6 +45,8 @@ const LIBRARY = `(function (hostLog, hostCall, hostInvoke, resultLimit, logLimit
   const slice = Function.prototype.call.bind(String.prototype.slice);
   const { freeze } = Object;
   const Failure = Error;
+  // The secrets are hidden after this, so a cut is marked: half of one can stand before it.
+  const cut = (value, length) => value.length > length ? slice(value, 0, length) + "\\uFDD0" : value;
   const text = (value) => {
     if (typeof value === "string") return value;
     if (value instanceof Failure) return value.name + ": " + value.message;
@@ -92,10 +94,10 @@ const LIBRARY = `(function (hostLog, hostCall, hostInvoke, resultLimit, logLimit
     try {
       const own = error instanceof Failure;
       return stringify({ error: {
-        name: own ? slice(String(error.name), 0, 100) : "",
-        message: slice(own ? String(error.message) : text(error), 0, 2000),
+        name: own ? cut(String(error.name), 100) : "",
+        message: cut(own ? String(error.message) : text(error), 2000),
         stack: own ? slice(String(error.stack), 0, 4000) : "",
-        ...(own && typeof error.code === "string" ? { code: slice(error.code, 0, 100) } : {}),
+        ...(own && typeof error.code === "string" ? { code: cut(error.code, 100) } : {}),
         ...(own && typeof error.callee === "string" ? { callee: slice(error.callee, 0, 50) } : {}),
         ...(own && error.name === "CrmError" && error.fields ? { fields: error.fields } : {}),
       } });

@@ -4,6 +4,7 @@ import type { FormatOptions } from "@crm/core/format";
 import { formatCurrency, formatNumber } from "@crm/core/format";
 import type { FieldDefinition, KanbanView, PicklistOption, RecordData } from "@crm/core/records";
 import { isActivityParent } from "@crm/core/records/activities";
+import { sumAmounts } from "@crm/core/records/decimal";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useMemo } from "react";
@@ -182,7 +183,7 @@ function CategorizedBoard({
   });
   const columns: BoardColumn[] = keys.map((key) => {
     const groups = (summary.data ?? []).filter((item) => columnOf(item.value) === key);
-    const sum = groups.reduce((total, group) => total + (group.sum ?? 0), 0);
+    const sum = sumAmounts(groups.map((group) => group.sum ?? 0));
     const own = cards.get(key);
     const option = optionsByValue.get(key);
     return {

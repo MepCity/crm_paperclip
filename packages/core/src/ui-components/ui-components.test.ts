@@ -183,7 +183,18 @@ describe("a component", () => {
         .map(({ name }) => name);
     expect(loops(circle)).toEqual(["one", "two"]);
     // One that waits for a button breaks the circle.
-    expect(loops([circle[0] as ComponentQuery, { ...query("two"), run: "event" }])).toEqual([]);
+    const [one, two] = circle as [ComponentQuery, ComponentQuery];
+    expect(loops([one, { ...two, run: "event", onLoad: false }])).toEqual([]);
+    // Unless both run when the page opens: each would wait for the answer of the other.
+    const opening = { ...two, run: "event", onLoad: true } as const;
+    expect(loops([{ ...one, onLoad: true }, opening])).toEqual(["one", "two"]);
+    // A button that goes on from its own last answer waits for nothing.
+    const more = {
+      ...query("more", { a: "{{ more.count }}" }),
+      run: "event",
+      onLoad: true,
+    } as const;
+    expect(loops([more])).toEqual([]);
   });
 
   it("lists what publishing changes, whatever order the keys come back in", () => {

@@ -77,6 +77,18 @@ describe("aggregateAdsSummary", () => {
     ]);
   });
 
+  it("adds many small amounts to a very large one without losing them", () => {
+    const amounts = new Map<string, number>();
+    for (let i = 0; i < 50_000; i++) amounts.set(`d${i}`, i < 10_000 ? 9_000_000_000 : 0.01);
+    const summary = aggregateAdsSummary(
+      [...amounts.keys()].map((id) => row("Deals", id, "c1")),
+      names,
+      amounts,
+    );
+    expect(summary.totals.dealAmount).toBe(90_000_000_000_400);
+    expect(summary.rows[0]?.dealAmount).toBe(90_000_000_000_400);
+  });
+
   it("returns no rows for no attributions", () => {
     expect(aggregateAdsSummary([], names)).toEqual({
       rows: [],

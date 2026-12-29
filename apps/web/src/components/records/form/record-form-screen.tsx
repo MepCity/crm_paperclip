@@ -34,7 +34,6 @@ import {
   useCreateRecord,
   useModule,
   useRecord,
-  useRefreshModuleListData,
   useUpdateRecord,
   useUserNames,
   useUsers,
@@ -92,7 +91,7 @@ import {
 } from "../line-items";
 import { isMaskText, RecordMasksProvider } from "../masked-values";
 import { type SeriesScope, SeriesScopeDialog } from "../series/series-scope-dialog";
-import { applyToSeries, fetchSeries, hasSeries } from "../series/use-series";
+import { fetchSeries, hasSeries } from "../series/use-series";
 import { SubformField } from "../subform/subform-field";
 import { buildCloneInput } from "./build-clone-input";
 import {
@@ -621,7 +620,6 @@ function LoadedRecordForm({
       placement.fallback.some((one) => one.apiName === field)
     );
   };
-  const refreshModuleLists = useRefreshModuleListData(config.module);
   /** Set while somebody looks at what the product rules do to the lines before saving. */
   const [lineReview, setLineReview] = useState<
     | (Pick<LinesPreview, "changes" | "suggestions"> & {
@@ -1425,19 +1423,16 @@ function LoadedRecordForm({
             documentEdit ?? input,
             seenOnOpen,
             formMetadata.fields,
-            (changes, seen) => update.mutateAsync({ id: editing.id, input: changes, seen }),
+            (changes, seen) =>
+              update.mutateAsync({
+                id: editing.id,
+                input: changes,
+                seen,
+                ...(scope === "later" ? { later: shared } : {}),
+              }),
           )
         : await create.mutateAsync(input);
       if (!saved) return;
-      if (editing && orgSlug && scope === "later" && shared.length) {
-        try {
-          await applyToSeries(orgSlug, config.module, editing.id, shared);
-          refreshModuleLists();
-        } catch {
-          setBannerMessage(t("records.series.partial"));
-          return;
-        }
-      }
       if (andNew && rules.followUp && config.paths.createIn) {
         leaving = true;
         setSavedAndLeaving(true);

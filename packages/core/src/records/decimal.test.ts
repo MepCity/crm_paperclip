@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { Decimal, roundAmount } from "./decimal";
+import {
+  AmountSum,
+  averageAmount,
+  Decimal,
+  Fraction,
+  quick,
+  roundAmount,
+  roundAmountUp,
+  sumAmounts,
+} from "./decimal";
+import { digitsFrom, exactOf, exactOver, exactRound, exactSum } from "./exact-fractions";
 import { computeLineItemTotals } from "./line-items";
 import { priceBookUnitPrice } from "./price-books";
 
@@ -75,4 +85,71 @@ it("keeps the exact integer amount across the safe-integer boundary", () => {
   expect(Decimal.of(last).minus(1).round(0)).toBe(last - 1);
   expect(Decimal.of(-last).plus(1).round(0)).toBe(-last + 1);
   expect(Decimal.of(1e20).compare(Decimal.of(last))).toBe(1);
+});
+
+it("takes the quick way only where it says the same as the exact one", () => {
+  // Digits without a pattern, the same in every run.
+  let seed = 20261229;
+  const digits = (below: number) => {
+    seed = (seed * 48271) % 2147483647;
+    return seed % below;
+  };
+  const amount = () => {
+    const value = Number(`${digits(10 ** (1 + digits(8)))}.${digits(10 ** (1 + digits(7)))}`);
+    return digits(2) ? value : -value;
+  };
+  const plain = (value: number | Fraction | null) =>
+    value instanceof Fraction ? value.toNumber() : value;
+  const sum = new AmountSum();
+  let total = Decimal.of(0);
+  for (let turn = 0; turn < 5_000; turn++) {
+    const [a, b] = [amount(), amount()];
+    const exact = Fraction.of(a);
+    expect(quick.plus(a, b) ?? plain(exact.plus(b))).toBe(plain(exact.plus(b)));
+    expect(quick.times(a, b) ?? plain(exact.times(b))).toBe(plain(exact.times(b)));
+    expect(quick.over(a, b) ?? plain(exact.over(b))).toBe(plain(exact.over(b)));
+    const places = digits(7);
+    expect(roundAmount(a, places)).toBe(Decimal.of(a).round(places));
+    sum.add(a);
+    total = total.plus(a);
+  }
+  expect(sum.total().compare(total)).toBe(0);
+});
+
+it("goes the quick way with everyday amounts, and says where it cannot", () => {
+  expect(quick.plus(0.1, 0.2)).toBe(0.3);
+  expect(quick.plus(1_234_567.89, -0.9)).toBe(1_234_566.99);
+  expect(quick.times(1.15, 8.7)).toBe(10.005);
+  expect(quick.over(10.01, 2)).toBe(5.005);
+  const { digits } = digitsFrom(20261230);
+  for (let turn = 0; turn < 1_000; turn++) {
+    const [a, b] = [digits(10 ** 8) / 100, digits(10 ** 6) / 100];
+    expect(quick.plus(a, b)).toBe(exactRound(exactSum([a, b]), 6));
+    expect(quick.times(a, b)).toBeDefined();
+  }
+  expect(quick.over(1, 3)).toBeUndefined();
+  expect(quick.over(1, 0)).toBeUndefined();
+  expect(quick.plus(0.0000001, 1)).toBeUndefined();
+  expect(quick.times(1e15, 3)).toBeUndefined();
+});
+
+it("adds up, averages and rounds as exact fractions do, also for large amounts", () => {
+  const { digits, amount } = digitsFrom(20261232);
+  for (let turn = 0; turn < 2_000; turn++) {
+    const amounts = Array.from({ length: 1 + digits(20) }, () =>
+      digits(3) ? amount(digits(8)) : digits(10 ** 9) * 1000 + digits(100) / 100,
+    );
+    const sum = exactSum(amounts);
+    const places = digits(10);
+    expect(sumAmounts(amounts)).toBe(exactRound(sum, 10));
+    expect(averageAmount(amounts, places)).toBe(
+      exactRound(exactOver(sum, exactOf(amounts.length)), places),
+    );
+    const [first = 0] = amounts;
+    const up = roundAmountUp(first, places);
+    expect(up instanceof Fraction ? up.toNumber() : up).toBe(
+      exactRound(exactOf(first), places, "up"),
+    );
+  }
+  expect(averageAmount([])).toBeNull();
 });

@@ -1,7 +1,9 @@
 "use client";
 
 import type { SeriesInfo } from "@crm/core/activity-automation";
+import type { ModuleMetadata, RecordInput } from "@crm/core/records";
 import { apiFetch } from "@/lib/api/client/fetch";
+import { encodeInput } from "@/lib/api/wire/codec";
 
 export type { SeriesInfo };
 
@@ -30,6 +32,23 @@ export async function applyToSeries(
   fields: readonly string[],
 ): Promise<void> {
   await apiFetch(orgSlug, path(module, recordId), { method: "POST", body: { fields } });
+}
+
+/** Saves this occurrence and copies the named fields to the later ones: all of them or none. */
+export async function saveWithLater(
+  orgSlug: string,
+  metadata: ModuleMetadata,
+  recordId: string,
+  { input, seen, fields }: { input: RecordInput; seen: RecordInput; fields: readonly string[] },
+): Promise<void> {
+  await apiFetch(orgSlug, path(metadata.apiName, recordId), {
+    method: "POST",
+    body: {
+      fields,
+      data: [encodeInput(input, metadata)],
+      seen: encodeInput(seen, metadata),
+    },
+  });
 }
 
 export async function deleteSeriesFromHere(

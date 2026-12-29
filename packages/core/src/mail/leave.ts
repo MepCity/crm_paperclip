@@ -14,7 +14,8 @@ export interface MailLeft {
  * Takes a member who is being removed out of the mail of the organization. What is linked to a
  * record or was shared is business correspondence and stays under the person's name, visible to
  * exactly those who saw it before; the private rest, the access to the provider and what still
- * waits to be sent go. Should the person come back, what stayed is theirs again.
+ * waits to be sent go. Should the person come back, what stayed is theirs again: also the marks of
+ * erased messages, or connecting the same address would bring those messages back.
  */
 export async function leaveMail(tx: Transaction, orgId: string, userId: string): Promise<MailLeft> {
   await tx.execute(
@@ -31,7 +32,6 @@ export async function leaveMail(tx: Transaction, orgId: string, userId: string):
   const inBox = sql`organization_id = ${orgId} AND mailbox_id = ${id}`;
   await tx.execute(sql`DELETE FROM mail_credentials WHERE ${inBox}`);
   await tx.execute(sql`DELETE FROM mail_sync_states WHERE ${inBox}`);
-  await tx.execute(sql`DELETE FROM mail_receive_skips WHERE ${inBox}`);
   const cancelled = await tx.execute(sql`
     UPDATE mail_outbox SET status = 'cancelled', last_error = ${MEMBER_REMOVED}
     WHERE ${inBox} AND status = 'queued' RETURNING id`);
@@ -65,7 +65,9 @@ export async function leaveMail(tx: Transaction, orgId: string, userId: string):
   await tx.execute(sql`
     DELETE FROM mail_mailboxes b WHERE b.organization_id = ${orgId} AND b.id = ${id}
       AND NOT EXISTS (SELECT FROM mail_messages m
-        WHERE m.organization_id = ${orgId} AND m.mailbox_id = b.id)`);
+        WHERE m.organization_id = ${orgId} AND m.mailbox_id = b.id)
+      AND NOT EXISTS (SELECT FROM mail_receive_skips s
+        WHERE s.organization_id = ${orgId} AND s.mailbox_id = b.id)`);
   return {
     cancelled: cancelled.rows.length,
     files: [...messages.rows, ...bodies.rows].map((row) => String(row.blob_id)),

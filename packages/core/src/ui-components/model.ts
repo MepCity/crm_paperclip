@@ -291,24 +291,27 @@ export function componentProblems(definition: ComponentDefinition): ComponentPro
   return problems;
 }
 
-/** Queries that start each other in a circle would never come to rest. */
+/**
+ * Queries that run without a button and build on each other in a circle: they would never come to
+ * rest, or each would wait for the first answer of the other.
+ */
 function loops(queries: readonly ComponentQuery[]): string[] {
-  const auto = new Map(
+  const heads = new Map(
     queries
-      .filter(({ run }) => run === "auto")
-      .map((query) => [
-        query.name,
-        Object.values(query.params).flatMap((text) => pathsIn(text).map(([head]) => String(head))),
+      .filter(({ run, onLoad }) => run === "auto" || onLoad)
+      .map(({ name, run, params }) => [
+        name,
+        Object.values(params)
+          .flatMap((text) => pathsIn(text).map(([head]) => String(head)))
+          // A button that goes on from its own last answer waits for nothing.
+          .filter((head) => head !== name || run === "auto"),
       ]),
   );
-  const reaches = (from: string, to: string, seen: Set<string>): boolean =>
-    (auto.get(from) ?? []).some((next) => {
-      if (next === to) return true;
-      if (!auto.has(next) || seen.has(next)) return false;
-      seen.add(next);
-      return reaches(next, to, seen);
-    });
-  return [...auto.keys()].filter((name) => reaches(name, name, new Set()));
+  return [...heads].flatMap(([name, first]) => {
+    const seen = new Set(first);
+    for (const at of seen) for (const next of heads.get(at) ?? []) seen.add(next);
+    return seen.has(name) ? [name] : [];
+  });
 }
 
 /** The same text for the same data, whatever order the database keeps its keys in. */

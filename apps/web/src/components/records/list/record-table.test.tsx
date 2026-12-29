@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { contrast } from "@crm/core/canvas/contrast";
-import type { FieldDefinition, RecordData, SortSpec } from "@crm/core/records";
+import type { FieldDefinition, FieldValue, RecordData, SortSpec } from "@crm/core/records";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
@@ -96,8 +96,8 @@ function Harness({
       wrapText={wrapText}
       emptyMessage={emptyMessage}
       settings={settings}
-      {...extra}
       format={DEFAULT_FORMAT}
+      {...extra}
       footer={{
         total: records.length,
         page: 1,
@@ -819,19 +819,25 @@ test("a row offers only the tools the reader has a right to", async () => {
   expect(screen.queryByRole("menuitem", { name: "Edit" })).toBeNull();
 });
 
-test("wraps cells completely without line clamping, breaks emails anywhere, strips person salutation, and styles row hover cells", () => {
+test("wraps cells completely without line clamping, breaks emails anywhere, leaves the salutation out, and styles row hover cells", () => {
+  const person = (id: string, name: string, [Salutation, First_Name, Last_Name]: FieldValue[]) => {
+    const { fields } = record(id, name, "very-long-address@example-domain.org");
+    return { id, fields: { ...fields, Salutation, First_Name, Last_Name } } as RecordData;
+  };
   render(
     <Harness
       records={[
-        record("rec-1", "Mr. Ada Lovelace", "very-long-address@example-domain.org"),
-        record("rec-2", "Bay Ahmet Demir", "ahmet@example.org"),
+        person("rec-1", "Mr. Ada Lovelace", ["Mr.", "Ada", "Lovelace"]),
+        person("rec-2", "Demir Ahmet Bay", ["Bay", "Ahmet", "Demir"]),
+        person("rec-3", "Deniz Sayın", [null, "Deniz", "Sayın"]),
       ]}
       wrapText
       extra={{ laterInventory: true, module: "Leads" }}
     />,
   );
   expect(screen.getByRole("link", { name: "Ada Lovelace" })).toBeTruthy();
-  expect(screen.getByRole("link", { name: "Ahmet Demir" })).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Demir Ahmet" })).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Deniz Sayın" })).toBeTruthy();
   expect(screen.queryByRole("link", { name: /Mr\./ })).toBeNull();
   const row = document.querySelector("[data-part=row]") as HTMLElement;
   const cells = [...row.querySelectorAll("td")];
@@ -844,4 +850,34 @@ test("wraps cells completely without line clamping, breaks emails anywhere, stri
   expect(values[1]?.className).not.toContain("line-clamp-2");
   expect(values[1]?.className).toContain("break-all");
   expect(values[1]?.firstElementChild?.className).toContain("break-all");
+});
+
+test("shows a name without its salutation, in the order of the reader, and keeps such surnames", () => {
+  const person = (id: string, Full_Name: string, parts: readonly (string | null)[]) => {
+    const [Salutation = null, First_Name = null, Last_Name = null] = parts;
+    return { id, fields: { Full_Name, Salutation, First_Name, Last_Name } };
+  };
+  const shown = (records: readonly RecordData[], format = DEFAULT_FORMAT) => {
+    render(<Harness records={records} extra={{ format }} />);
+    const names = records.map(({ id }) => {
+      const cell = document.querySelector(`[data-part="value"] a[href$="${id}"]`);
+      return cell?.textContent;
+    });
+    cleanup();
+    return names;
+  };
+  expect(
+    shown([
+      person("p1", "Deniz Sayın", [null, "Deniz", "Sayın"]),
+      person("p2", "Deniz Bay", ["-None-", "Deniz", "Bay"]),
+      person("p3", "Mr. Deniz Sayın", ["Mr.", "Deniz", "Sayın"]),
+      person("p4", "Sayın Deniz Sayın", ["Sayın", "Deniz", "Sayın"]),
+    ]),
+  ).toEqual(["Deniz Sayın", "Deniz Bay", "Deniz Sayın", "Deniz Sayın"]);
+  expect(
+    shown([person("p5", "Bay Deniz Bay", ["Bay", "Deniz", "Bay"])], {
+      ...DEFAULT_FORMAT,
+      nameOrder: "last-first-salutation",
+    }),
+  ).toEqual(["Bay Deniz"]);
 });

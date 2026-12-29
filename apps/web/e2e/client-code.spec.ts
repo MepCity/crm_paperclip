@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { type ZipEntry, zipOf } from "../../../packages/core/src/client-code/zip-fixture";
@@ -100,16 +101,28 @@ if (!allowed(page.values.City)) {
     pack(
       {
         name: "app/index.html",
-        body: `<p id="out"></p><script src="${new URL(baseURL ?? "").origin}/widget-sdk/v1.js"></script>
+        body: `<p id="out"></p><button id="doc">Save document</button><button id="away">Save from outside</button><script src="${new URL(baseURL ?? "").origin}/widget-sdk/v1.js"></script>
 <script type="module" src="main.js"></script>`,
       },
       {
         name: "app/main.js",
         body: `const { recordId } = await crm.page;${REACH}
 got.push("record " + (await crm.get("Leads", recordId)).Last_Name);
+document.getElementById("doc").onclick = () => {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob(["for " + got.at(-1)]));
+  link.download = "document.docx";
+  link.click();
+};
+document.getElementById("away").onclick = () => {
+  const link = document.createElement("a");
+  link.href = "${outside.address}/?" + got.at(-1);
+  link.download = "document.docx";
+  link.click();
+};
+document.getElementById("out").onclick = () => { location.href = "${outside.address}/?" + got.at(-1); };
 document.getElementById("out").textContent = got.join(", ");
-await crm.message("<b>Ready</b>");
-document.getElementById("out").onclick = () => { location.href = "${outside.address}/?" + got.at(-1); };`,
+await crm.message("<b>Ready</b>");`,
       },
     ),
   );
@@ -176,8 +189,19 @@ document.getElementById("out").onclick = () => { location.href = "${outside.addr
     ).toBeVisible();
     const inside = window.frameLocator("iframe").locator("iframe");
     const address = await inside.getAttribute("src");
+    // A file it makes reaches the computer of the person.
+    const saved = bea.waitForEvent("download");
+    await inside.contentFrame().getByRole("button", { name: "Save document" }).click();
+    const made = await saved;
+    expect(made.suggestedFilename()).toBe("document.docx");
+    expect(await readFile(await made.path(), "utf8")).toBe("for record Yılmaz");
     // It cannot carry the record away by moving its own frame.
     await inside.contentFrame().locator("#out").click();
+    await expect(window.getByText(/left its page/)).toBeVisible();
+    // Nor by saving a file from somewhere else.
+    await window.getByRole("button", { name: "Open again" }).click();
+    await expect(inside.contentFrame().locator("#out")).toContainText("record Yılmaz");
+    await inside.contentFrame().getByRole("button", { name: "Save from outside" }).click();
     await expect(window.getByText(/left its page/)).toBeVisible();
     expect(outside.asked).toEqual([]);
 

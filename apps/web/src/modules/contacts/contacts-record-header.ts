@@ -1,3 +1,4 @@
+import { formatPersonName, nameParts } from "@crm/core/format";
 import type { RecordData } from "@crm/core/records";
 import type { ModuleKey } from "@/components/ui/later-module";
 import { moduleRecordPath } from "@/lib/crm-paths";
@@ -19,15 +20,8 @@ export function contactsRecordHeaderIdentity(
 } {
   const text = (name: string) =>
     typeof record.fields[name] === "string" ? (record.fields[name] as string) : "";
-  const name =
-    text("Full_Name") || [text("First_Name"), text("Last_Name")].filter(Boolean).join(" ");
-  const salutation = text("Salutation");
-  // The stored full name already starts with the salutation; a name built from parts does not.
-  const prefix =
-    salutation === "-None-" || name === salutation || name.startsWith(`${salutation} `)
-      ? ""
-      : salutation;
-  const title = [prefix, name].filter(Boolean).join(" ");
+  // The full name holds the salutation already, wherever the reader wants it.
+  const title = text("Full_Name") || formatPersonName(nameParts(record.fields));
   const subtitle = contactLookupName(record.fields.Account_Name);
   if (!subtitle) return { title };
   const rawRef = record.fields.Account_Name;

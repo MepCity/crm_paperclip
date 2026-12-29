@@ -1,6 +1,7 @@
 "use client";
 
 import type { DashboardComponent } from "@crm/core/dashboards/types";
+import { sumAmounts } from "@crm/core/records/decimal";
 import { useUiTranslations } from "@/i18n/client-provider";
 import {
   colorAt,
@@ -143,7 +144,7 @@ export function StackedBars(props: Props) {
   const t = useUiTranslations();
   const { presenter, columns, rows } = useCells(props);
   const parts = rows.map((row) => row.cells.map((cell) => Math.max(0, cell?.amount ?? 0)));
-  const sums = parts.map((list) => list.reduce((sum, value) => sum + value, 0));
+  const sums = parts.map((list) => sumAmounts(list));
   const highest = Math.max(0, ...sums);
   if (!highest) return <EmptyComponent />;
   const upright = component.type === "column";

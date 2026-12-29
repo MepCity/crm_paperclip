@@ -1,5 +1,12 @@
 import { createHash, randomUUID } from "node:crypto";
-import { getSession, handleAuthRequest, removeMember, withOrg } from "@crm/core";
+import {
+  acceptInvitation,
+  createInvitation,
+  getSession,
+  handleAuthRequest,
+  removeMember,
+  withOrg,
+} from "@crm/core";
 import { listProfiles, setMemberAccess } from "@crm/core/access";
 import { outboxReminderMail } from "@crm/core/activity-automation";
 import { complianceSettings, erasePerson, saveComplianceSettings } from "@crm/core/compliance";
@@ -1738,6 +1745,98 @@ it("keeps erased messages away when Gmail history replays them", async () => {
   await makeReceiveDue(ctx);
   await receivePiece(ctx);
   expect((await listMailConversations(ctx, "inbox")).data).toEqual([]);
+  expect(calls.full.filter((id) => id === "erased")).toHaveLength(1);
+});
+
+it.each([
+  ["", false],
+  [" although the mark no longer tells the address", true],
+])(
+  "keeps erased messages away after the mailbox was connected to another address and back%s",
+  async (_, unknown) => {
+    await usePersistentRecords();
+    const { ctx, admin } = await createTestOrganization();
+    const { calls, grant, inbound } = fakeGoogle();
+    const { revision: _revision, ...defaults } = NO_COMPLIANCE;
+    await saveComplianceSettings(
+      ctx,
+      { ...defaults, enabled: true, modules: ["Leads"] },
+      (await complianceSettings(ctx)).revision,
+    );
+    const person = await getRecordService(ctx).create("Leads", {
+      ...{ Last_Name: "Erased", Company: "Example", Email: allowed },
+    });
+    const messagesOf = async () =>
+      (
+        await withOrg(ctx, (tx) =>
+          tx.execute(sql`SELECT gmail_message_id FROM mail_messages
+          WHERE organization_id = ${ctx.orgId} ORDER BY 1`),
+        )
+      ).rows.map((row) => row.gmail_message_id);
+    inbound.messages.set("erased", inboundMail("erased"));
+    grant.address = "Switch-one@example.test";
+    await connectMailbox(admin, ctx.orgSlug);
+    await receivePiece(ctx);
+    expect(await messagesOf()).toEqual(["erased"]);
+    await erasePerson(ctx, blobs, "Leads", person.id, { block: false, expected: 1 });
+    expect(await messagesOf()).toEqual([]);
+    if (unknown)
+      await withOrg(ctx, (tx) =>
+        tx.execute(sql`UPDATE mail_receive_skips SET mailbox_address = NULL
+        WHERE organization_id = ${ctx.orgId}`),
+      );
+
+    inbound.messages.clear();
+    grant.address = "switch-two@example.test";
+    await connectMailbox(admin, ctx.orgSlug);
+    await receivePiece(ctx);
+
+    inbound.messages.set("erased", inboundMail("erased"));
+    inbound.messages.set("later", inboundMail("later"));
+    grant.address = "switch-one@example.test";
+    await connectMailbox(admin, ctx.orgSlug);
+    await receivePiece(ctx);
+    expect(await messagesOf()).toEqual(["later"]);
+    expect(calls.full.filter((id) => id === "erased")).toHaveLength(1);
+  },
+);
+
+it("keeps erased messages away from a member who left and came back", async () => {
+  await usePersistentRecords();
+  const { ctx } = await createTestOrganization();
+  const { calls, grant, inbound } = fakeGoogle();
+  const { revision: _revision, ...defaults } = NO_COMPLIANCE;
+  await saveComplianceSettings(
+    ctx,
+    { ...defaults, enabled: true, modules: ["Leads"] },
+    (await complianceSettings(ctx)).revision,
+  );
+  const person = await getRecordService(ctx).create("Leads", {
+    ...{ Last_Name: "Erased", Company: "Example", Email: allowed },
+  });
+  const messagesOf = async () =>
+    (
+      await withOrg(ctx, (tx) =>
+        tx.execute(sql`SELECT gmail_message_id FROM mail_messages
+          WHERE organization_id = ${ctx.orgId} ORDER BY 1`),
+      )
+    ).rows.map((row) => row.gmail_message_id);
+  const member = await addAccessTestMember(ctx);
+  grant.address = "came-back@example.test";
+  inbound.messages.set("erased", inboundMail("erased"));
+  await connectMailbox(member, ctx.orgSlug);
+  await receivePiece(member.ctx);
+  expect(await messagesOf()).toEqual(["erased"]);
+  await erasePerson(ctx, blobs, "Leads", person.id, { block: false, expected: 1 });
+
+  await removeMember(ctx, { userId: member.user.id });
+  const { token } = await createInvitation(ctx, { email: member.user.email, role: "member" });
+  await acceptInvitation(member.user, { token });
+  inbound.messages.set("later", inboundMail("later"));
+  await connectMailbox(member, ctx.orgSlug);
+  await receivePiece(member.ctx);
+  await receivePiece(member.ctx);
+  expect(await messagesOf()).toEqual(["later"]);
   expect(calls.full.filter((id) => id === "erased")).toHaveLength(1);
 });
 

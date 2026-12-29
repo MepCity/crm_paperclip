@@ -1,3 +1,6 @@
+-- supersedes: 79432c8b1d2285e215221977f80bae092d61a3b9e6dc9e2ba72c60fab68afe98
+-- The first form also indexed long texts with an "@" and stopped on a database that held one;
+-- 0379 brings databases that have run it to the same function and index.
 ALTER TABLE mail_mailboxes
   ADD COLUMN receive_enabled boolean NOT NULL DEFAULT false,
   ADD COLUMN receive_account uuid NOT NULL DEFAULT gen_random_uuid(),
@@ -103,7 +106,7 @@ $$;
 CREATE FUNCTION mail_record_address_candidates(fields jsonb)
 RETURNS text[] LANGUAGE sql IMMUTABLE PARALLEL SAFE SET search_path = pg_catalog AS $$
   SELECT ARRAY(SELECT DISTINCT lower(btrim(value)) FROM jsonb_each_text(fields)
-    WHERE value LIKE '%@%')
+    WHERE value LIKE '%@%' AND octet_length(btrim(value)) <= 320)
 $$;
 
 CREATE FUNCTION mail_record_addresses(org uuid, module_name text, fields jsonb)

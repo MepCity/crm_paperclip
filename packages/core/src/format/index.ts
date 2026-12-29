@@ -9,6 +9,7 @@
  */
 
 import type { FiscalYearSettings } from "./fiscal-year";
+import type { NameOrder } from "./personal";
 
 /** How an organization writes the amounts of one currency. */
 export type CurrencyFormat = {
@@ -45,6 +46,8 @@ export type FormatOptions = {
   amountFormat?: AmountFormat;
   /** The organization's fiscal year; the calendar year when absent. */
   fiscalYear?: FiscalYearSettings;
+  /** The order the names of people arrive in; salutation, first and last name when absent. */
+  nameOrder?: NameOrder;
   /** Interface language for relative time and UI-dependent date text. */
   language?: string;
 };
@@ -76,6 +79,7 @@ export {
   isCountryCode,
   NAME_ORDER_IDS,
   NAME_ORDERS,
+  NAME_PART_FIELDS,
   NAME_SORTS,
   type NameOrder,
   type NameParts,
@@ -83,8 +87,12 @@ export {
   NUMBER_FORMAT_IDS,
   NUMBER_FORMATS,
   type NumberFormatId,
+  nameParts,
+  PERSON_NAME,
   type PersonalFormat,
+  partsWithout,
   personNameSortKey,
+  withoutSalutation,
   withPersonalFormat,
 } from "./personal";
 export {
@@ -346,6 +354,14 @@ export function formatNumber(
     finite(value),
     options,
   );
+}
+
+/** Decimals a quantity can be entered with. */
+export const QUANTITY_DECIMALS = 9;
+
+/** Formats a quantity with every decimal it has: one that is there never reads as 0. */
+export function formatQuantity(value: number | null | undefined, options: FormatOptions): string {
+  return formatNumber(value, { ...options, maximumFractionDigits: QUANTITY_DECIMALS });
 }
 
 /**

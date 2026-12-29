@@ -278,6 +278,36 @@ describe("a test run", () => {
     expect(JSON.stringify(run)).not.toMatch(/very-secret|hunter/);
   });
 
+  it("keeps secrets out of the history that are cut, very long or written as JSON", async () => {
+    const { test } = await setup();
+    const args = [
+      { name: "password", type: "string", value: "Battery\u0001staple" },
+      { name: "token", type: "string", value: "Zq8".repeat(13_334) },
+    ] as const;
+    const cut = await test(`throw new Error("x".repeat(1993) + password);`, [...args]);
+    expect(cut).toMatchObject({ status: "failed", message: `${"x".repeat(1993)}…` });
+    const run = await test(`log({ password }, token); return "done " + token;`, [...args]);
+    expect(run).toMatchObject({ status: "done", result: "done •••" });
+    expect(JSON.stringify([cut, run])).not.toMatch(/Batt|staple|Zq8/);
+  });
+
+  it.each([
+    ["number", 123456],
+    ["string", "xyz"],
+  ] as const)("keeps a secret %s out of what a run returns and stores", async (type, value) => {
+    const { test } = await setup();
+    const run = await test(
+      `log(password, "pin " + password); return { password, tag: [password] };`,
+      [{ name: "password", type, value }],
+    );
+    expect(run).toMatchObject({
+      status: "done",
+      arguments: { password: "•••" },
+      result: { password: "•••", tag: ["•••"] },
+    });
+    expect(JSON.stringify(run)).not.toContain(String(value));
+  });
+
   it("calls the latest saved function in its own organization and allows deleting the callee", async () => {
     const { ctx, functions, write } = await setup();
     const other = await setup();

@@ -69,7 +69,10 @@ worker claim and connector boundaries need their own contracts before use.
 
 Migrations are forward-only: retain numeric prefixes/journal entries, use new
 lower snake case descriptive suffixes, and never rename/edit applied files or
-use schema push. Recovery uses a reviewed compensating forward migration;
+use schema push. The one exception is an applied file that stops on some data of
+databases that have not run it yet: a later migration brings the others to the
+same schema, and the corrected file names the hash of the form they ran in a
+`-- supersedes: <sha256>` line. Recovery uses a reviewed compensating forward migration;
 destructive changes also require a restore plan. The foundation migration adds
 the stable invoker-rights `current_org_id()` helper, owned by `crm_owner`, and
 revokes the default PUBLIC database TEMP grant so runtime cannot create temporary

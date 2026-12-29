@@ -1,8 +1,7 @@
-import { createHash } from "node:crypto";
-import { copyFile, mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { defaultMigrationsDir, runMigrations } from "@crm/db/migrate";
+import { readMigration, runMigrations } from "@crm/db/migrate";
 import { provisionRuntimeRoles } from "@crm/db/runtime-roles";
 import type pg from "pg";
 import { stampOf } from "./backup";
@@ -44,21 +43,21 @@ function withDatabase(url: string, database: string): string {
 }
 const databaseOf = (url: string) => decodeURIComponent(new URL(url).pathname.slice(1));
 
-/** The migrations of the backup, taken from this version of the application. */
-async function matchingMigrations(manifest: Manifest): Promise<string[]> {
+/** The migrations of the backup, each in the very form that the installation had run. */
+async function matchingMigrations(manifest: Manifest): Promise<ReadonlyMap<string, string>> {
   const wrong: string[] = [];
+  const texts = new Map<string, string>();
   for (const { name, hash } of manifest.migrations) {
-    const text =
-      safeRelativePath(name) && !name.includes("/")
-        ? await readFile(path.join(defaultMigrationsDir, name), "utf8").catch(() => undefined)
-        : undefined;
-    if (!text || createHash("sha256").update(text).digest("hex") !== hash) wrong.push(name);
+    const known = safeRelativePath(name) && !name.includes("/");
+    const text = known ? await readMigration(name, hash) : undefined;
+    if (text === undefined) wrong.push(name);
+    else texts.set(name, text);
   }
   if (wrong.length)
     throw new InstallationError(
       `This version of the application lacks migrations of the backup, or has others under their name: ${wrong.join(", ")}. Restore with the version that made the backup, or a newer one.`,
     );
-  return manifest.migrations.map(({ name }) => name);
+  return texts;
 }
 
 async function databaseState(
@@ -167,8 +166,7 @@ export async function restoreInstallation(options: RestoreOptions): Promise<Rest
     await createLike(admin, staging, manifest);
     created = true;
     // Only what the backup had: newer migrations run on the restored rows at the next start.
-    for (const name of migrations)
-      await copyFile(path.join(defaultMigrationsDir, name), path.join(migrationsDir, name));
+    for (const [name, text] of migrations) await writeFile(path.join(migrationsDir, name), text);
     const stagingUrl = withDatabase(databaseUrl, staging);
     await runMigrations(stagingUrl, migrationsDir);
     const client = await connect(stagingUrl);

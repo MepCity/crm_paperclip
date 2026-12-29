@@ -1,4 +1,5 @@
-import { hiddenWithFormulas } from "./calculated";
+import { PERSON_NAME } from "../format";
+import { formulasOf, hiddenWithFormulas } from "./calculated";
 import type {
   Criteria,
   FieldDataType,
@@ -9,8 +10,9 @@ import type {
 import { lookupTargetModules } from "./contract";
 import { criteriaRows } from "./criteria-pattern";
 import { EXCHANGE_RATE_FIELD, homeAmount } from "./currencies";
-import { roundTo } from "./formula/functions";
+import { AmountSum, Decimal } from "./decimal";
 import { subformColumns } from "./subform";
+import { systemCalculations } from "./system-calculations";
 
 /** `latest` is the last of all days, `recent` the last one gone by, `upcoming` the next to come. */
 export const ROLLUP_FUNCTIONS = [
@@ -108,6 +110,97 @@ export function rollupDependents(
   return hiddenWithFormulas(rollups, fields, module);
 }
 
+/** What the value of a field was made of, beside what its own record holds. */
+export interface Dependencies {
+  /** By other module: the fields of its records that were read. */
+  fields: ReadonlyMap<string, ReadonlySet<string>>;
+  /** The modules of which the name of a record was read: the name of a person has parts. */
+  names: ReadonlySet<string>;
+}
+/**
+ * Everything the value of a field was made of, through formulas, rollups and links and through as
+ * many modules as they reach.
+ */
+export function dependenciesOf(
+  name: string,
+  module: string,
+  fieldsOf: (module: string) => readonly FieldDefinition[] | undefined,
+): Dependencies {
+  const read = new Map<string, Set<string>>();
+  const names = new Set<string>();
+  const seen = new Set<string>();
+  const reach = (of: string) => {
+    const known = read.get(of) ?? new Set<string>();
+    read.set(of, known);
+    return known;
+  };
+  /** `asked` is false for the field itself, which only shows what a link leads to now. */
+  const visit = (of: string, apiName: string, away: boolean, asked = true) => {
+    const key = JSON.stringify([of, apiName, away, asked]);
+    if (seen.has(key)) return;
+    seen.add(key);
+    if (away) reach(of).add(apiName);
+    if (apiName === PERSON_NAME) names.add(of);
+    const fields = fieldsOf(of) ?? [];
+    const field = fields.find((candidate) => candidate.apiName === apiName);
+    if (asked && field?.lookup)
+      for (const target of lookupTargetModules(field)) {
+        reach(target);
+        names.add(target);
+      }
+    for (const used of systemCalculations(of)[apiName]?.uses ?? []) visit(of, used, away);
+    const { rollup, formula } = field ?? {};
+    if (rollup) {
+      const source = rollup.subform ? of : rollup.module;
+      if (!rollup.subform) reach(source);
+      for (const used of rollupFields(rollup)) {
+        // The link that makes a record count tells nothing that the record itself does not.
+        const criterion = !rollup.subform && used !== rollup.field;
+        visit(source, used, away || !rollup.subform, rollup.subform || criterion);
+      }
+    }
+    if (formula)
+      for (const used of formulasOf(fields, of).find((one) => one.field === field)?.formula.uses ??
+        [])
+        visit(of, used, away);
+  };
+  visit(module, name, false, false);
+  return { fields: read, names };
+}
+
+/**
+ * Everything that decides how a calculated field is worked out, as one text: its own definition
+ * and those of the fields it uses, here and in other modules. Two values with different texts may
+ * have been made of different things.
+ */
+export function definitionText(
+  name: string,
+  module: string,
+  fieldsOf: (module: string) => readonly FieldDefinition[] | undefined,
+): string {
+  const parts = new Map<string, unknown>();
+  const visit = (of: string, apiName: string) => {
+    const key = `${of}.${apiName}`;
+    if (parts.has(key)) return;
+    const fields = fieldsOf(of) ?? [];
+    const field = fields.find((candidate) => candidate.apiName === apiName);
+    const { formula, rollup } = field ?? {};
+    parts.set(key, [
+      field?.dataType ?? null,
+      field && "id" in field ? field.id : null,
+      formula?.expression ?? null,
+      rollup ?? null,
+    ]);
+    if (rollup)
+      for (const used of rollupFields(rollup)) visit(rollup.subform ? of : rollup.module, used);
+    if (!formula) return;
+    const compiled = formulasOf(fields, of).find(({ field }) => field.apiName === apiName);
+    for (const used of [...(compiled?.formula.uses ?? [])].sort()) visit(of, used);
+  };
+  visit(module, name);
+  return JSON.stringify([...parts]);
+}
+
 /** Whether the rollup of a module still has everything it reads in the other module. */
 export function rollupFits(
   field: Pick<FieldDefinition, "dataType" | "rollup">,
@@ -167,7 +260,7 @@ export function rollupValue(
   // Rows of the record are in its own currency already.
   const money = field.dataType === "currency" && !rollup.subform;
   let count = 0;
-  let sum = 0;
+  const sum = new AmountSum();
   let least = Number.POSITIVE_INFINITY;
   let most = Number.NEGATIVE_INFINITY;
   for (const child of children) {
@@ -175,16 +268,21 @@ export function rollupValue(
     if (typeof value !== "number") continue;
     const amount = money ? homeAmount(child, value) : value;
     count++;
-    sum += amount;
+    sum.add(amount);
     least = Math.min(least, amount);
     most = Math.max(most, amount);
   }
   // Nothing adds up to nothing, but it has no average, largest or smallest value.
   if (!count && rollup.function !== "sum") return null;
-  const result = { sum, average: sum / count, minimum: least, maximum: most }[
-    rollup.function as "sum" | "average" | "minimum" | "maximum"
-  ];
+  const took = rollup.function;
+  const result =
+    took === "minimum" || took === "maximum"
+      ? Decimal.of(took === "minimum" ? least : most)
+      : sum.total();
   const rate = parent[EXCHANGE_RATE_FIELD];
-  const own = money && typeof rate === "number" && rate > 0 ? result / rate : result;
-  return roundTo(own, field.decimalPlaces ?? 2);
+  const parts = Decimal.of(took === "average" ? count : 1);
+  return result.dividedBy(
+    money && typeof rate === "number" && rate > 0 ? parts.times(rate) : parts,
+    field.decimalPlaces ?? 2,
+  );
 }

@@ -66,8 +66,8 @@ export async function mutateRecycleBinAction(
     if (action !== "empty" && ids.length === 0)
       throw new ValidationError({ selection: ["Select at least one record."] });
     if (action === "restore") await service.restore(ids);
-    else if (action === "delete") await notingPurge(context, ids, () => service.purge(ids));
-    else if (action === "empty") await notingPurge(context, null, () => service.empty());
+    else if (action === "delete") await notingPurge(context, () => service.purge(ids));
+    else if (action === "empty") await notingPurge(context, () => service.empty());
     else throw new ValidationError({ action: ["Choose a supported action."] });
     revalidatePath(`/crm/${orgSlug}`, "layout");
     return { status: "success" };

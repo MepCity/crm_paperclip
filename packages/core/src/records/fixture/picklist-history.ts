@@ -1,5 +1,6 @@
+import { createHash } from "node:crypto";
 import type { StoredCustomization } from "../../customization/memory";
-import type { FieldDefinition, RecordData } from "../contract";
+import { type FieldDefinition, type FieldValue, isCalculated, type RecordData } from "../contract";
 import { CURRENCY_FIELD, EXCHANGE_RATE_FIELD } from "../currencies";
 import { baselineFieldId } from "../metadata";
 import {
@@ -11,6 +12,7 @@ import {
   historyFieldName,
   STAGE_HISTORY_COLUMNS,
 } from "../picklist-history";
+import { type Dependencies, definitionText, dependenciesOf } from "../rollup";
 import { sameValue } from "../same-value";
 import type { FixtureModuleStore } from "./hooks";
 import { linkedTo } from "./list-query";
@@ -166,11 +168,13 @@ function buildHistoryBundle(definition: Definition, parentFields: readonly Field
     ...followed.map(({ name }) => name),
   ];
   const names = fields.map(({ apiName }) => apiName);
-  const sources = new Map(followed.map(({ field, name }) => [name, field.apiName]));
-  sources.set(valueName, value);
-  sources.set(HISTORY_MOVED_TO, value);
-  sources.set(HISTORY_DAYS, value);
-  sources.set(HISTORY_HOURS, value);
+  const sources = new Map<string, readonly string[]>(
+    followed.map(({ field: { apiName }, name }) => [name, [apiName]]),
+  );
+  sources.set(valueName, [value]);
+  sources.set(HISTORY_MOVED_TO, [value]);
+  sources.set(HISTORY_DAYS, [value]);
+  sources.set(HISTORY_HOURS, [value]);
   return {
     ...definition,
     value,
@@ -222,6 +226,97 @@ function buildHistoryBundle(definition: Definition, parentFields: readonly Field
 
 export type PicklistHistory = ReturnType<typeof historyBundle>;
 
+/** By column: what a calculated value was worked out with when the row was written. */
+const WORKED_OUT = "$workedOut";
+type FieldsOf = (module: string) => readonly FieldDefinition[] | undefined;
+
+type Followed = Pick<PicklistHistory, "followed" | "parent">;
+interface WorkedOut {
+  /** By column with a calculated value: the present definition, in short. */
+  definitions: Readonly<Record<string, string>>;
+  /** By column: what its values are made of. */
+  madeOf: ReadonlyMap<string, Dependencies>;
+}
+const workedOut = new WeakMap<
+  Followed["followed"],
+  { basis: readonly (readonly [string, unknown])[]; found: WorkedOut }
+>();
+/** How the columns of a history come about: worked out once for as long as no definition changes. */
+export function workedOutOf({ followed, parent }: Followed, fieldsOf: FieldsOf): WorkedOut {
+  const known = workedOut.get(followed);
+  if (known?.basis.every(([module, fields]) => fieldsOf(module) === fields)) return known.found;
+  const basis = new Map<string, unknown>();
+  const noted: FieldsOf = (module) => {
+    const fields = fieldsOf(module);
+    basis.set(module, fields);
+    return fields;
+  };
+  const found = {
+    definitions: Object.fromEntries(
+      followed
+        .filter(({ field }) => isCalculated(field))
+        .map(({ field: { apiName }, name }) => [
+          name,
+          createHash("sha256")
+            .update(definitionText(apiName, parent, noted))
+            .digest("hex"),
+        ]),
+    ),
+    madeOf: new Map(
+      followed.map(({ field: { apiName }, name }) => [
+        name,
+        dependenciesOf(apiName, parent, noted),
+      ]),
+    ),
+  };
+  workedOut.set(followed, { basis: [...basis], found });
+  return found;
+}
+
+/** What a new row keeps of the chosen fields, with how the calculated ones came about. */
+export function followedValues(
+  history: Followed,
+  record: RecordData,
+  fieldsOf: FieldsOf,
+): RecordData["fields"] {
+  const { definitions: now } = workedOutOf(history, fieldsOf);
+  return {
+    ...Object.fromEntries(
+      history.followed.map(({ field, name }) => [name, record.fields[field.apiName] ?? null]),
+    ),
+    ...(Object.keys(now).length ? { [WORKED_OUT]: now } : {}),
+  };
+}
+
+export const withoutDefinitions = (record: RecordData): RecordData =>
+  Object.hasOwn(record.fields, WORKED_OUT)
+    ? {
+        ...record,
+        fields: Object.fromEntries(
+          Object.entries(record.fields).filter(([name]) => name !== WORKED_OUT),
+        ),
+      }
+    : record;
+
+/**
+ * The row without the values of another definition than the present one, or of one that nobody
+ * wrote down: what went into them cannot be told any more. The other values of the row stay.
+ */
+export function withoutOutdated(
+  record: RecordData,
+  definitions: readonly (readonly [column: string, definition: string])[],
+): RecordData {
+  const { fields } = record;
+  const kept = fields[WORKED_OUT] as Readonly<Record<string, string>> | undefined;
+  let known: Record<string, FieldValue> | undefined;
+  for (const [name, definition] of definitions)
+    if (fields[name] != null && kept?.[name] !== definition) {
+      known ??= { ...fields };
+      known[name] = null;
+    }
+  return known ? { ...record, fields: known } : record;
+}
+
 const stageDetails = new WeakMap<
   readonly FieldDefinition[],
   ReturnType<typeof buildStageDetails>
@@ -249,8 +344,18 @@ function buildStageDetails(parentFields: readonly FieldDefinition[]) {
     },
     parentFields,
   );
+  const known = new Set(parentFields.map(({ apiName }) => apiName));
   return {
     ...options,
+    value: "Stage",
+    /** The fixed columns follow the fields of the deal just like the chosen ones. */
+    sources: new Map([
+      ...options.sources,
+      ...STAGE_COLUMNS.filter((name) => known.has(name)).map((name) => [name, [name]] as const),
+      ...["Stage", "Stage_Duration_Calendar_Days", "Moved_To__s"].map(
+        (name) => [name, ["Stage"]] as const,
+      ),
+    ]),
     columns: [...STAGE_COLUMNS, ...options.followed.map(({ name }) => name)],
     parentField: "Potential_Name",
     valueField: "Stage",
@@ -334,6 +439,7 @@ export function appendPicklistHistory(
   before: RecordData | undefined,
   importedParent: boolean,
   read: () => RecordData,
+  fieldsOf: FieldsOf,
 ) {
   const picked = (row: RecordData) => {
     const value = row.fields[history.value];
@@ -359,13 +465,11 @@ export function appendPicklistHistory(
     });
   }
   const id = String(target.nextId++);
-  const snapshot = history.followed.length ? read().fields : record.fields;
+  const snapshot = history.followed.length ? read() : record;
   target.records.set(id, {
     id,
     fields: {
-      ...Object.fromEntries(
-        history.followed.map(({ field, name }) => [name, snapshot[field.apiName] ?? null]),
-      ),
+      ...followedValues(history, snapshot, fieldsOf),
       ...Object.fromEntries(
         history.currency.map(({ apiName }) => [apiName, record.fields[apiName] ?? null]),
       ),

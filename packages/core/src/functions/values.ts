@@ -1,5 +1,6 @@
 import type { ArgumentType, FunctionArgument } from "./model";
 import { fitsArgument, HIDDEN, isSecretName } from "./model";
+import { secretHider } from "./secret-text";
 
 const MAX_DEPTH = 50;
 /** The character NUL and halves of a surrogate pair: the database stores neither. */
@@ -13,9 +14,14 @@ export class UnusableValueError extends Error {
  * A copy of a value the code made, safe to hand to our services and to store: bounded in depth,
  * without keys that change a prototype and without characters the database refuses.
  */
-export function clean(value: unknown, text: (text: string) => string = (same) => same): unknown {
+export function clean(
+  value: unknown,
+  text: (text: string) => string = (same) => same,
+  number: (number: number) => unknown = (same) => same,
+): unknown {
   const visit = (current: unknown, depth: number): unknown => {
     if (typeof current === "string") return text(current.replace(UNSTORABLE, ""));
+    if (typeof current === "number") return number(current);
     if (typeof current !== "object" || current === null) return current;
     if (depth >= MAX_DEPTH) throw new UnusableValueError();
     if (Array.isArray(current)) return current.map((item) => visit(item, depth + 1));
@@ -29,27 +35,39 @@ export function clean(value: unknown, text: (text: string) => string = (same) =>
   return visit(value, 0);
 }
 
-/** Takes the values of secret arguments out of everything a run leaves behind. */
+/**
+ * Takes the values of secret arguments out of everything a run leaves behind: as text, as number
+ * and as they are written in JSON. Yes and no are no secrets: hiding every one of them would tell the value.
+ */
 export function secretMask(values: Readonly<Record<string, unknown>>) {
   const secrets = new Set<string>();
-  let longestFirst: string[] | undefined;
+  const numbers = new Set<number>();
+  let hide: ((source: string) => string) | null = null;
   const collect = (value: unknown, secret: boolean) => {
     if (typeof value === "object" && value !== null)
       for (const [key, item] of Object.entries(value))
         collect(item, secret || (!Array.isArray(value) && isSecretName(key)));
-    else if (secret && value !== null && value !== undefined && String(value).length >= 4) {
+    else if (secret && (typeof value === "string" || typeof value === "number")) {
       const word = String(value);
-      if (!secrets.has(word)) {
-        secrets.add(word);
-        longestFirst = undefined;
+      const stored = word.replace(UNSTORABLE, "");
+      if (!stored.trim() || secrets.has(word)) return;
+      // As it was given, which is how JSON writes it, and as the texts that are kept hold it.
+      secrets.add(word).add(stored);
+      const number = Number(stored);
+      if (Number.isFinite(number)) {
+        numbers.add(number);
+        // "0123" can come back as 123, and that as a text.
+        secrets.add(String(number));
       }
+      hide = null;
     }
   };
   collect(values, false);
   const text = (source: string) => {
-    longestFirst ??= [...secrets].sort((a, b) => b.length - a.length);
-    return longestFirst.reduce((result, secret) => result.replaceAll(secret, HIDDEN), source);
+    hide ??= secretHider(secrets);
+    return hide(source);
   };
+  const number = (source: number) => (numbers.has(source) ? HIDDEN : source);
   const shown = (value: unknown): unknown => {
     if (typeof value !== "object" || value === null) return value;
     if (Array.isArray(value)) return value.map(shown);
@@ -64,8 +82,8 @@ export function secretMask(values: Readonly<Record<string, unknown>>) {
     add: (values: Readonly<Record<string, unknown>>) => collect(values, false),
     text,
     /** The arguments as the history shows them. */
-    arguments: () => clean(shown(values), text) as Record<string, unknown>,
-    value: (value: unknown) => clean(value, text),
+    arguments: () => clean(shown(values), text, number) as Record<string, unknown>,
+    value: (value: unknown) => clean(value, text, number),
   };
 }
 

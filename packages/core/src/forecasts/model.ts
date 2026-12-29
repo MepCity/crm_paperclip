@@ -1,5 +1,6 @@
 import type { Criteria, PicklistOption } from "../records/contract";
 import type { SplitKind } from "../records/deal-team";
+import { sumAmounts } from "../records/decimal";
 
 /** Top-down splits the company's target; bottom-up adds up what people propose. */
 export type ForecastModel = "top_down" | "bottom_up";
@@ -132,9 +133,7 @@ export interface Figure {
 }
 export type CategoryFigures = Partial<Record<ForecastCategory, Figure>>;
 
-/** Adds decimals without the noise of binary fractions. */
-export const addUp = (values: readonly number[]): number =>
-  Number(values.reduce((sum, value) => sum + value, 0).toFixed(6));
+export const addUp = (values: readonly number[]): number => sumAmounts(values, 6);
 
 /** Adds figures up; a deal that several people share counts once. */
 function added(figures: readonly Figure[]): Figure {

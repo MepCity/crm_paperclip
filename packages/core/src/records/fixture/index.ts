@@ -8,6 +8,7 @@ import {
   LAST_ACTIVITY_TIME,
   RELATED_ACTIVITIES,
 } from "../../activity-automation/record-activity";
+import { enteredAlarm } from "../../activity-automation/values";
 import { isAttachmentParent } from "../../attachments/modules";
 import { isAutomationModule } from "../../automation/model";
 import {
@@ -201,8 +202,7 @@ import {
 import { RESTRICTED_NAME } from "../restricted";
 import { restrictedName } from "../restricted-name";
 import { recordRestrictions } from "../restrictions";
-import { rollupSource, rollupValue } from "../rollup";
-import { roundMoneyTwoDecimals } from "../rounding";
+import { canRollUp, rollupSource, rollupValue } from "../rollup";
 import { sameValue } from "../same-value";
 import { SEGMENT_FIELDS } from "../segmentation";
 import { sharerAccess } from "../sharer-access";
@@ -240,6 +240,8 @@ import type {
   RecordSet,
   RecordWriteEvent,
   RecordWriteObserver,
+  StoredCompanion,
+  WriterRights,
 } from "../write-observer";
 import { ABM_KEY, abmSummary, projectedAbm } from "./abm";
 import { assertMemberFree, memberAppointments } from "./appointments/rules";
@@ -332,14 +334,24 @@ import {
 } from "./multi-lookups";
 import { readyStore, storedBookingCalendar, storedServiceAccess } from "./open-store";
 import { inheritedPartner } from "./partners/rules";
-import { personSortKey, withPersonNames } from "./person-names";
+import {
+  hiddenNameParts,
+  personSortKey,
+  withLegibleName,
+  withNames,
+  withPersonNames,
+} from "./person-names";
 import {
   appendPicklistHistory,
+  followedValues,
   historyBundle,
   historyDefinitions,
   picklistHistoryRows,
   stageHistoryBundle,
   stageHistoryDetails,
+  withoutDefinitions,
+  withoutOutdated,
+  workedOutOf,
 } from "./picklist-history";
 import { settleProjects, settleSchedule } from "./projects/settle";
 import {
@@ -444,6 +456,8 @@ const normalizeInput = (
   input: RecordInput,
   stringFields: Set<string>,
   fields: readonly FieldDefinition[],
+  /** The record that is changed or copied. */
+  current?: RecordData["fields"],
 ): RecordInput => {
   const lists = new Map(fields.filter(isSubform).map((field) => [field.apiName, field]));
   for (const field of fields) {
@@ -470,6 +484,9 @@ const normalizeInput = (
   const instants = new Set(
     fields.filter((field) => field.dataType === "datetime").map((field) => field.apiName),
   );
+  const alarms = new Set(
+    fields.filter((field) => field.dataType === "ALARM").map((field) => field.apiName),
+  );
   return copy(
     Object.fromEntries(
       Object.entries(input).map(([name, value]) => [
@@ -484,7 +501,9 @@ const normalizeInput = (
                 ? normalizedRows(lists.get(name) as FieldDefinition, value, (row, columns) =>
                     normalizeInput(row, stringNames(columns), columns),
                   )
-                : value,
+                : alarms.has(name)
+                  ? enteredAlarm(value, current?.[name])
+                  : value,
       ]),
     ),
   );
@@ -1250,6 +1269,9 @@ export function createFixtureRecordService(
     },
   };
 
+  /** Stores what goes with a write, once the write is made and before anybody hears of it. */
+  type CompanionStore<T> = (result: T) => Promise<void>;
+
   const moduleExists = (module: string) => {
     if (!historyDefinition(module)) moduleBundle(module);
   };
@@ -1262,6 +1284,11 @@ export function createFixtureRecordService(
       hasModule(state.made, definition.parent) ? bundleFor(definition.parent).metadata.fields : [],
     );
   };
+  /** The history kept in a module, the one of the stages of deals included. */
+  const followedHistory = (module: string) =>
+    module === "DealHistory"
+      ? stageHistoryDetails(bundleFor("Deals").metadata.fields)
+      : historyOf(module);
   const bundleFor = (module: string): EffectiveBundle => {
     const history = historyOf(module);
     if (history) return { ...history.bundle, added: [], constrained: [], retired: NO_NAMES };
@@ -1734,12 +1761,14 @@ export function createFixtureRecordService(
   let hiddenName = RESTRICTED_NAME;
   /** Hidden links look like "No access" to this reader (ADR 0017 §4.5). */
   const mask = (module: string, record: RecordData) =>
-    maskRestrictedRefs(
-      record,
-      referenceFieldNames(bundleFor(module).metadata.fields),
-      hiddenTarget,
-      hiddenName,
-    );
+    maskRestrictedRefs(record, referenceFieldNames(bundleFor(module).metadata.fields), {
+      hidden: hiddenTarget,
+      label: hiddenName,
+      renamed: legibleName,
+    });
+  /** The name of a linked person for a reader who sees only a part of it. */
+  const legibleName = (module: string, id: string) =>
+    partsHiddenIn(module).length ? (partialName(module, id) ?? hiddenName) : undefined;
   const restoreRefs = (
     module: string,
     input: RecordInput,
@@ -1757,7 +1786,85 @@ export function createFixtureRecordService(
   const fieldsForAccess = (module: string) =>
     registered(module) ? bundleFor(module).metadata.fields : undefined;
   const concealed = concealedFields(fieldsForAccess);
+  /**
+   * A full name is made of other fields, and a reader gets it from those they may see. Whatever
+   * shows, finds, compares or sorts by the name of a record goes through these.
+   */
+  const partsHidden = new Map<string, readonly string[]>();
+  const partsHiddenIn = (module: string): readonly string[] => {
+    if (!reader || !registered(module)) return [];
+    const known = partsHidden.get(module);
+    if (known) return known;
+    const hidden = hiddenNameParts(bundleFor(module).displayNameField, reader.hiddenFields(module));
+    partsHidden.set(module, hidden);
+    return hidden;
+  };
+  /**
+   * The calculated columns of a history with their present definitions, where this reader may not
+   * have every value. What another definition came to is kept from them, row by row.
+   */
+  const definitionsBinding = new Map<string, readonly (readonly [string, string])[]>();
+  const definitionsBindingIn = (module: string) => {
+    if (!reader || !isPicklistHistoryModule(module)) return [];
+    const known = definitionsBinding.get(module);
+    if (known) return known;
+    const history = followedHistory(module);
+    const now = history ? Object.entries(workedOutOf(history, fieldsForAccess).definitions) : [];
+    const binding =
+      now.length && !reader.seesEverything(moduleNamesOf(state.made).filter(canRollUp)) ? now : [];
+    definitionsBinding.set(module, binding);
+    return binding;
+  };
+  const legibleIn = (module: string) => {
+    const hidden = partsHiddenIn(module);
+    const definitions = definitionsBindingIn(module);
+    return definitions.length
+      ? (record: RecordData) => withoutOutdated(record, definitions)
+      : (record: RecordData) => withLegibleName(record, hidden);
+  };
+  /** The name of a stored record of which this reader sees only a part; undefined otherwise. */
+  const partialName = (module: string, id: string): string | undefined => {
+    const store = partsHiddenIn(module).length ? state.modules.get(module) : undefined;
+    const row = store?.records.get(id) ?? store?.deletedRecords?.get(id);
+    const name = row && legibleIn(module)(row).fields[bundleFor(module).displayNameField];
+    return typeof name === "string" ? name : undefined;
+  };
+  const shownTargets = new Map<string, FixtureReferenceModule>();
+  /** The records that links name, with the names that this reader sees. */
+  const shownModules = {
+    get(name: string): FixtureReferenceModule | undefined {
+      const target = referenceModules.get(name);
+      if (!target || !reader) return target;
+      const known = shownTargets.get(name);
+      if (known) return known;
+      const legible = legibleIn(name);
+      const shown = {
+        ...target,
+        getRecord: (id: string) => {
+          const record = target.getRecord(id);
+          return record && legible(record);
+        },
+      };
+      shownTargets.set(name, shown);
+      return shown;
+    },
+  };
+  /** The fields whose stored value is the one that this reader gets. */
+  const plainFields = (module: string): ReadonlySet<string> => {
+    const bundle = bundleFor(module);
+    const plain = storedAsShown(bundle);
+    const parted = partsHiddenIn(module).length > 0;
+    const definitions = definitionsBindingIn(module);
+    if (!parted && !definitions.length) return plain;
+    const other = new Set(definitions.map(([name]) => name));
+    if (parted) other.add(bundle.displayNameField);
+    return new Set([...plain].filter((name) => !other.has(name)));
+  };
   const addressFields = addressFieldsOf(fieldsForAccess);
+  const accessHistories = new WeakMap<
+    object,
+    NonNullable<ReturnType<NonNullable<Parameters<typeof createRecordAccessChecker>[8]>>>
+  >();
   /** The rules of the organization for one member, with what else a record may give them. */
   const checkerOf = (
     snapshot: AccessSnapshot,
@@ -1778,13 +1885,19 @@ export function createFixtureRecordService(
         ),
       addressFields,
       (module) => {
-        if (module !== "DealHistory") return historyOf(module);
-        const { parent, followed } = stageHistoryDetails(bundleFor("Deals").metadata.fields);
-        return {
-          parent,
-          value: "Stage",
-          sources: new Map(followed.map(({ name, field }) => [name, field.apiName])),
-        };
+        const history = followedHistory(module);
+        if (!history) return undefined;
+        // Asked for every row, so what is worked out waits until somebody needs it.
+        let known = accessHistories.get(history);
+        if (!known) {
+          const { parent, value, sources } = history;
+          known = {
+            ...{ parent, value, sources },
+            madeOf: () => workedOutOf(history, fieldsForAccess).madeOf,
+          };
+          accessHistories.set(history, known);
+        }
+        return known;
       },
     );
   /** The viewer's own rights, without what others shared with them. */
@@ -2180,7 +2293,11 @@ export function createFixtureRecordService(
     rollups = true,
   ): RecordData => {
     const bundle = bundleFor(module);
-    const record = withScores(module, stored);
+    const legible = masked ? legibleIn(module)(stored) : stored;
+    const record = withScores(
+      module,
+      module === "DealHistory" ? withoutDefinitions(legible) : legible,
+    );
     if (module === "Attachments") attachmentUltimateParent(record.fields, hookContext);
     // Some modules have no public lock field; their fixture lock remains server-only.
     const publicRecord = isPicklistHistoryModule(module)
@@ -2218,7 +2335,7 @@ export function createFixtureRecordService(
         ? projectTags(moduleStore(module), computed)
         : computed,
       bundle.metadata.fields,
-      referenceModules,
+      masked ? shownModules : referenceModules,
     );
     return withCalculated(module, masked ? mask(module, resolved) : resolved, now, masked, rollups);
   };
@@ -2326,7 +2443,18 @@ export function createFixtureRecordService(
   };
   /** An unmasked record as this reader sees it. */
   const shownRecord = (module: string, record: RecordData) =>
-    withCalculated(module, mask(module, withScores(module, record)), clock(), true);
+    withCalculated(
+      module,
+      mask(
+        module,
+        withScores(
+          module,
+          withNames(module, record, (of, id, name) => partialName(of, id) ?? name),
+        ),
+      ),
+      clock(),
+      true,
+    );
   /** Records from before the second currency are amounts in the home currency. */
   const currencyBefore = (bundle: EffectiveBundle): Record<string, FieldValue> =>
     bundle.metadata.fields.some((field) => field.apiName === CURRENCY_FIELD && !field.custom)
@@ -2586,6 +2714,12 @@ export function createFixtureRecordService(
     if (observer)
       await observer.assertEditable({ module, ids, operation, ...(fields ? { fields } : {}) });
   };
+  /** Stops the trial of a write that reaches further than its records; nothing of it stays. */
+  class ReachingWrite extends Error {
+    constructor(readonly writes: readonly ObservedWrite[]) {
+      super("The write reaches further than its records.");
+    }
+  }
   type ObservedWrite = {
     module: string;
     kind: "create" | "edit";
@@ -2663,6 +2797,51 @@ export function createFixtureRecordService(
     writeOptions?: RecordWriteOptions,
     moved: () => RecordMoves = () => ({ deleted: [], restored: [] }),
   ): Promise<T> => {
+    const once = (companion?: CompanionStore<T>) =>
+      observedWrite(operation, write, observed, writeOptions, moved, companion);
+    try {
+      return await once();
+    } catch (error) {
+      if (!(error instanceof ReachingWrite)) throw error;
+    }
+    // Once more as one unit with what goes along: every way of writing a record ends up here, so
+    // none of them gets past the writer's rights to the other records.
+    return atomically(async () => {
+      const forget = state.trial();
+      try {
+        // The records may have changed until this unit began.
+        return await once();
+      } catch (error) {
+        if (!(error instanceof ReachingWrite) || !observer?.companion) throw error;
+        forget();
+        const { remove, store } = await observer.companion(error.writes, writerRights);
+        let stored: StoredCompanion | undefined;
+        try {
+          const result = await once(async (written) => {
+            const found = store?.(observed(written));
+            if (found && state.persistence) state.alsoInCommit(found.alongside, found.undo);
+            else await found?.alone();
+            stored = found;
+          });
+          for (const { module, ids } of remove)
+            for (const id of ids)
+              if (moduleStore(module).records.has(id)) await service.delete(module, [id]);
+          return result;
+        } catch (error) {
+          if (!state.persistence) await stored?.alone(true);
+          throw error;
+        }
+      }
+    });
+  };
+  const observedWrite = async <T>(
+    operation: FixtureHistoryOperation,
+    write: () => T,
+    observed: (result: T) => readonly ObservedWrite[],
+    writeOptions: RecordWriteOptions | undefined,
+    moved: () => RecordMoves,
+    companion: CompanionStore<T> | undefined,
+  ): Promise<T> => {
     const listener = observes(writeOptions);
     const checkCall =
       operation.module === "Calls" ? await recordRestrictions()?.callGuard(ctx) : undefined;
@@ -2671,6 +2850,11 @@ export function createFixtureRecordService(
       const result = write();
       for (const written of checkCall ? observed(result) : [])
         if (written.module === "Calls") checkCall?.(written);
+      // Asked for the writes of an import too, which are told to nobody afterwards.
+      if (!companion && observer?.reaches) {
+        const reaching = observed(result).filter((written) => observer.reaches?.(written));
+        if (reaching.length) throw new ReachingWrite(reaching);
+      }
       return result;
     };
     let finishBookkeeping: (() => void) | undefined;
@@ -2716,6 +2900,8 @@ export function createFixtureRecordService(
         commit: { before, after: snapshot() },
       };
     });
+    // Stored before anybody hears of the write.
+    await companion?.(result);
     if (!listener || !moves) return result;
     try {
       await listener.submit?.(events, moves);
@@ -2929,6 +3115,22 @@ export function createFixtureRecordService(
       assertWritable(module, recordFor(module, id), "delete", undefined, importJobId);
     await assertUnlocked(module, ids, "delete");
     await assertCascadeDeletable(trees);
+  };
+  /** The profile's own gate, which a route asks for the action it was called for. */
+  const assertCan = async (module: string, action: "create" | "delete") => {
+    const acc = await accessFor();
+    if (acc && !acc.can(module, action)) throw new ForbiddenError(undefined, "permission_denied");
+  };
+  const writerRights: WriterRights = {
+    async assertDeletable(module, ids) {
+      if (ids.length) await assertCan(module, "delete");
+      await assertRecordLevel(module, ids, "delete");
+      const trees = ids.map((id) =>
+        cascadeTrees(state.modules, module, [recordFor(module, id)], picklistRelations),
+      );
+      for (const [at, id] of ids.entries()) await assertDeletable(module, [id], trees[at] ?? []);
+    },
+    assertCreatable: (module) => assertCan(module, "create"),
   };
   const assertRelatedWritable = (module: string, record: RecordData) => {
     try {
@@ -3228,7 +3430,7 @@ export function createFixtureRecordService(
       )
         return before.parents;
       // Reading a record as a whole costs far more than comparing what is stored as it is shown.
-      const plain = storedAsShown(bundleFor(relation.module));
+      const plain = plainFields(relation.module);
       const asStored = row.criteria.every(({ field }) => plain.has(field));
       const parents = new Set<string>();
       for (const child of moduleStore(relation.module).records.values()) {
@@ -3289,7 +3491,7 @@ export function createFixtureRecordService(
   ];
   /** What a full name is sorted by for this reader; undefined where the text itself counts. */
   const nameKey = (module: string) =>
-    ctx.format ? personSortKey(state, module, ctx.format.nameSort) : undefined;
+    ctx.format ? personSortKey(state, module, ctx.format.nameSort, partsHiddenIn) : undefined;
   /** What an order by `field` goes by where that is not the value itself. */
   const orderNames = async (
     module: string,
@@ -3311,7 +3513,9 @@ export function createFixtureRecordService(
     };
     const skip = reader?.hiddenFields(module);
     const calculation = { now: now.getTime(), timeZone: orgTimeZone, ...(skip ? { skip } : {}) };
-    return ({ id, fields: stored }: RecordData): RecordData => {
+    const legible = legibleIn(module);
+    return (row: RecordData): RecordData => {
+      const { id, fields: stored } = legible(row);
       const fields: Record<string, FieldValue> = {};
       for (const name of part.names)
         if (Object.hasOwn(stored, name)) fields[name] = stored[name] as FieldValue;
@@ -3319,12 +3523,11 @@ export function createFixtureRecordService(
       let record: RecordData = { id, fields };
       if (part.tags) record = projectTags(tagged, record);
       if (links.length)
-        record = maskRestrictedRefs(
-          resolveRecordReferences(record, links, referenceModules),
-          linking,
-          hiddenTarget,
-          hiddenName,
-        );
+        record = maskRestrictedRefs(resolveRecordReferences(record, links, shownModules), linking, {
+          hidden: hiddenTarget,
+          label: hiddenName,
+          renamed: legibleName,
+        });
       return formulas.length
         ? { id, fields: withFormulas(record.fields, formulas, calculation) }
         : record;
@@ -3578,6 +3781,7 @@ export function createFixtureRecordService(
             // What was asked outside is not in the basis of a scan; its answer is.
             [...answers].map(([asked, { id }]) => [asked, id]),
           ]);
+    const legible = legibleIn(module);
     const inShareView =
       shareView && viewer
         ? shareViewTest({
@@ -3591,7 +3795,7 @@ export function createFixtureRecordService(
               activityState(module, { id: "", fields }, clock(), timeZone) === "open",
           })
         : undefined;
-    const plain = storedAsShown(bundle);
+    const plain = plainFields(module);
     const ofView = splitCriteria(viewFilter, plain, fieldMap);
     const ofQuery = splitCriteria(query.filters, plain, fieldMap);
     const shownFilters = [ofView.shown, ofQuery.shown].filter((criteria) => criteria !== undefined);
@@ -3615,8 +3819,8 @@ export function createFixtureRecordService(
             systemFilters,
             systemEvents.get(stored.id) ?? [],
           )) ||
-        (searched && !searched(stored)) ||
-        (found && !found(stored)) ||
+        (searched && !searched(legible(stored))) ||
+        (found && !found(legible(stored))) ||
         ((systemFilters || relatedRows.length > 0) &&
           options?.canReadRecord?.(module, stored.id) === false) ||
         !fits(stored, ofView.stored) ||
@@ -3638,7 +3842,12 @@ export function createFixtureRecordService(
     const fitsShown = (record: RecordData) =>
       shownFilters.every((criteria) => fits(record, criteria));
     const fitsPart = partOf && ((stored: RecordData) => fitsShown(partOf(stored)));
-    const fitsSame = part && fitsPart && onceForSame(part, fitsPart);
+    const once = part && fitsPart && onceForSame(part, fitsPart);
+    // Two rows with the same stored values may still show something different.
+    const fitsSame =
+      once && definitionsBindingIn(module).length
+        ? (stored: RecordData) => once(legible(stored))
+        : once;
     // Whoever reads without keeping one state may meet a linked record that changed meanwhile.
     const fitsRead = state.steady ? fitsSame : fitsPart;
     return {
@@ -3667,9 +3876,11 @@ export function createFixtureRecordService(
     candidatesFor(
       {
         module: bundleFor(module),
+        plain: plainFields(module),
         rows: moduleStore(module).records,
         target: (name) => {
-          const target = referenceModules.get(name);
+          // The index has the stored names; other names have to be compared.
+          const target = partsHiddenIn(name).length ? undefined : referenceModules.get(name);
           const rows = state.modules.get(name)?.records;
           return target && rows && { ...target, rows };
         },
@@ -3729,8 +3940,7 @@ export function createFixtureRecordService(
   };
   /** Whether the stored value of a field orders records like the value that the reader gets. */
   const sortsAsStored = (module: string, name: string, acc: RecordAccessChecker | undefined) =>
-    name === "id" ||
-    (storedAsShown(bundleFor(module)).has(name) && !acc?.hiddenFields(module).has(name));
+    name === "id" || (plainFields(module).has(name) && !acc?.hiddenFields(module).has(name));
   const validateIds = (ids: readonly string[]) => {
     if (ids.length < 1 || ids.length > MAX_SELECTED_RECORDS)
       throw new ValidationError(
@@ -4003,15 +4213,13 @@ export function createFixtureRecordService(
             options?.source === "import" && !previous.get("Deals")?.records.has(parent.id);
           if (!imported && !details.followed.length) continue;
           const snapshot = details.followed.length
-            ? resolveRead("Deals", deal, clock(), false).fields
-            : deal.fields;
+            ? resolveRead("Deals", deal, clock(), false)
+            : deal;
           nextStages.set(id, {
             ...row,
             fields: {
               ...row.fields,
-              ...Object.fromEntries(
-                details.followed.map(({ field, name }) => [name, snapshot[field.apiName] ?? null]),
-              ),
+              ...followedValues(details, snapshot, fieldsForAccess),
               ...(imported ? { $historySeed: true } : {}),
             },
           });
@@ -4037,6 +4245,7 @@ export function createFixtureRecordService(
               before,
               options?.source === "import",
               () => resolveRead(definition.parent, record, clock(), false),
+              fieldsForAccess,
             );
           }
         }
@@ -4138,10 +4347,11 @@ export function createFixtureRecordService(
         search,
         bundleFor(module).searchFields.filter((name) => !hidden?.has(name)),
       );
+      const legible = legibleIn(module);
       return (record) =>
         options?.canReadRecord?.(module, record.id) !== false &&
         reader?.visible(module, record.fields) !== false &&
-        (!found || found(record));
+        (!found || found(legible(record)));
     },
     async page(module, rows, { page, perPage, sort }) {
       const now = clock();
@@ -4304,6 +4514,7 @@ export function createFixtureRecordService(
   const recycleBin = fixtureRecycleBinService({
     ...recycleDependencies,
     userNames: options?.userNames,
+    partialName,
     atomic,
     access: accessFor,
     restoring: (operation, restored, write) =>
@@ -5671,9 +5882,9 @@ export function createFixtureRecordService(
     atomically,
     markUnit,
     othersWait: () => state.othersWait,
-    storeWithUnit(work) {
+    storeWithUnit(work, undo) {
       if (!state.persistence || !state.inUnit) return false;
-      state.alsoInCommit(work);
+      state.alsoInCommit(work, undo);
       return true;
     },
     async unitStored(key) {
@@ -6040,6 +6251,7 @@ export function createFixtureRecordService(
         (module) => registered(module),
         {
           restrictedName: () => hiddenName,
+          shownName: legibleName,
           canReadRecord: (module, id) => {
             if (options?.canReadRecord?.(module, id) === false) return false;
             const stored = state.modules.get(module)?.records.get(id);
@@ -6048,7 +6260,9 @@ export function createFixtureRecordService(
           canReadField: (module, apiName) =>
             bundleFor(module).metadata.fields.some((field) => field.apiName === apiName) &&
             (options?.canReadField?.(module, apiName) ?? true) &&
-            !historyAccess?.hiddenFields(module).has(apiName),
+            !historyAccess?.hiddenFields(module).has(apiName) &&
+            // Names of the past are kept whole, so they are for those who see all of their parts.
+            !(apiName === bundleFor(module).displayNameField && partsHiddenIn(module).length),
         },
         state.cursors,
         (event) => {
@@ -6093,7 +6307,8 @@ export function createFixtureRecordService(
           ) {
             const { module, recordId } = event.subject;
             const { displayNameField } = bundleFor(module);
-            const name = state.modules.get(module)?.records.get(recordId)?.fields[displayNameField];
+            const row = state.modules.get(module)?.records.get(recordId);
+            const name = row && legibleIn(module)(row).fields[displayNameField];
             const readable = !historyAccess?.hiddenFields(module).has(displayNameField);
             return { ...(readable && typeof name === "string" ? { name } : {}), payload: null };
           }
@@ -6236,7 +6451,7 @@ export function createFixtureRecordService(
             fields: [errorText("knownFields", "Choose known field API names.")],
           });
         const fieldMap = new Map(bundle.metadata.fields.map((field) => [field.apiName, field]));
-        const targets = referenceModules;
+        const targets = shownModules;
         const now = clock();
         const { readRecord } = bundle;
         const hidden = acc?.hiddenFields(module);
@@ -6278,12 +6493,13 @@ export function createFixtureRecordService(
           found,
         );
         const nameField = module === "Notes" ? "Note_Title" : bundle.displayNameField;
+        const score = searchRelevanceScorer(
+          hidden?.has(nameField) ? undefined : nameField,
+          query.text,
+        );
+        const scored = (record: RecordData) => score(legibleIn(module)(record));
         const rows = byRelevance
-          ? matched.pageByRelevance(
-              searchRelevanceScorer(hidden?.has(nameField) ? undefined : nameField, query.text),
-              !hidden?.has("Modified_Time"),
-              { page, perPage },
-            )
+          ? matched.pageByRelevance(scored, !hidden?.has("Modified_Time"), { page, perPage })
           : await pageOf(module, matched, sort, { page, perPage }, fieldMap, now);
         if (!matched.size) continue;
         groups.push({
@@ -6679,6 +6895,7 @@ export function createFixtureRecordService(
                 const stored = row.fields[sumField.apiName];
                 if (stored === null || stored === undefined || stored === "") return [];
                 const number = Number(stored);
+                if (!Number.isFinite(number)) return [];
                 return [sumField.dataType === "currency" ? homeAmount(row.fields, number) : number];
               }),
               aggregate,
@@ -6686,7 +6903,7 @@ export function createFixtureRecordService(
         return {
           value,
           count: members.length,
-          sum: amount === null ? null : roundMoneyTwoDecimals(amount),
+          sum: amount,
         };
       });
     },
@@ -6732,7 +6949,7 @@ export function createFixtureRecordService(
       return segmentSummary(found, open);
     },
     async recordNamer() {
-      return (module, record) => withPersonNames(state, module, record, ctx.format);
+      return (module, record) => withPersonNames(state, module, record, ctx.format, partsHiddenIn);
     },
     async recordAbm(module, id) {
       const { fields } = await service.get(module, id);
@@ -6846,6 +7063,7 @@ export function createFixtureRecordService(
           withDefaults(given, bundle.metadata.fields, clock(), timeZone),
           stringFields,
           bundle.metadata.fields,
+          source === undefined ? undefined : recordFor(module, source).fields,
         ),
       );
       const loaded = await loadUploads(
@@ -6998,7 +7216,12 @@ export function createFixtureRecordService(
         const safe = concealUnreadable(module, values, { fields: record.fields, mode: "update" });
         return dropIgnored(
           bundle,
-          normalizeInput(restoreRefs(module, safe, id, "update").input, stringFields, definitions),
+          normalizeInput(
+            restoreRefs(module, safe, id, "update").input,
+            stringFields,
+            definitions,
+            record.fields,
+          ),
         );
       };
       const validate = (values: RecordInput, current: RecordData["fields"]) => {
@@ -7019,7 +7242,10 @@ export function createFixtureRecordService(
       if (guarded && Object.keys(input).some((name) => writer?.absentFields(module).has(name)))
         throw new ForbiddenError(undefined, "field_forbidden");
       const entered = guarded
-        ? dropIgnored(bundle, normalizeInput(input, stringFields, definitions))
+        ? dropIgnored(
+            bundle,
+            normalizeInput(input, stringFields, definitions, recordFor(module, id).fields),
+          )
         : enter(input, recordFor(module, id));
       await loadUploads(module, entered);
       const current = recordFor(module, id).fields;

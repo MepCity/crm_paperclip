@@ -229,6 +229,23 @@ describe("expandRecurrence", () => {
       ).toEqual(["2027-03-31T00:00", "2027-04-30T00:00"]);
     });
 
+    it.each([
+      ["BYMONTHDAY=15", "2027-01-15"],
+      ["BYMONTHDAY=29", "2027-01-29"],
+      ["BYDAY=3FR", "2027-01-15"],
+      ["BYMONTHDAY=5", "2027-02-05"],
+    ])("counts a start off the rule as the first of COUNT: %s", (day, second) => {
+      const input = {
+        rrule: `FREQ=MONTHLY;${day};COUNT=2`,
+        start: "2027-01-10T09:00",
+        windowStart: "2027-01-10T00:00",
+        windowEnd: "2028-01-01T00:00",
+      };
+      const later = [`${second}T09:00`];
+      for (const stored of [[], [input.start], [input.start, ...later]])
+        expect(expandRecurrence({ ...input, storedOccurrences: stored })).toEqual(later);
+    });
+
     it("keeps the first date on or after the start and includes a clamped UNTIL day", () => {
       expect(
         expandRecurrence({
@@ -274,6 +291,28 @@ describe("expandRecurrence", () => {
           rrule: "FREQ=MONTHLY;BYMONTHDAY=31;COUNT=6",
         }),
       ).toEqual(["2027-05-31T09:00", "2027-07-31T09:00", "2027-08-31T09:00", "2027-09-30T09:00"]);
+    });
+
+    it("counts the dates of a stored series that had passed before it was made", () => {
+      const made = (rrule: string, storedOccurrences: string[], day: string) =>
+        expandRecurrence({
+          rrule,
+          start: "2027-01-31T00:00",
+          windowStart: "2027-01-01T00:00",
+          windowEnd: "2028-12-01T00:00",
+          storedOccurrences,
+          missed: (wall) => wall < day,
+        }).map((wall) => wall.slice(5, 10));
+      const all = ["01-31", "02-28", "03-31", "04-30"];
+      expect(made("FREQ=MONTHLY;COUNT=4", ["2027-03-31T00:00"], "2027-03-01")).toEqual(all);
+      expect(made("FREQ=MONTHLY;COUNT=4", ["2027-04-30T00:00"], "2027-04-01")).toEqual(all);
+      // February was still to come and has no date: the series is older than that rule.
+      expect(
+        made("FREQ=MONTHLY;COUNT=4", ["2027-01-31T00:00", "2027-05-31T00:00"], "2027-01-31"),
+      ).toEqual(["01-31", "05-31", "06-30", "07-31"]);
+      expect(
+        made("FREQ=MONTHLY;BYMONTHDAY=31;BYSETPOS=1;COUNT=4", ["2027-05-31T00:00"], "2027-04-01"),
+      ).toEqual(["01-31", "03-31", "05-31", "07-31"]);
     });
 
     it("handles BYMONTHDAY=-1 (last day of each month)", () => {

@@ -927,7 +927,8 @@ export async function forgetInMail(
   const holds = (text: SQL) => sql`strpos(lower(${text}), ${email.toLowerCase()}) > 0`;
   const { rows } = await tx.execute(sql`
     WITH found AS (
-      SELECT m.id, m.mailbox_id, m.body_ref, m.gmail_account, m.gmail_message_id FROM mail_messages m
+      SELECT m.id, m.mailbox_id, m.body_ref, m.gmail_account, m.gmail_message_id,
+        lower(btrim(m.gmail_mailbox_address)) AS address FROM mail_messages m
       WHERE m.organization_id = ${orgId} AND (
         EXISTS (SELECT FROM mail_links l WHERE l.organization_id = ${orgId}
           AND l.message_id = m.id AND (l.module, l.record_id) IN
@@ -939,8 +940,8 @@ export async function forgetInMail(
             AND ${holds(sql`concat_ws(' ', b.body, b.body_html)`)}))))
     ), kept_away AS (
       -- A later synchronization must not bring the erased message back.
-      INSERT INTO mail_receive_skips (organization_id, mailbox_id, account, message_key)
-      SELECT ${orgId}::uuid, mailbox_id, gmail_account, gmail_message_id FROM found
+      INSERT INTO mail_receive_skips (organization_id, mailbox_id, account, message_key, mailbox_address)
+      SELECT ${orgId}::uuid, mailbox_id, gmail_account, gmail_message_id, address FROM found
         WHERE gmail_message_id IS NOT NULL AND gmail_account IS NOT NULL
       ON CONFLICT DO NOTHING
     ), messages AS (

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { fiscalSpanOf } from "../format";
 import type { Criteria } from "../records/contract";
+import { averageAmount, sumAmounts } from "../records/decimal";
 
 /** Partner programs: what a program asks for, gives and how a period counts (ADR 0047). */
 export const PARTNER_LIMITS = {
@@ -141,19 +142,13 @@ export interface Outcome {
   met: boolean;
 }
 
-const decimals = (value: number) => Math.min(String(value).split(".")[1]?.length ?? 0, 10);
-
 /** The value of a requirement in a period, without the dust of binary fractions. */
 export function measured(kind: Requirement["count"], rows: Collected, span: Span): number | null {
   const values = rows
     .filter((row) => row.day >= span.from && row.day <= span.to)
     .map((row) => row.value);
   if (kind === "count") return values.length;
-  if (kind === "average" && !values.length) return null;
-  const sum = Number(
-    values.reduce((a, b) => a + b, 0).toFixed(Math.max(0, ...values.map(decimals))),
-  );
-  return kind === "sum" ? sum : Number((sum / values.length).toFixed(2));
+  return kind === "sum" ? sumAmounts(values) : averageAmount(values, 2);
 }
 
 export const isMet = (value: number | null, { min, max }: Pick<Requirement, "min" | "max">) =>

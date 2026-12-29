@@ -4,7 +4,15 @@ import type { RecordWriteObserver } from "../records/write-observer";
 import { organizationSystemContext } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
 import { type ActivityAutomationDeps, scheduleReminders } from "./reminders";
-import { isSeriesModule, knownOccurrences, syncSeries } from "./series";
+import {
+  changesSeries,
+  followNewSeries,
+  followSeries,
+  isSeriesModule,
+  knownOccurrences,
+  seriesCompanion,
+  startMissedSeries,
+} from "./series";
 import { repeatRule, repeatSeries } from "./values";
 
 export { outboxReminderMail, taskReminderMail } from "./mail";
@@ -34,10 +42,12 @@ export function activityWriteObserver(
 ): RecordWriteObserver {
   return {
     assertEditable: async () => {},
-    async afterWrite({ module, kind, record }) {
+    reaches: changesSeries,
+    companion: (events, rights) => seriesCompanion(deps, ctx.orgId, events, rights),
+    async afterWrite({ module, record }) {
       if (!Object.hasOwn(ALL_VIEWS, module)) return;
       await scheduleReminders(deps, ctx.orgId, module, record, deps.now?.() ?? new Date());
-      if (isSeriesModule(module)) await syncSeries(deps, ctx.orgId, module, record, kind);
+      if (isSeriesModule(module)) await followSeries(deps, ctx.orgId, module, record.id);
     },
   };
 }
@@ -73,9 +83,10 @@ export async function reconcileActivities(
           repeating.map((record) => record.id),
         );
         for (const record of repeating)
-          if (!known.has(record.id)) await syncSeries(deps, orgId, module, record, "create");
+          if (!known.has(record.id)) await startMissedSeries(deps, orgId, module, record.id);
       }
       if (!listed.moreRecords) break;
     }
   }
+  await followNewSeries(deps, orgId);
 }

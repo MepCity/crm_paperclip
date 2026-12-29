@@ -21,7 +21,12 @@ import { conversionFits } from "../records/conversion-fit";
 import { isSystemFieldId } from "../records/currencies";
 import { parentChoices } from "../records/field-dependencies";
 import { addressFieldsOf, concealedFields } from "../records/field-visibility";
-import { historyBundle, historyDefinitions } from "../records/fixture/picklist-history";
+import {
+  historyBundle,
+  historyDefinitions,
+  stageHistoryDetails,
+  workedOutOf,
+} from "../records/fixture/picklist-history";
 import { lineItemLookups } from "../records/fixture/query";
 import type { ModuleNamePair } from "../records/made-modules";
 import { isPicklistHistoryModule } from "../records/picklist-history";
@@ -773,6 +778,11 @@ export class CustomizationService {
       this.metadata.organizationHas(orgId, name)
         ? this.metadata.readEffectiveSync(orgId, name).fields
         : undefined;
+    const historyOf = (name: string) => {
+      if (name === "DealHistory") return stageHistoryDetails(fieldsOf("Deals") ?? []);
+      const found = historyDefinitions(this.metadata.customizations(orgId)).get(name);
+      return found && historyBundle(found, fieldsOf(found.parent) ?? []);
+    };
     const access =
       this.snapshot &&
       createRecordAccessChecker(
@@ -784,22 +794,28 @@ export class CustomizationService {
         undefined,
         undefined,
         addressFieldsOf(fieldsOf),
+        (name) => {
+          const history = historyOf(name);
+          return (
+            history && {
+              parent: history.parent,
+              value: history.value,
+              sources: history.sources,
+              madeOf: () => workedOutOf(history, fieldsOf).madeOf,
+            }
+          );
+        },
       );
-    const history = historyDefinitions(this.metadata.customizations(orgId)).get(module);
+    const history = module === "DealHistory" ? undefined : historyOf(module);
     const kept =
-      history?.parent === parent && history.enabled && !history.retired
-        ? historyBundle(history, this.metadata.readEffectiveSync(orgId, parent).fields)
-        : undefined;
+      history?.parent === parent && history.enabled && !history.retired ? history : undefined;
     if (
       !(kept || this.metadata.organizationHas(orgId, module)) ||
-      (access && !access.canView(kept ? parent : module))
+      (access && !access.canView(module))
     )
       invalid("Unknown related list.");
     const source = kept?.bundle.metadata ?? this.metadata.readEffectiveSync(orgId, module);
-    const concealed = access?.hiddenFields(parent);
-    const hidden = kept
-      ? new Set([...kept.sources].flatMap(([own, from]) => (concealed?.has(from) ? [own] : [])))
-      : access?.hiddenFields(module);
+    const hidden = access?.hiddenFields(module);
     const linked = listId.startsWith("linked-")
       ? linkedRelatedColumnKeys(parent, module, source.fields).find(
           ({ key, legacy, field }) => (key === listId || legacy === listId) && !hidden?.has(field),

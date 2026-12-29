@@ -203,6 +203,7 @@
     "relatedLocked": "The related record \"{name}\" is locked and would be deleted too.",
     "relatedAwaitsApproval": "A related record that would be deleted too is waiting for approval.",
     "relatedNotDeletable": "This record has related records that you are not allowed to delete.",
+    "seriesNotAllowed": "Nothing was done to this series: at least one of its records is locked, or you may not change or delete it.",
     "cascadeLimit": "{count} related records would be deleted too. One delete can take {limit} along; delete some of them first.",
     "restoreParentFirst": "Restore the parent record first.",
     "leadConverted": "This lead is converted and can no longer be changed.",

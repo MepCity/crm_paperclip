@@ -14,6 +14,7 @@ import type {
   RecordScanner,
   RecordService,
 } from "../records/contract";
+import { AmountSum, Decimal } from "../records/decimal";
 import { turnTaker } from "../turns";
 import { QUERY_LIMITS, QueryError } from "./language";
 import {
@@ -346,11 +347,12 @@ async function grouped(planned: Plan, rows: readonly Row[], step: Step): Promise
 
 interface Total {
   count: number;
-  sum: number;
+  /** Made by the first number, for a sum or an average only. */
+  sum: AmountSum | null;
   least: string | number | null;
   most: string | number | null;
 }
-const newTotal = (): Total => ({ count: 0, sum: 0, least: null, most: null });
+const newTotal = (): Total => ({ count: 0, sum: null, least: null, most: null });
 function count(into: Total, item: PlannedColumn, row: Row) {
   const value =
     item.kind === "number" || item.kind === "date" || item.kind === "datetime"
@@ -358,18 +360,20 @@ function count(into: Total, item: PlannedColumn, row: Row) {
       : heldValue(row, item);
   if (value === null || value === "" || (Array.isArray(value) && !value.length)) return;
   into.count++;
-  if (typeof value === "number") into.sum += value;
+  if (typeof value === "number" && (item.aggregate === "SUM" || item.aggregate === "AVG")) {
+    into.sum ??= new AmountSum();
+    into.sum.add(value);
+  }
   if (typeof value !== "number" && typeof value !== "string") return;
   if (into.least === null || value < into.least) into.least = value;
   if (into.most === null || value > into.most) into.most = value;
 }
-/** Sums of decimals without the tail that binary numbers leave (0.1 + 0.2). */
-const tidy = (value: number) => Number(value.toFixed(9));
+const PLACES = 9;
 function total({ count: size, sum, least, most }: Total, { aggregate }: PlannedColumn) {
   if (aggregate === "COUNT") return size;
   if (!size) return null;
-  if (aggregate === "SUM") return tidy(sum);
-  if (aggregate === "AVG") return tidy(sum / size);
+  if (aggregate === "SUM" || aggregate === "AVG")
+    return (sum?.total() ?? Decimal.of(0)).dividedBy(aggregate === "AVG" ? size : 1, PLACES);
   return aggregate === "MIN" ? least : most;
 }
 
