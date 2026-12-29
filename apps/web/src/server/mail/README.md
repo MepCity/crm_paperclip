@@ -27,8 +27,8 @@ There is no admin ownership bypass.
 Compose accepts participant arrays from the core contract for `to`, `cc`, and
 `bcc`; it also accepts free-text recipient lists in these three fields. All
 addresses pass through `parseRecipientList` and the outbox recipient guard.
-`MAIL_TEST_RECIPIENT` must hold exactly one allowed test address; an absent or
-invalid value rejects compose. Never commit a real test address. The body cap
+Whom the organization may write to is a setting of its administrators (see "Permission
+to send"). The body cap
 is 1,048,576 UTF-8 bytes. Core limits apply to the combined recipient count
 and total attachment size/type. The application assigns `bodyRef` and resolves
 attachment references from the writer's draft.
@@ -52,6 +52,25 @@ sender's own draft and is kept when the draft is discarded.
 An address that opted out is refused at compose (400) and again before sending
 (`lastError` = `opted_out`), see ADR 0051. `template:<template>:<file>` attachments are
 accepted from the server only (mass e-mail), never from a request.
+
+## Permission to send
+
+`sending.ts` holds the setting on the Organization Emails tab: closed, one test address, or
+everybody. Without a stored choice, or when it cannot be read, nothing is sent. The guard runs
+when a message is written, when a planned time is changed, when the job starts and right before
+Gmail gets the message. A refusal is a 409 `mail_sending_closed` or `recipient_not_allowed` for a
+person, and the same code is the stored reason in the outbox and the histories of automatic work.
+
+Closing fails every waiting message with that reason and stops planned and running mass e-mails;
+so does leaving the closed state, for whatever was left. Nothing old leaves by itself afterwards:
+the writer moves a message to Drafts, or the creator starts the mass e-mail again.
+
+`MAIL_TEST_RECIPIENT` is an additional brake of the server and never opens anything. When set, only
+that address can be written to, whatever the setting says; when empty, the setting decides. Never
+commit a real address. Outside production nobody can be written to unless the variable is set or
+`GMAIL_TEST_ORIGIN` names a fake, so that development and tests reach no real mail server.
+
+Password reset, invitations and two-factor sign-in do not use this outbox and do not depend on it.
 
 ## Mass e-mail
 
@@ -141,7 +160,7 @@ Email templates and drafts are stored in PostgreSQL (migration 0025) by
 Configure `GMAIL_OAUTH_CLIENT_ID`, `GMAIL_OAUTH_CLIENT_SECRET` and the existing SecretBox keys.
 The Google client registers `/api/mail/google/callback` at the origin of `APP_URL`. Optional
 `GMAIL_OAUTH_SCOPES` defaults to Gmail send and read-only. Outside production, `GMAIL_TEST_ORIGIN`
-can point the Google endpoints at a loopback fake. The single-recipient guard remains mandatory.
+can point the Google endpoints at a loopback fake. Connecting an account does not permit sending.
 
 Every member can open the personal Email tab. The remaining settings still require
 `emailSettings`. Disconnect retains mail, cancels waiting sends and revokes the grant best effort.

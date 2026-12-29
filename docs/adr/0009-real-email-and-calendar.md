@@ -393,7 +393,7 @@ Personal Google mailboxes use authorization code with PKCE, a ten-minute attempt
 organization and session, and the existing sealed refresh-token store. The Gmail profile provides
 the address, with login email as the fallback for legacy rows. Reconnection keeps the mailbox id.
 Disconnect deletes the grant locally, requests revocation and cancels queued sends. Outbound uses
-the existing outbox and single test recipient policy. A lost submission response stays unknown.
+the existing outbox and the permission to send (below). A lost submission response stays unknown.
 Inbound synchronization and calendar remain outside this stage.
 
 ## Implementation, stage 2
@@ -433,6 +433,14 @@ Customer automation uses the effective default. Cadence and journey actions use
 their configured active template and skip delivery if it is unavailable. Staff notices keep their own
 mailbox. Sender settings stay in their environment, alongside the address
 definitions and delivery grants.
+
+### Permission to send
+
+Migration 0380 adds a switch the reference does not have, so that sending can be opened without a
+new release: closed, only to one test address, or to everybody. Every organization starts closed.
+Only administrators of the email settings change it; the audit log keeps each change. Closing ends
+what waits instead of holding it, because old messages must not surprise customers when sending is
+opened again. `MAIL_TEST_RECIPIENT` on the server can only narrow the setting.
 
 ## Alternatives not chosen now
 
