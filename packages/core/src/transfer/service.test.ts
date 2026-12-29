@@ -12,12 +12,13 @@ import { parseCsv, serializeCsv } from "./csv";
 import { createMemoryExportFiles } from "./export-file";
 import { createTransferService, DEFAULT_TRANSFER_LIMITS, TRANSFER_LEASE_MS } from "./service";
 import { createMemoryTransferStore, type TransferStore } from "./store";
-import type {
-  ExportRequest,
-  ImportSettings,
-  TransferDependencies,
-  TransferLocale,
-  TransferModule,
+import {
+  type ExportRequest,
+  englishLocale,
+  type ImportSettings,
+  type TransferDependencies,
+  type TransferLocale,
+  type TransferModule,
 } from "./types";
 
 function setup(options: Partial<TransferDependencies> = {}) {
@@ -1743,8 +1744,43 @@ describe("second round of real-data import behaviour", () => {
     expect(linked?.fields.Who_Id).toMatchObject({ id: only.id });
   });
 
-  it("finds a contact by full name ignoring salutation, case and diacritics", async () => {
+  it("takes only the choices of the salutation for one, never a surname or a company", async () => {
     const s = setup();
+    const person = await s.records.create("Contacts", { First_Name: "Dr", Last_Name: "Örnek" });
+    await s.records.create("Contacts", { Last_Name: "Örnek" });
+    const account = await s.records.create("Accounts", { Account_Name: "Oetker" });
+    const deals = await s.run("Deals", [
+      {
+        Deal_Name: "Whole name",
+        Closing_Date: "2026-12-01",
+        Stage: "Qualification",
+        Account_Name: account.id,
+        Contact_Name: "DR ÖRNEK",
+      },
+    ]);
+    expect(deals.rows).toEqual([]);
+    const view = (await s.records.listViews("Deals")).find((item) => item.isDefault);
+    const { records } = await s.records.list("Deals", {
+      viewId: view?.id ?? "",
+      page: 1,
+      perPage: 10,
+      filters: { field: "Deal_Name", comparator: "equal", value: "Whole name" },
+    });
+    expect(records[0]?.fields.Contact_Name).toMatchObject({ id: person.id });
+    const contacts = await s.run("Contacts", [{ Last_Name: "Yeni", Account_Name: "Dr. Oetker" }]);
+    expect(contacts.rows).toEqual([
+      { row: 2, outcome: "warning", code: "not_found", field: "Account_Name" },
+    ]);
+  });
+
+  it("finds a contact by full name ignoring salutation, case and diacritics", async () => {
+    // The choices of the salutation field in every language, as the application names them.
+    const s = setup({
+      locale: async () => ({
+        ...englishLocale,
+        optionLabels: (_module, _field, option) => (option.storedValue === "Mrs." ? ["Bayan"] : []),
+      }),
+    });
     const person = await s.records.create("Contacts", { First_Name: "Ayşe", Last_Name: "Örnek" });
     const account = await s.records.create("Accounts", { Account_Name: "Örnek Firma E" });
     const job = await s.run("Deals", [
