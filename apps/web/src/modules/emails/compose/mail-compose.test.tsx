@@ -27,6 +27,7 @@ function setup(
     record?: { module: string; id: string };
     templates?: ReturnType<typeof createFixtureTemplatesPort>;
     signatures?: () => Promise<ComposeSignature[]>;
+    initialFiles?: readonly File[];
   } = {},
 ) {
   const onClose = vi.fn();
@@ -269,6 +270,19 @@ test("asks before closing when the draft could not be stored", async () => {
   await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
   expect(message().textContent).toBe("Keep this");
   expect(screen.getByRole("status").textContent).toContain("Draft not saved");
+});
+
+test("says why a file could not be attached when the person may not write any more", async () => {
+  const memory = createMemoryDraftsPort();
+  const denied = new AppError("permission_denied", "You may not send emails here.");
+  for (const drafts of [
+    { ...memory, save: vi.fn().mockRejectedValue(denied) },
+    { ...memory, attach: vi.fn().mockRejectedValue(denied) },
+  ]) {
+    const { view } = setup(undefined, { drafts, initialFiles: [new File(["a"], "a.txt")] });
+    await screen.findByText("You may not send emails here.");
+    view.unmount();
+  }
 });
 
 test("saves by itself, one save at a time, and ends with the newest text", async () => {
