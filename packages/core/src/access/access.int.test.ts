@@ -1,13 +1,19 @@
-import { schema } from "@crm/db";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { schema, sql } from "@crm/db";
+import { defaultMigrationsDir } from "@crm/db/migrate";
 import { and, eq } from "drizzle-orm";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getDb } from "../database";
+import { type DocumentDeps, DocumentStore } from "../documents/service";
 import { ConflictError, ForbiddenError, ValidationError } from "../errors";
 import {
   acceptInvitation,
   changeMemberRole,
   createInvitation,
+  listMembers,
+  listOrganizationsForUser,
   requireOrgContext,
   withOrg,
 } from "../tenancy";
@@ -21,6 +27,7 @@ import * as admin from "./admin";
 import { OWNED_MODULES } from "./catalogue";
 import { currentAccessSnapshot, getAccessSnapshot } from "./context";
 import { canOnRecord } from "./evaluate";
+import { ROLE_COLUMNS } from "./role-usage";
 
 const first = async <T>(p: Promise<T[]>): Promise<T> => {
   const [row] = await p;
@@ -309,7 +316,55 @@ describe("profiles", () => {
 
     await broken();
     const listed = (await admin.listMemberAccess(s.ctx)).find((row) => row.userId === user.id);
-    expect([listed?.role, ...(await state())]).toEqual(["admin", "member", "administrator"]);
+    expect([listed?.role, ...(await state())]).toEqual(["admin", "admin", "administrator"]);
+    const members = await listMembers(s.ctx);
+    expect(members.find(({ userId }) => userId === user.id)?.role).toBe("admin");
+    const [organization] = await listOrganizationsForUser(user.id);
+    expect(organization?.role).toBe("admin");
+
+    // The update of an installed database puts the copy right for those who read it.
+    const file = join(defaultMigrationsDir, "0383_member_roles_follow_profiles.sql");
+    await getDb().execute(sql.raw(await readFile(file, "utf8")));
+    const { rows } = await getDb().execute(sql`SELECT role FROM memberships
+      WHERE organization_id = ${s.ctx.orgId} AND user_id = ${user.id}`);
+    expect(rows).toEqual([{ role: "admin" }]);
+  });
+
+  it("knows every column of the database that names a role", async () => {
+    const { rows } = await getDb().execute(sql`
+      SELECT c.conrelid::regclass::text AS "table", a.attname AS "column"
+      FROM pg_constraint c
+      JOIN unnest(c.conkey, c.confkey) AS k(own, other) ON true
+      JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = k.own
+      JOIN pg_attribute o ON o.attrelid = c.confrelid AND o.attnum = k.other
+      WHERE c.contype = 'f' AND c.confrelid = 'access_roles'::regclass AND o.attname = 'id'`);
+    const named = (list: readonly { table?: unknown; column?: unknown }[]) =>
+      [...new Set(list.map(({ table, column }) => `${table}.${column}`))].sort();
+    // The members of a role are asked for on their own.
+    const members = { table: "member_access", column: "role_id" };
+    expect(named(rows)).toEqual(named([...ROLE_COLUMNS, members]));
+  });
+
+  it("takes a role a document is shared with for a used one, and hands the share over", async () => {
+    const s = await setup();
+    const [role, other] = [
+      await admin.createRole(s.ctx, { name: "Readers", parentRoleId: s.ceoId }),
+      await admin.createRole(s.ctx, { name: "Unused", parentRoleId: s.ceoId }),
+    ];
+    const documents = new DocumentStore(s.ctx, {
+      capabilities: async () => ({ view: true, createTeamFolder: true, editTeamFolder: true }),
+    } as Partial<DocumentDeps> as DocumentDeps);
+    const { id } = await documents.createFolder({ name: "Shared" });
+    await documents.setShares(id, [{ type: "role", id: role.id, level: "view" }]);
+    await admin.deleteRole(s.ctx, { roleId: other.id });
+    await expect(admin.deleteRole(s.ctx, { roleId: role.id })).rejects.toBeInstanceOf(
+      ValidationError,
+    );
+    await admin.deleteRole(s.ctx, { roleId: role.id, transferRoleId: s.managerId });
+    const { rows } = await withOrg(s.ctx, (tx) =>
+      tx.execute(sql`SELECT role_id, level FROM document_shares WHERE node_id = ${id}`),
+    );
+    expect(rows).toEqual([{ role_id: s.managerId, level: "view" }]);
   });
 
   it("requires a replacement only for invitations that can still be accepted", async () => {

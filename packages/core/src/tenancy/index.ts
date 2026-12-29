@@ -29,6 +29,7 @@ import { isValidTimeZone } from "../format";
 import { leaveMail, type MailLeft, waitingMailCounts } from "../mail/leave";
 import { assertEntry } from "../security/entry";
 import { insertOrganization } from "./create-organization";
+import { memberRole } from "./member-role";
 import { namesOf, personalFormatOf, userNameFor } from "./personal-settings";
 import { assertNotSandbox, sandboxDoor } from "./sandbox";
 import type {
@@ -187,12 +188,12 @@ export async function listOrganizationsForUser(
 ): Promise<Array<Organization & { role: OrgRole }>> {
   const id = parseInput(uuidInput, userId);
   const rows = await getDb()
-    .select({ org: schema.organizations, role: schema.memberships.role })
+    .select({ org: schema.organizations, role: memberRole() })
     .from(schema.memberships)
     .innerJoin(schema.organizations, eq(schema.organizations.id, schema.memberships.organizationId))
     .where(and(eq(schema.memberships.userId, id), isNull(schema.organizations.sandboxOf)))
     .orderBy(schema.organizations.name, schema.organizations.id);
-  return rows.map(({ org, role }) => ({ ...org, role: role as OrgRole }));
+  return rows.map(({ org, role }) => ({ ...org, role }));
 }
 
 export async function requireOrgContext(headers: Headers, orgSlug: string): Promise<OrgContext> {
@@ -264,7 +265,7 @@ async function findContext(
   const [row] = await getDb()
     .select({
       org: schema.organizations,
-      role: schema.memberships.role,
+      role: memberRole(),
       accessVersion: schema.accessVersions.version,
       userTimeZone: schema.users.timeZone,
       dateFormat: schema.users.dateFormat,
@@ -288,7 +289,7 @@ async function findContext(
     orgSlug: row.org.slug,
     orgName: row.org.name,
     userId,
-    role: row.role as OrgRole,
+    role: row.role,
     accessVersion: row.accessVersion ?? null,
     ...(row.org.sandboxOf ? { sandboxOf: row.org.sandboxOf } : {}),
     timeZone: row.userTimeZone ?? row.org.timeZone,
@@ -550,7 +551,7 @@ export function outsideOrg<T>(work: () => Promise<T>): Promise<T> {
 
 export async function requireCurrentAdmin(tx: Transaction, ctx: OrgContext): Promise<void> {
   const [row] = await tx
-    .select({ role: schema.memberships.role })
+    .select({ role: memberRole() })
     .from(schema.memberships)
     .where(
       and(
@@ -603,7 +604,7 @@ export async function listMembers(ctx: OrgContext): Promise<Member[]> {
         name: schema.users.name,
         profile: schema.users.profile,
         email: schema.users.email,
-        role: schema.memberships.role,
+        role: memberRole(),
         joinedAt: schema.memberships.createdAt,
       })
       .from(schema.memberships)
@@ -615,7 +616,6 @@ export async function listMembers(ctx: OrgContext): Promise<Member[]> {
       ...row,
       ...namesOf({ name: row.name, profile }),
       name: nameOf({ name: row.name, profile }),
-      role: row.role as OrgRole,
     }));
   });
 }
@@ -700,9 +700,7 @@ async function preserveAdmin(tx: Transaction, ctx: OrgContext, targetRole: strin
   const [count] = await tx
     .select({ total: sql<number>`count(*)::int` })
     .from(schema.memberships)
-    .where(
-      and(eq(schema.memberships.organizationId, ctx.orgId), eq(schema.memberships.role, "admin")),
-    );
+    .where(and(eq(schema.memberships.organizationId, ctx.orgId), sql`${memberRole()} = 'admin'`));
   if ((count?.total ?? 0) <= 1)
     throw new ConflictError(
       errorText("lastAdministrator", "An organization must have an Administrator."),
@@ -730,22 +728,8 @@ export async function changeMemberRole(
     await lockOrganization(tx, ctx);
     await requireCurrentAdmin(tx, ctx);
     const [target] = await tx
-      .select({ role: schema.memberships.role, profile: schema.accessProfiles.kind })
+      .select({ role: memberRole() })
       .from(schema.memberships)
-      .leftJoin(
-        schema.memberAccess,
-        and(
-          eq(schema.memberAccess.organizationId, schema.memberships.organizationId),
-          eq(schema.memberAccess.userId, schema.memberships.userId),
-        ),
-      )
-      .leftJoin(
-        schema.accessProfiles,
-        and(
-          eq(schema.accessProfiles.organizationId, schema.memberAccess.organizationId),
-          eq(schema.accessProfiles.id, schema.memberAccess.profileId),
-        ),
-      )
       .where(
         and(
           eq(schema.memberships.organizationId, ctx.orgId),
@@ -753,14 +737,12 @@ export async function changeMemberRole(
         ),
       );
     if (!target) throw new NotFoundError();
-    // The profile decides what somebody may do; an earlier version could leave the role behind it.
-    const current: OrgRole = target.profile === "administrator" ? "admin" : "member";
     await withinOwnRights(tx, ctx, async (actor, state) => {
-      if (target.role !== values.role || current !== values.role) {
+      if (target.role !== values.role) {
         assertNotOwnAccess(actor, values.userId);
         assertPersonWithin(actor, state, values.userId);
       }
-      if ((target.role === "admin" || current === "admin") && values.role !== "admin") {
+      if (target.role === "admin" && values.role !== "admin") {
         await assertNotOwner(tx, ctx, values.userId);
         await preserveAdmin(tx, ctx, target.role);
       }
@@ -775,7 +757,7 @@ export async function changeMemberRole(
         );
       // Keep the compatibility column and the access profile in step (ADR 0017 §2), only when
       // the admin/member side changes; a custom profile must survive member -> member.
-      if (current !== values.role)
+      if (target.role !== values.role)
         await tx
           .update(schema.memberAccess)
           .set({
@@ -817,7 +799,7 @@ export async function removeMember(
     await lockOrganization(tx, ctx);
     await requireCurrentAdmin(tx, ctx);
     const [target] = await tx
-      .select({ role: schema.memberships.role })
+      .select({ role: memberRole() })
       .from(schema.memberships)
       .where(
         and(

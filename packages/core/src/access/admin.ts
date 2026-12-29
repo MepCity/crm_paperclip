@@ -13,6 +13,7 @@ import {
 import { sharedMadeModules } from "../records/fixture/made/service";
 import { MAX_MADE_MODULES } from "../records/made-modules";
 import { type OrgContext, type OrgRole, pendingInvitation, withOrg } from "../tenancy";
+import { memberRole } from "../tenancy/member-role";
 import { userNameFor } from "../tenancy/personal-settings";
 import type { Transaction } from "../tenancy/types";
 import { compareText } from "../text";
@@ -853,8 +854,8 @@ export async function deleteRole(
           eq(schema.invitations.roleId, row.id),
         ),
       );
-    for (const kind of ["role", "role_and_subordinates"] as const) {
     await copyRoleShares(tx, ctx.orgId, row.id, transferRoleId);
+    for (const kind of ["role", "role_and_subordinates"] as const) {
       // Re-point group members, dropping the ones that would duplicate an existing member.
       const old = await tx
         .select()
@@ -1483,25 +1484,24 @@ export async function listMemberAccess(ctx: OrgContext): Promise<MemberAccessRow
         profile: schema.users.profile,
         email: schema.users.email,
         profileId: schema.memberAccess.profileId,
-        kind: schema.accessProfiles.kind,
+        role: memberRole(),
         roleId: schema.memberAccess.roleId,
         reportsTo: schema.memberAccess.reportsTo,
       })
       .from(schema.memberAccess)
       .innerJoin(
-        schema.accessProfiles,
+        schema.memberships,
         and(
-          eq(schema.accessProfiles.organizationId, schema.memberAccess.organizationId),
-          eq(schema.accessProfiles.id, schema.memberAccess.profileId),
+          eq(schema.memberships.organizationId, schema.memberAccess.organizationId),
+          eq(schema.memberships.userId, schema.memberAccess.userId),
         ),
       )
       .innerJoin(schema.users, eq(schema.users.id, schema.memberAccess.userId))
       .where(eq(schema.memberAccess.organizationId, ctx.orgId))
       .orderBy(asc(schema.users.name), asc(schema.users.id));
     const nameOf = userNameFor(ctx.format);
-    return rows.map(({ profile, kind, ...r }) => ({
+    return rows.map(({ profile, ...r }) => ({
       ...r,
-      role: kind === "administrator" ? ("admin" as const) : ("member" as const),
       name: nameOf({ name: r.name, profile }),
       isOwner: r.userId === org?.owner,
     }));
