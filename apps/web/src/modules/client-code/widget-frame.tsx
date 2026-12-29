@@ -21,6 +21,9 @@ const WINDOW_MS = 10_000;
 /** Requests of one widget the server has not answered yet. */
 const OPEN_CALLS = 20;
 
+/** Places on the page of a record itself: not in a form or a wizard that is open over it. */
+const ON_RECORD_PAGE: readonly WidgetPlace["kind"][] = ["related_list", "button"];
+
 const name = z.string().min(1).max(CLIENT_CODE_LIMITS.nameLength);
 const callSchema = z.array(z.unknown()).min(1).max(5);
 const about = z.strictObject({ name: z.string().min(1).max(255), type: z.string().max(200) });
@@ -206,7 +209,7 @@ export function WidgetFrame({
             const refused =
               "code" in mail
                 ? mail
-                : openMail
+                : openMail && ON_RECORD_PAGE.includes(place.kind)
                   ? await openMail(mail)
                   : { code: "not_here", text: "clientCode.widgets.mail.notHere" as const };
             return [

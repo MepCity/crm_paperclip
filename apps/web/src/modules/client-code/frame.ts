@@ -1,5 +1,5 @@
 import { CLIENT_CODE_LIMITS, type ScriptFailure } from "@crm/core/client-code/model";
-import type { WrittenValues } from "@crm/core/records";
+import type { ListTypes, WrittenValues } from "@crm/core/records";
 import { LastRead } from "@crm/core/records/last-read";
 import { z } from "zod";
 import { FRAME_SOURCE, WORKER_SOURCE } from "./worker-source";
@@ -52,6 +52,8 @@ export interface ScriptTexts {
   failed: string;
   /** With `{field}` in it. */
   readOnly: string;
+  /** An argument that is not of the documented form. */
+  wrong: string;
 }
 export interface ScriptTask {
   code: string;
@@ -78,8 +80,8 @@ export interface ScriptSight {
   >;
 }
 export type CallAnswer =
-  // `written` is for the memory of the page only.
-  | { value: unknown; written?: WrittenValues }
+  // `written` and `types` are for the memory of the page only.
+  | { value: unknown; written?: WrittenValues; types?: ListTypes }
   | { error: { code: string; message: string; fields?: Record<string, string[]> } };
 export interface ScriptHandlers {
   changes(changes: readonly ScriptChange[]): void;

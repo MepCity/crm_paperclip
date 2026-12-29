@@ -10,6 +10,7 @@ const texts = {
   questions: "",
   notHere: "",
   readOnly: "",
+  wrong: "",
   failed: "Try again",
 };
 const sight = { can: ["set"], info: {}, fields: {} } as const;

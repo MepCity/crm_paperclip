@@ -31,6 +31,7 @@
     "questions": "Tek olayda çok fazla soru soruldu.",
     "failed": "İstek yerine getirilemedi. Yeniden deneyin.",
     "notHere": "Bu işlem bu sayfada yapılamaz.",
+    "wrong": "Bu çağrının bir argümanı eksik ya da beklenen türde değil; hiçbir şey yapılmadı.",
     "readOnly": "\"{field}\" salt okunur."
   },
   "pages": {
