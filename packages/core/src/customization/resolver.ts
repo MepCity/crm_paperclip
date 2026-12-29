@@ -826,6 +826,7 @@ export function resolveEffectiveModule(
         ...(relatedLabel ? { relatedLabel } : {}),
         ...(subform ? { subform } : {}),
         ...(upload ? { upload } : {}),
+        ...(baselineById.get(id)?.productLines ? { productLines: true as const } : {}),
       });
       fields.push(...addressPartsOf(field).map((part) => withSetValues(part, sets)));
     }

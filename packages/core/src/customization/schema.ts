@@ -297,6 +297,7 @@ export const baselineSchema = z.strictObject({
         ]),
       ),
       serverValue: z.boolean(),
+      productLines: z.literal(true).optional(),
       systemRequired: z.boolean(),
     }),
   ),

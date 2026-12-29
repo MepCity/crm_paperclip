@@ -29,6 +29,7 @@
     "changes": "Tek olayda çok fazla değişiklik yapıldı.",
     "calls": "Tek olayda çok fazla kayıt isteği gönderildi.",
     "questions": "Tek olayda çok fazla soru soruldu.",
+    "failed": "İstek yerine getirilemedi. Yeniden deneyin.",
     "notHere": "Bu işlem bu sayfada yapılamaz.",
     "readOnly": "\"{field}\" salt okunur."
   },

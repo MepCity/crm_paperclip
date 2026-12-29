@@ -1,10 +1,16 @@
 import { AppError, errorText, RecordChangedError, ValidationError } from "../../errors";
-import type { FieldDefinition, FieldValue, RecordInput, RecordWriteOptions } from "../contract";
+import {
+  type FieldDefinition,
+  type FieldValue,
+  isCalculated,
+  type RecordInput,
+  type RecordWriteOptions,
+} from "../contract";
 import { type SubformRow, subformRows } from "../subform";
 import {
   DISCOUNT_FIELDS,
+  holdsRows,
   mergeWriteRows,
-  PRODUCT_LINE_FIELDS,
   sameDiscount,
   sameWriteValue,
   withAmountDiscount,
@@ -45,7 +51,11 @@ function checkedRows(name: string, value: FieldValue): readonly SubformRow[] {
   return rows;
 }
 
-export function patchWriteRows(name: string, value: FieldValue, current: FieldValue | undefined) {
+export function patchWriteRows(
+  { apiName: name, productLines }: FieldDefinition,
+  value: FieldValue,
+  current: FieldValue | undefined,
+) {
   if (value === null) return null;
   const stored = new Map(subformRows(current).map((row) => [row.id, row]));
   return checkedRows(name, value).flatMap(({ _delete, ...row }) => {
@@ -55,7 +65,7 @@ export function patchWriteRows(name: string, value: FieldValue, current: FieldVa
         [name]: [errorText("concurrentRowIdUnknown", "Unknown row ID.")],
       });
     if (_delete === undefined) {
-      const changes = PRODUCT_LINE_FIELDS.has(name) ? withAmountDiscount(row) : row;
+      const changes = productLines ? withAmountDiscount(row) : row;
       return [{ ...previous, ...changes }];
     }
     if (_delete !== null || !previous || Object.keys(row).length !== 1)
@@ -97,6 +107,11 @@ export function keepUnshownCells(
   return fields;
 }
 
+const pick = (values: RecordInput): RecordInput =>
+  Object.fromEntries(
+    DISCOUNT_FIELDS.flatMap((name) => (Object.hasOwn(values, name) ? [[name, values[name]]] : [])),
+  ) as RecordInput;
+
 export function guardedWrite(
   definitions: readonly FieldDefinition[],
   input: RecordInput,
@@ -106,25 +121,38 @@ export function guardedWrite(
   const { seen, patchRows } = options;
   const proposed: Record<string, FieldValue> = { ...input };
   const conflicts: Record<string, FieldValue> = Object.create(null);
-  const document = definitions.some((field) => PRODUCT_LINE_FIELDS.has(field.apiName));
   const saw = (name: string) => seen !== undefined && Object.hasOwn(seen, name);
+  // Whoever sends one half of a discount changes it as a whole.
   const discount =
-    document && seen && DISCOUNT_FIELDS.every((name) => Object.hasOwn(input, name) && saw(name));
-  if (discount && !sameDiscount(current, seen) && !sameDiscount(current, input))
-    for (const name of DISCOUNT_FIELDS)
-      if (Object.hasOwn(current, name)) conflicts[name] = current[name] ?? null;
+    definitions.some((field) => field.productLines) &&
+    DISCOUNT_FIELDS.some((name) => Object.hasOwn(input, name)) &&
+    DISCOUNT_FIELDS.some(saw);
+  if (discount) {
+    if (
+      !sameDiscount(current, { ...pick(current), ...pick(seen ?? {}) }) &&
+      !sameDiscount(current, { ...pick(current), ...pick(withAmountDiscount(input)) })
+    )
+      for (const name of DISCOUNT_FIELDS)
+        if (Object.hasOwn(current, name)) conflicts[name] = current[name] ?? null;
+  }
   for (const field of definitions) {
     const name = field.apiName;
     const value = input[name];
     if (value === undefined) continue;
-    if (field.subform || PRODUCT_LINE_FIELDS.has(name)) {
-      if (patchRows) proposed[name] = patchWriteRows(name, value, current[name]);
+    if (holdsRows(field)) {
+      if (patchRows) proposed[name] = patchWriteRows(field, value, current[name]);
       if (!seen || !saw(name)) continue;
       checkedRows(name, value);
       const merged = mergeWriteRows(field, seen[name], value, current[name]);
       if (merged.conflicts.length) conflicts[name] = current[name] ?? null;
       else proposed[name] = merged.rows;
-    } else if (seen && saw(name) && !(discount && DISCOUNT_FIELDS.some((key) => key === name))) {
+    } else if (
+      seen &&
+      saw(name) &&
+      // Nobody enters what is worked out; the checks below say what becomes of it.
+      !isCalculated(field) &&
+      !(discount && DISCOUNT_FIELDS.some((key) => key === name))
+    ) {
       const latest = current[name] ?? null;
       if (!sameWriteValue(field, latest, seen[name]) && !sameWriteValue(field, latest, value))
         conflicts[name] = latest;
@@ -136,5 +164,7 @@ export function guardedWrite(
       typeof current.Modified_By === "string" ? current.Modified_By : undefined,
       typeof current.Modified_Time === "string" ? current.Modified_Time : undefined,
     );
-  return document && seen ? withAmountDiscount(proposed) : proposed;
+  return seen && definitions.some((field) => field.productLines)
+    ? withAmountDiscount(proposed)
+    : proposed;
 }

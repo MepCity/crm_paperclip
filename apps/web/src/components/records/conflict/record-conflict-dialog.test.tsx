@@ -73,7 +73,7 @@ test("shows the Turkish copy, product and differing cells and lets Escape return
   const attempt: ConflictAttempt = {
     input: { Quoted_Items: [{ ...base, Quantity: 5, Net_Total: 500 }] },
     seen: { Quoted_Items: [base] },
-    fields: [field("Quoted_Items", "Ürünler", "subform")],
+    fields: [{ ...field("Quoted_Items", "Ürünler", "subform"), productLines: true as const }],
     error: new RecordChangedError({ Quoted_Items: [{ ...base, Quantity: 7, Net_Total: 700 }] }),
   };
   render(
@@ -113,7 +113,7 @@ test("resolves two lines of the same product independently and merges the other 
       attempt={{
         input: { Quoted_Items: mine },
         seen: { Quoted_Items: before },
-        fields: [field("Quoted_Items", "Products", "subform")],
+        fields: [{ ...field("Quoted_Items", "Products", "subform"), productLines: true as const }],
         error: new RecordChangedError({ Quoted_Items: current }),
       }}
       onBack={() => {}}

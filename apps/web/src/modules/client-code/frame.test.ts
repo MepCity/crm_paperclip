@@ -1,8 +1,17 @@
 import { CLIENT_CODE_LIMITS } from "@crm/core/client-code/model";
+import { MAX_FIELD_API_NAME } from "@crm/core/records";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type OpenSandbox, ScriptFrame, type ScriptHandlers } from "./frame";
 
-const texts = { over: "", changes: "", calls: "", questions: "", notHere: "", readOnly: "" };
+const texts = {
+  over: "",
+  changes: "",
+  calls: "",
+  questions: "",
+  notHere: "",
+  readOnly: "",
+  failed: "Try again",
+};
 const sight = { can: ["set"], info: {}, fields: {} } as const;
 
 /** The far end of the channel, played by the test. */
@@ -73,6 +82,29 @@ describe("the page's side of a script", () => {
       await outcome;
     }
     expect(call.mock.calls[1]?.[0][4]).toEqual({ seen: { City: "a" } });
+  });
+
+  it("answers in its own words when the server cannot be reached", async () => {
+    const { frame, handlers, say, sent } = sandbox();
+    handlers.call.mockRejectedValueOnce(new Error("fetch failed"));
+    void frame.fire(sight, {}, handlers);
+    say({ type: "ready" });
+    say({ type: "call", run: 1, id: "a", request: ["get", "Leads", "1"] });
+    await vi.waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[1]).toEqual({
+      ...{ run: 1, id: "a", error: { code: "internal", message: "Try again" } },
+    });
+  });
+
+  it("takes field names as long as the system allows", async () => {
+    const { frame, handlers, say } = sandbox();
+    const name = "F".repeat(MAX_FIELD_API_NAME);
+    const outcome = frame.fire(sight, { name: "save" }, handlers);
+    say({ type: "ready" });
+    say({ type: "changes", run: 1, changes: [["set", name, "a"]], log: [] });
+    say(done);
+    expect(await outcome).toMatchObject({ ok: true });
+    expect(handlers.changes).toHaveBeenCalledWith([["set", name, "a"]]);
   });
 
   it.each([

@@ -225,11 +225,16 @@ export function WidgetFrame({
               error: { code: "invalid_request", message: t("clientCode.widgets.request") },
             });
           open++;
-          void asked.then(([result, bytes]) => {
-            open--;
-            reading -= weight;
-            answer({ id, ...result }, bytes);
-          });
+          const broken = [
+            { error: { code: "internal", message: t("clientCode.texts.failed") } },
+          ] satisfies Awaited<typeof asked>;
+          void asked
+            .catch(() => broken)
+            .then(([result, bytes]: Awaited<typeof asked>) => {
+              open--;
+              reading -= weight;
+              answer({ id, ...result }, bytes);
+            });
           return;
         }
         case "message":

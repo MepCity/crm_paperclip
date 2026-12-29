@@ -17,9 +17,11 @@ export const WIDGET_SDK = `(() => {
     const id = String(++next);
     waiting.set(id, { resolve, reject });
     page.then(() => {
-      let text = JSON.stringify({ type, id, request });
-      // Too long a text ends the channel, so the page gets an empty request and answers that.
-      if (text.length > ${CLIENT_CODE_LIMITS.messageLength}) text = JSON.stringify({ type, id, request: [] });
+      let text = "";
+      try { text = JSON.stringify({ type, id, request }); } catch {}
+      // The page gets an empty request and answers that it cannot read it, where the request is
+      // no data or its text is so long that it would end the channel.
+      if (!text || text.length > ${CLIENT_CODE_LIMITS.messageLength}) text = JSON.stringify({ type, id, request: [] });
       if (bytes) port.postMessage([text, bytes], [bytes]);
       else port.postMessage(text);
     }).catch((error) => {
@@ -30,11 +32,13 @@ export const WIDGET_SDK = `(() => {
   const call = (...request) => ask("call", request);
   // The bytes move over instead of being copied. A file over the limit goes without them, and
   // the page answers why.
-  const give = async (work, module, place, file) => ask(
-    "file",
-    [work, module, place, { name: String(file.name || "file"), type: String(file.type || "") }],
-    file.size > ${CLIENT_CODE_LIMITS.fileBytes} ? undefined : await file.arrayBuffer(),
-  );
+  const give = async (work, module, place, file) => typeof file?.arrayBuffer === "function"
+    ? ask(
+        "file",
+        [work, module, place, { name: String(file.name || "file"), type: String(file.type || "") }],
+        file.size > ${CLIENT_CODE_LIMITS.fileBytes} ? undefined : await file.arrayBuffer(),
+      )
+    : ask("file", []);
   const receive = ({ data }) => {
     const [text, bytes] = Array.isArray(data) ? data : [data];
     const message = JSON.parse(text);
@@ -78,11 +82,10 @@ export const WIDGET_SDK = `(() => {
     get: (module, id) => call("get", module, id),
     search: (module, query) => call("search", module, query ?? {}),
     create: (module, values) => call("create", module, values),
-    // The page tells the server what was read last of the record; seen names another reading,
-    // and null says that the values are to be written over whatever is there.
-    update: async (module, id, values, seen) => call("update", module, id, values, ...(seen === undefined
-      ? []
-      : [{ seen: seen && Object.fromEntries(Object.keys(values).map((name) => [name, seen[name] ?? null])) }])),
+    // The page tells the server what the widget started from. A record as the last argument
+    // names another reading, and null says that the values are to be written over anything.
+    update: (module, id, values, seen) =>
+      call("update", module, id, values, ...(seen === undefined ? [] : [{ seen }])),
     attachFile: (module, id, file) => give("attach", module, id, file),
     uploadFile: (module, field, file) => give("upload", module, field, file),
     getFile: (module, id, fileId) => ask("file", ["get", module, id, fileId]),

@@ -30,6 +30,7 @@ export type WireField = {
   id: string;
   custom_field: boolean;
   accepts_json_array?: boolean;
+  product_lines?: true;
   api_name: string;
   field_label: string;
   /** A percentage is a decimal and a user field an owner lookup underneath. */

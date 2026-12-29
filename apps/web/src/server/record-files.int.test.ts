@@ -6,6 +6,7 @@ import { createTransferService, listMembers, withOrg } from "@crm/core";
 import { listProfiles, putFieldPermissions, putModuleDefaults } from "@crm/core/access";
 import {
   LocalDiskBlobStore,
+  openRecordFile,
   sweepRecordFiles,
   uploadedRecordFiles,
   uploadRecordFile,
@@ -15,6 +16,7 @@ import { CLIENT_CODE_LIMITS } from "@crm/core/client-code/model";
 import { addTestFields, everyField, fieldBase } from "@crm/core/customization/test-fields";
 import { MAX_FIELD_API_NAME, type RecordFile } from "@crm/core/records";
 import { createFixtureRecycleBinService } from "@crm/core/records/fixture";
+import { LastRead } from "@crm/core/records/last-read";
 import { createRecordPersistence, installRecordPersistence } from "@crm/core/records/persistence";
 import { addAccessTestMember, createTestOrganization, createTestUser } from "@crm/core/testing";
 import { createPostgresTransferStore } from "@crm/core/transfer/storage";
@@ -129,6 +131,41 @@ it("stores a file and gives it out through the record that holds it", async () =
   await expect(
     getRecordService(member.ctx).create("Leads", lead({ Papers: [{ id: file.id }] })),
   ).rejects.toMatchObject({ fieldErrors: { Papers: [expect.stringContaining("no longer")] } });
+});
+
+it("does not wait for the search for unused files, which reads all records", async () => {
+  const blobs = new LocalDiskBlobStore(dir);
+  const { file } = await send(org.admin, "Papers", "a.pdf", PDF);
+  await getRecordService(org.ctx).create("Leads", lead({ Papers: [file] }));
+  const row = file.id.slice("file-".length);
+  const later = Date.now() + 2 * 60 * 60 * 1000;
+  const now = vi.spyOn(Date, "now").mockReturnValue(later);
+  let release = () => {};
+  const held = new Promise<void>((done) => {
+    release = done;
+  });
+  let isHeld = () => {};
+  const holds = new Promise<void>((done) => {
+    isHeld = done;
+  });
+  // The search wants to note that a record holds the file now, and cannot.
+  const lock = withOrg(org.ctx, async (tx) => {
+    await tx.execute(sql`select 1 from record_files where id = ${row} for update`);
+    isHeld();
+    await held;
+  });
+  await holds;
+  try {
+    const opened = openRecordFile(org.ctx, blobs, file.id).then((body) =>
+      new Response(body).text(),
+    );
+    const late = new Promise((done) => setTimeout(done, 3_000, "late"));
+    expect(await Promise.race([opened, late])).toBe(PDF);
+  } finally {
+    release();
+    await lock;
+    now.mockRestore();
+  }
 });
 
 it("gives nothing away of a record or field that a member may not see", async () => {
@@ -471,11 +508,13 @@ describe("a file of a widget", () => {
   };
   const get = (as: As, record: string, file: string) =>
     WIDGET_READS(new Request(address({ record, file }), { headers: signedIn(as) }), {});
-  const call = (...request: unknown[]) =>
-    answerCall(own.ctx, { source: { kind: "widget", id: widget }, request }) as Promise<{
-      value?: { Papers?: RecordFile[] };
-      error?: { code: string; message: string; fields?: Record<string, string[]> };
-    }>;
+  type Answer = {
+    value?: { Papers?: RecordFile[] };
+    error?: { code: string; message: string; fields?: Record<string, string[]> };
+  };
+  const callAs = (ctx: typeof own.ctx, request: readonly unknown[]) =>
+    answerCall(ctx, { source: { kind: "widget", id: widget }, request }) as Promise<Answer>;
+  const call = (...request: unknown[]) => callAs(own.ctx, request);
 
   it("joins the files a field holds already, up to the number the field takes", async () => {
     const max = everyField.find(({ apiName }) => apiName === "Papers")?.upload?.maxFiles ?? 0;
@@ -486,31 +525,37 @@ describe("a file of a widget", () => {
       const held = (await call("get", "Leads", id)).value?.Papers ?? [];
       const { file } = await put(own.admin, `${count}.pdf`, PDF);
       const saved = await call("update", "Leads", id, { Papers: [...held, file] });
-      expect(saved.value?.Papers).toEqual([...held, file]);
+      expect(saved.value?.Papers).toMatchObject([...held.map(({ id }) => ({ id })), file]);
     }
     const held = (await call("get", "Leads", id)).value?.Papers ?? [];
     expect(held).toHaveLength(max);
-    expect(held[0]).toEqual(first);
+    expect(held[0]).toMatchObject(first);
     const { file } = await put(own.admin, "over.pdf", PDF);
     const refused = await call("update", "Leads", id, { Papers: [...held, file] });
     expect(refused.error?.fields?.Papers).toEqual([`At most ${max} files are possible.`]);
-    expect((await call("get", "Leads", id)).value?.Papers).toEqual(held);
+    const still = (await call("get", "Leads", id)).value?.Papers;
+    expect(still?.map((one) => one.id)).toEqual(held.map((one) => one.id));
     const response = await get(own.admin, id, first.id);
     expect(await response.text()).toBe(PDF);
   });
 
   it("is not lost when two people add one at the same time", async () => {
-    const [mine, yours] = await Promise.all(
-      ["mine", "yours"].map(async (name) => (await put(own.admin, `${name}.pdf`, PDF)).file),
-    );
-    const { id } = await getRecordService(own.ctx).create("Leads", lead({}));
-    const add = async (file: unknown) => {
-      const held = (await call("get", "Leads", id)).value?.Papers ?? [];
-      return () =>
-        call("update", "Leads", id, { Papers: [...held, file] }, { seen: { Papers: held } });
+    // Each has a page of their own, which remembers what their widget read.
+    const people = [own, guest].map((person) => {
+      const memory = new LastRead();
+      const ask = (...request: unknown[]) =>
+        memory.ask(request, (asked) => callAs(person.ctx, asked)) as Promise<Answer>;
+      return { ask, as: person === own ? own.admin : guest };
+    });
+    // The administrator sees it as well.
+    const { id } = await getRecordService(guest.ctx).create("Leads", lead({}));
+    const add = async ({ ask, as }: (typeof people)[number], name: string) => {
+      const { file } = await put(as, name, PDF);
+      const held = (await ask("get", "Leads", id)).value?.Papers ?? [];
+      return () => ask("update", "Leads", id, { Papers: [...held, file] });
     };
     // Both have read the field before either writes.
-    const saves = await Promise.all([add(mine), add(yours)]);
+    const saves = await Promise.all(people.map((person, at) => add(person, `${at}.pdf`)));
     const answers = await Promise.all(saves.map((save) => save()));
     const [late, ...others] = answers.flatMap(({ error }, index) => (error ? [index] : []));
     expect(others).toEqual([]);
@@ -518,9 +563,10 @@ describe("a file of a widget", () => {
       code: "record_changed",
       message: "This record changed while you were editing.",
     });
-    expect((await (await add([mine, yours][late ?? 0]))()).error).toBeUndefined();
+    const again = await add(people[late ?? 0] as (typeof people)[number], `${late}.pdf`);
+    expect((await again()).error).toBeUndefined();
     const names = ((await call("get", "Leads", id)).value?.Papers ?? []).map(({ name }) => name);
-    expect(names.sort()).toEqual(["mine.pdf", "yours.pdf"]);
+    expect(names.sort()).toEqual(["0.pdf", "1.pdf"]);
   });
 
   it("goes into a field with the longest name, also in a row", async () => {

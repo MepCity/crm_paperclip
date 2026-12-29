@@ -234,6 +234,7 @@ import {
 } from "../territories";
 import { DEFAULT_WEEK_START } from "../thresholds";
 import { brokenRules, isEmptyValue, ruleFields } from "../validation-rules";
+import { writtenValues } from "../write-conflict";
 import type {
   RecordMoves,
   RecordSet,
@@ -6971,7 +6972,13 @@ export function createFixtureRecordService(
               writer && coverWriteConflicts
                 ? withMasks(shown.fields, writer.shownMasks(module))
                 : shown.fields;
-            const proposed = guardedWrite(definitions, input, comparison, options);
+            const proposed = guardedWrite(
+              definitions,
+              // What the server works out itself is not measured either.
+              dropIgnored(bundle, input),
+              comparison,
+              options,
+            );
             written = withFiles(
               module,
               enter(proposed, record),
@@ -7016,6 +7023,7 @@ export function createFixtureRecordService(
           );
           bundle.afterWrite?.(updated, copy(record), hookContext);
           moduleState.records.set(id, updated);
+          options?.changes?.(writtenValues(definitions, input, record.fields, updated.fields));
           if (options?.importIdOnly)
             return observes(options) ? resolveRead(module, updated, clock(), false) : updated;
           return copy(resolveRead(module, updated, clock(), false));

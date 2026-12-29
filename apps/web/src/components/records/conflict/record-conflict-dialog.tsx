@@ -6,8 +6,8 @@ import { type SubformRow, subformColumns, subformRows } from "@crm/core/records"
 import {
   DISCOUNT_FIELDS,
   differentRowCells,
+  holdsRows,
   mergeWriteRows,
-  PRODUCT_LINE_FIELDS,
   type RowChoice,
 } from "@crm/core/records/write-conflict";
 import { type ReactNode, useState } from "react";
@@ -52,15 +52,14 @@ export function RecordConflictDialog({ attempt, onBack, onSave, ownerNames = {} 
   const [choices, setChoices] = useState<Partial<Record<string, RowChoice>>>({});
   const { input, seen, fields, error } = attempt;
   const names = Object.keys(error.current);
-  const document = fields.some((field) => PRODUCT_LINE_FIELDS.has(field.apiName));
+  const document = fields.some((field) => field.productLines);
   const groupDiscount = document && DISCOUNT_FIELDS.every((name) => names.includes(name));
   const groups = names
     .filter((name) => !groupDiscount || name !== "Discount_Percentage")
     .map((name) => {
       const field = fields.find((field) => field.apiName === name);
       const keys = groupDiscount && name === "Discount" ? DISCOUNT_FIELDS : [name];
-      if (!field || (!field.subform && !PRODUCT_LINE_FIELDS.has(name)))
-        return { name, keys, field, conflicts: null };
+      if (!field || !holdsRows(field)) return { name, keys, field, conflicts: null };
       const { conflicts } = mergeWriteRows(
         field,
         seen[name],

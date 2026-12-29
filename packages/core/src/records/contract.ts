@@ -242,6 +242,8 @@ export interface FieldDefinition {
   relatedLabel?: string;
   /** Columns and rules of a list of rows the organization added. */
   subform?: SubformFormat;
+  /** The product lines of a quote, an order or an invoice (ADR 0016): rows with an id each. */
+  productLines?: true;
   /** How many files an image or file field holds. */
   upload?: UploadFormat;
   /**
@@ -633,10 +635,17 @@ export interface ListResult {
   sort: SortSpec;
 }
 
+/**
+ * What a write changed of what the server held: of rows the ids of those added, changed or
+ * removed, of any other value whether it is another one now.
+ */
+export type WrittenValues = Readonly<Record<string, readonly string[] | boolean>>;
 /** Required by schema-coordinated adapters; conversion supplies every target module token. */
 export interface RecordWriteOptions {
   /** The projected values the editor saw of the fields it sends; one without is not compared. */
   seen?: RecordInput;
+  /** Update only: hears what this write itself changed of the fields it was given. */
+  changes?: (changed: WrittenValues) => void;
   /** API update precondition, retaining the original precision of the header. */
   unmodifiedSince?: { seconds: number; fraction: string };
   /** API row replacements can omit cells of existing rows. */

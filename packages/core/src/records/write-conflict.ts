@@ -1,16 +1,38 @@
-import type { FieldDefinition, FieldValue, JsonValue, RecordInput } from "./contract";
+import type {
+  FieldDefinition,
+  FieldValue,
+  JsonValue,
+  RecordInput,
+  WrittenValues,
+} from "./contract";
 import { isRestrictedId } from "./restricted";
 import { canonicalJson, sameValue } from "./same-value";
 import { type SubformRow, subformColumns, subformRows } from "./subform";
 
-export const PRODUCT_LINE_FIELDS: ReadonlySet<string> = new Set([
-  "Quoted_Items",
-  "Ordered_Items",
-  "Purchase_Items",
-  "Invoiced_Items",
-]);
+/** Whether a field holds rows that are compared and merged one by one. */
+export const holdsRows = (field: Pick<FieldDefinition, "productLines" | "subform">): boolean =>
+  Boolean(field.productLines || field.subform);
 
+/** The two ways to enter the discount of a document: one value for whoever compares them. */
 export const DISCOUNT_FIELDS = ["Discount", "Discount_Percentage"] as const;
+
+/** The fields that are compared when these are sent: a discount with its other half. */
+export function comparedNames(input: Readonly<Record<string, unknown>>): ReadonlySet<string> {
+  const names = new Set(Object.keys(input));
+  if (DISCOUNT_FIELDS.some((name) => names.has(name)))
+    for (const name of DISCOUNT_FIELDS) names.add(name);
+  return names;
+}
+/** What an editor saw of the fields it sends. */
+export const seenOf = <T>(
+  input: Readonly<Record<string, unknown>>,
+  known: Readonly<Record<string, T>>,
+): Record<string, T> =>
+  Object.fromEntries(
+    [...comparedNames(input)].flatMap((name) =>
+      Object.hasOwn(known, name) ? [[name, known[name] as T]] : [],
+    ),
+  );
 
 const unordered = new Set([
   "multiselectlookup",
@@ -26,12 +48,10 @@ function referenceKey(value: unknown, multipleTargets = false, rowCell = false):
   return multipleTargets && "module" in value ? { id, module: value.module } : id;
 }
 
-export function sameWriteValue(
-  field: Pick<FieldDefinition, "apiName" | "dataType" | "lookup">,
-  left: FieldValue | undefined,
-  right: FieldValue | undefined,
-  rowCell = false,
-): boolean {
+type Compared = Pick<FieldDefinition, "apiName" | "dataType" | "lookup">;
+
+/** What of a value counts when two are compared. */
+function writeKey(field: Compared, given: FieldValue | undefined, rowCell = false): unknown {
   const { apiName, dataType } = field;
   const set = unordered.has(dataType) || setFields.has(apiName);
   const key = (value: FieldValue | undefined): unknown => {
@@ -59,8 +79,15 @@ export function sameWriteValue(
     }
     return value;
   };
-  return sameValue(key(left), key(right));
+  return key(given);
 }
+
+export const sameWriteValue = (
+  field: Compared,
+  left: FieldValue | undefined,
+  right: FieldValue | undefined,
+  rowCell = false,
+): boolean => sameValue(writeKey(field, left, rowCell), writeKey(field, right, rowCell));
 
 /** Entering an amount without a percentage switches an existing discount to amount mode. */
 export function withAmountDiscount<T extends RecordInput>(input: T): T {
@@ -89,15 +116,28 @@ const lineColumns = [
   ["Price_Book_Name", "lookup"],
 ] as const;
 
+/** The cells of a row that people enter; the others are worked out and are nobody's change. */
+const enteredColumns = (field: FieldDefinition): readonly Compared[] =>
+  field.subform
+    ? subformColumns(field).filter((column) => !column.readOnly)
+    : lineColumns.map(([apiName, dataType]) => ({ apiName, dataType }));
+
+/** Equal for two rows that `differentRowCells` finds no difference in. */
+export const rowKey = (field: FieldDefinition, row: SubformRow): string =>
+  canonicalJson(
+    enteredColumns(field).map((column) =>
+      !field.subform && column.apiName === "Discount"
+        ? row.Discount_Percentage == null && (row.Discount ?? 0)
+        : writeKey(column, row[column.apiName], true),
+    ),
+  );
+
 export function differentRowCells(
   field: FieldDefinition,
   left: SubformRow,
   right: SubformRow,
 ): readonly string[] {
-  const columns = field.subform
-    ? subformColumns(field).filter((column) => !column.readOnly)
-    : lineColumns.map(([apiName, dataType]) => ({ apiName, dataType }));
-  return columns.flatMap((column) => {
+  return enteredColumns(field).flatMap((column) => {
     const name = column.apiName;
     if (!field.subform && name === "Discount")
       return sameDiscount(left, right) ||
@@ -107,6 +147,31 @@ export function differentRowCells(
         : [name];
     return sameWriteValue(column, left[name], right[name], true) ? [] : [name];
   });
+}
+
+/** What a write made of the fields it was given, by the same comparison. */
+export function writtenValues(
+  definitions: readonly FieldDefinition[],
+  input: RecordInput,
+  before: RecordInput,
+  after: RecordInput,
+): WrittenValues {
+  const names = comparedNames(input);
+  const keys = (field: FieldDefinition, values: RecordInput) =>
+    new Map(
+      subformRows(values[field.apiName]).map((row) => [row.id ?? "", rowKey(field, row)] as const),
+    );
+  return Object.fromEntries(
+    definitions
+      .filter(({ apiName }) => names.has(apiName))
+      .map((field) => {
+        const { apiName: name } = field;
+        if (!holdsRows(field)) return [name, !sameWriteValue(field, before[name], after[name])];
+        const [old, now] = [keys(field, before), keys(field, after)];
+        const ids = [...new Set([...old.keys(), ...now.keys()])];
+        return [name, ids.filter((id) => old.get(id) !== now.get(id))];
+      }),
+  );
 }
 
 /** Restricted lookup tokens carry a row's position on the wire, not its identity. */

@@ -29,7 +29,7 @@ import { PROJECTS } from "@crm/core/records/projects";
 import { retireService } from "@crm/core/records/retire-service";
 import { SUMMARY_AGGREGATES, SUMMARY_INTERVALS } from "@crm/core/records/summary-groups";
 import type { ChosenOwner } from "@crm/core/records/thresholds";
-import { PRODUCT_LINE_FIELDS, withAmountDiscount } from "@crm/core/records/write-conflict";
+import { holdsRows, withAmountDiscount } from "@crm/core/records/write-conflict";
 import { onlyKeys } from "../only-keys";
 import {
   decodeActivityFilter,
@@ -215,11 +215,7 @@ async function writerOf(
         body.seen === undefined ? undefined : update?.decodeSeen(body.seen, fields, metadata);
       const patchRows =
         !seen &&
-        metadata.fields.some(
-          (field) =>
-            Object.hasOwn(fields, field.apiName) &&
-            (field.subform || PRODUCT_LINE_FIELDS.has(field.apiName)),
-        );
+        metadata.fields.some((field) => Object.hasOwn(fields, field.apiName) && holdsRows(field));
       const flags =
         options || condition || seen || patchRows
           ? ([
@@ -232,7 +228,7 @@ async function writerOf(
             ] as const)
           : ([] as const);
       const changes =
-        !seen && metadata.fields.some(({ apiName }) => PRODUCT_LINE_FIELDS.has(apiName))
+        !seen && metadata.fields.some((field) => field.productLines)
           ? withAmountDiscount(fields)
           : fields;
       return written(await records.update(module, id, changes, ...flags), "record updated");

@@ -29,6 +29,7 @@
     "changes": "Too many changes in one event.",
     "calls": "Too many record requests in one event.",
     "questions": "Too many questions in one event.",
+    "failed": "The request could not be done. Try again.",
     "notHere": "This cannot be done on this page.",
     "readOnly": "\"{field}\" is read-only."
   },

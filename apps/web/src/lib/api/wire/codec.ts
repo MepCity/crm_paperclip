@@ -41,7 +41,7 @@ import {
   validateRelatedModules,
 } from "@crm/core/records/related-module-filters";
 import { validateSystemFilters } from "@crm/core/records/system-filters";
-import { PRODUCT_LINE_FIELDS } from "@crm/core/records/write-conflict";
+import { holdsRows } from "@crm/core/records/write-conflict";
 import type { RecordAccess } from "@/lib/access/permissions";
 import { onlyKeys } from "../only-keys";
 import { encodeListSettings, readListSettings } from "./list-settings";
@@ -269,7 +269,7 @@ export function decodeInput(row: unknown, metadata: ModuleMetadata, omitId = fal
     if (!field) invalid(name, errorText("unknownField", "Unknown field."));
     if (field.views.view && !field.readOnly && field.masked?.open !== false) {
       assertExactInput(row as object, field, name);
-      if (Array.isArray(value) && (field.subform || PRODUCT_LINE_FIELDS.has(name))) {
+      if (Array.isArray(value) && holdsRows(field)) {
         for (const [index, entry] of value.entries()) {
           if (!entry || typeof entry !== "object" || !roundedNumbers.has(entry)) continue;
           const path = `${name}[${index}]`;
@@ -382,6 +382,7 @@ export function encodeField(
           : field.custom && field.dataType === "ownerlookup"
             ? "userlookup"
             : field.dataType,
+    ...(field.productLines ? { product_lines: true as const } : {}),
     ...(field.acceptsJsonArray === undefined ? {} : { accepts_json_array: field.acceptsJsonArray }),
     system_mandatory: field.required,
     read_only: field.readOnly,
@@ -520,6 +521,7 @@ export function decodeField(field: WireField): FieldDefinition {
               ? "ownerlookup"
               : field.data_type,
     ...(field.data_type === "percent" ? { percent: true as const } : {}),
+    ...(field.product_lines ? { productLines: true as const } : {}),
     ...(field.accepts_json_array === undefined
       ? {}
       : { acceptsJsonArray: field.accepts_json_array }),

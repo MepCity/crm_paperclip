@@ -123,7 +123,7 @@ twenty requests may wait at once; breaking the rules closes the channel and the 
 | --- | --- |
 | `await crm.page` | what the widget is shown on |
 | `crm.get`, `crm.search`, `crm.create`, `crm.update` | records, as above |
-| `crm.update(module, id, values, record)`, `crm.update(module, id, values, null)` | the same, measured by `record` instead of what was read last; written over whatever is there (see "Two people at once") |
+| `crm.update(module, id, values, record)`, `crm.update(module, id, values, null)` | the same, measured by `record` instead of what the page remembers; written over whatever is there (see "Two people at once") |
 | `crm.attachFile(module, id, file)` | adds a file to the attachments of a record; gives `{ id, name, size }` |
 | `crm.uploadFile(module, field, file)` | uploads a file for a file or image field; gives what `create` and `update` take in its list |
 | `crm.getFile(module, id, fileId)` | a `File`: one that a field of the record holds, or one of its attachments |
@@ -134,19 +134,39 @@ What is refused rejects with a `CrmError`: a sentence in the language of the per
 where there are any, `fields`. A wrong argument, such as a missing id or a name that is too long,
 refuses that one call; the channel stays open.
 
-**Two people at once.** The page remembers for each widget and each script what it read last of a
-record, with `get`, `search` or as the answer of its own `create` and `update`, and sends the values
-of the fields that change along as what was seen. The server compares as for our own forms: rows of
-line items and subforms that others changed or added stay, and a field or row both changed is refused
-with `record_changed`. So:
+**Two people at once.** An `update` tells the server what the code started from, and the server
+compares as for our own forms: rows of line items and subforms that others changed, added or deleted
+stay so, and a field or row both changed is refused with `record_changed`. The page works out what
+the code started from, for each widget and each script, by one rule:
 
-- A field the code never read is written as it is. So is one of a record read long ago: 1,000 records
-  or about 4 million characters are remembered, and the oldest go first.
-- Who reads a record again and then writes an older copy passes the record of that copy as the last
-  argument.
-- Who means to write over passes `null` there.
-- After an update of other fields the code is taken to know the new single values, which it got back,
-  but not the new rows and files, as it may go on with its own list.
+> A value is measured by what its reading held, or by what the code itself has made of that since. A
+> change of somebody else ends this, whether or not the code has been told of it.
+
+- *Its reading*, for rows, files and linked records, is the one the list came from. Every item of a
+  list that `get`, `search`, `create` and `update` give has a key `$read` that names it. It goes along
+  when the code copies, sorts or changes an item, so an old copy is measured as an old copy, and the
+  answer of the last `update` as that. The server never gets the key.
+- For a single value it is the last answer the code had when it called `update`.
+- *What the code has made of it* is what the server says the write really changed. A value that
+  somebody else had changed to the same is theirs.
+- Rows made anew, without `$read`, and lists of plain values can come from any reading. They are
+  measured while the page knows of one state only. Once it was told of a change by somebody else, a
+  row or list that differs from the server is refused, until the code says what it saw.
+- `crm.update(module, id, values, record)` says so: the values are measured by `record`. A field
+  `record` lacks is treated as without it. `null` in its place writes over whatever is there.
+- A field the code never read is written as it is.
+- What the server works out (numbers of rows, totals, formulas) is nobody's change. The amount and the
+  percentage of a discount are one value.
+
+Two updates at once of one record are sent one after the other. Neither knows what the other did, so
+different rows are both kept, and one row changed by both is refused the second time. What is read
+beside an update may be from before or after it, so its lists are measured by what the page knew when
+the question was sent.
+
+The page remembers 1,000 records or about 8 million characters, and the oldest go first. An item of
+a list that is older than that is refused if it differs from the server; anything else counts as
+never read. We chose this over keeping every version on the server: that would be a second store as
+large as the records, and it still could not tell which of the versions an old list came from.
 
 **Files.** `update` replaces the value of a field, so a widget that adds a file names the ones that
 are there as well:
@@ -163,6 +183,12 @@ and tries again.
 More files than the field takes are refused, and the field stays as it was. When the limit of a
 field is lowered below what it holds, the files may stay or go, but no new one joins them. An
 uploaded file that no record names within a day is deleted, like one of a form that was never saved.
+
+A file goes into a field only if the person uploaded it and no record holds it yet, or if they may
+see a field that holds it: for a file of the record itself, or of the one it is copied, merged or
+converted from, that field; for an upload of their own, any. This is checked wherever files are
+named, by a form, the API, an import or code. A file in a field they may not see is answered as one
+that does not exist.
 
 The bytes come beside the text of a message as an `ArrayBuffer` that changes hands. The frame still
 has no network, origin or cookies: our page sends the file on. The server does it with the same

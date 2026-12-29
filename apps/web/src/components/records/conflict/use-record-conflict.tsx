@@ -2,6 +2,7 @@
 
 import { RecordChangedError } from "@crm/core/errors";
 import type { FieldDefinition, RecordInput } from "@crm/core/records";
+import { seenOf } from "@crm/core/records/write-conflict";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 
 const ConflictDialog = lazy(() => import("./record-conflict-dialog"));
@@ -49,7 +50,10 @@ export function useRecordConflict() {
     ): Promise<T | null> => {
       let next: Resolution = {
         input,
-        seen: Object.fromEntries(Object.keys(input).map((name) => [name, baseline[name] ?? null])),
+        seen: {
+          ...Object.fromEntries(Object.keys(input).map((name) => [name, null])),
+          ...seenOf(input, baseline),
+        },
       };
       while (next && !answer.current) {
         try {

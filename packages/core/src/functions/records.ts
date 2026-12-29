@@ -1,8 +1,16 @@
+import { createHash, randomUUID } from "node:crypto";
 import { setImmediate } from "node:timers/promises";
 import { z } from "zod";
 import { CONNECTION_LIMITS } from "../connections/model";
 import { isDatabaseFailure } from "../database-failure";
-import { type AppError, errorText, isAppError, NotFoundError, ValidationError } from "../errors";
+import {
+  AppError,
+  type ErrorText,
+  errorText,
+  isAppError,
+  NotFoundError,
+  ValidationError,
+} from "../errors";
 import { MAX_FIELD_API_NAME } from "../records/address-fields";
 import {
   type Criteria,
@@ -11,11 +19,13 @@ import {
   type RecordData,
   type RecordInput,
   type RecordService,
+  type WrittenValues,
 } from "../records/contract";
 import { isJsonObject } from "../records/json";
-import { LastRead } from "../records/last-read";
+import { LastRead, READ_KEY } from "../records/last-read";
 import { isMultiLookup, singleLookup } from "../records/multi-lookup";
-import { subformColumns } from "../records/subform";
+import { subformColumns, subformRows } from "../records/subform";
+import { holdsRows, rowKey } from "../records/write-conflict";
 import type { OrgContext } from "../tenancy/types";
 import { allView } from "../transfer/import";
 import { FUNCTION_LIMITS, type FunctionLimits } from "./limits";
@@ -139,6 +149,38 @@ export interface RecordGate {
 /** `$access` says what the person may do, not what the record holds. */
 const plain = ({ id: recordId, fields: values }: RecordData) => ({ id: recordId, ...values });
 
+/** The records as code gets them; a row says what of it counts when two are compared. */
+async function forCode(records: FunctionRecords, module: string, found: readonly RecordData[]) {
+  const shown: Record<string, unknown>[] = found.map(plain);
+  if (!shown.some((record) => Object.values(record).some((value) => subformRows(value).length)))
+    return shown;
+  const lists = (await records.getModule(module)).fields.filter(holdsRows);
+  for (const record of shown)
+    for (const field of lists) {
+      const rows = subformRows(record[field.apiName]);
+      if (rows.length)
+        record[field.apiName] = rows.map((row) => ({
+          ...row,
+          [READ_KEY]: createHash("sha256")
+            .update(rowKey(field, row))
+            .digest("base64url")
+            .slice(0, 12),
+        }));
+    }
+  return shown;
+}
+
+/** Gives new rows an id, so that they are known again in the answer. */
+function withRowIds(lists: readonly FieldDefinition[], input: Record<string, unknown>) {
+  const result = { ...input };
+  for (const { apiName } of lists)
+    if (Array.isArray(input[apiName]))
+      result[apiName] = input[apiName].map((row) =>
+        isJsonObject(row) && (row.id == null || row.id === "") ? { ...row, id: randomUUID() } : row,
+      );
+  return result;
+}
+
 function lookupInput(field: FieldDefinition, value: unknown, path: string): unknown {
   if (field.subform && Array.isArray(value)) {
     const columns = subformColumns(field);
@@ -215,7 +257,10 @@ async function related(
     ...(wanted ? { fields: wanted } : {}),
     filters: { field: lookup.apiName, comparator: "equal", value: { module, id: recordId } },
   });
-  return { records: result.records.map(plain), more: result.moreRecords };
+  return {
+    records: await forCode(records, relatedModule, result.records),
+    more: result.moreRecords,
+  };
 }
 
 async function perform(
@@ -225,6 +270,8 @@ async function perform(
   request: Request,
   functions: FunctionCalls | undefined,
   signal: AbortSignal | undefined,
+  /** Hears what an update changed. */
+  changes: (changed: WrittenValues) => void,
 ): Promise<unknown> {
   switch (request[0]) {
     case "getVariable":
@@ -257,24 +304,34 @@ async function perform(
         values: Object.values(values),
       };
     }
-    case "get":
-      return plain(await (await recordService()).get(request[1], request[2]));
+    case "get": {
+      const records = await recordService();
+      return (await forCode(records, request[1], [await records.get(request[1], request[2])]))[0];
+    }
     case "create":
     case "update": {
       const [operation, module] = request;
-      const input = operation === "create" ? request[2] : request[3];
       const records = await recordService();
+      const given = operation === "create" ? request[2] : request[3];
+      const lists =
+        operation === "update" && Object.values(given).some(Array.isArray)
+          ? (await records.getModule(module)).fields.filter(holdsRows)
+          : [];
+      const input = withRowIds(lists, given);
       const values = functions
         ? lookupFields((await records.getModule(module, { forLookupWrite: true })).fields, input)
         : (input as RecordInput);
       const seen =
         operation === "update" ? (request[4]?.seen as RecordInput | null | undefined) : undefined;
       signal?.throwIfAborted();
-      return plain(
+      const record =
         operation === "create"
           ? await records.create(module, values)
-          : await records.update(module, request[2], values, ...(seen ? [{ seen }] : [])),
-      );
+          : await records.update(module, request[2], values, {
+              ...(seen ? { seen } : {}),
+              changes,
+            });
+      return (await forCode(records, module, [record]))[0];
     }
     case "related":
       return related(await recordService(), request);
@@ -293,7 +350,7 @@ async function perform(
         ...(wanted ? { fields: wanted } : {}),
         ...(sort ? { sort } : {}),
       });
-      return { records: result.records.map(plain), more: result.moreRecords };
+      return { records: await forCode(records, module, result.records), more: result.moreRecords };
     }
   }
 }
@@ -324,7 +381,18 @@ export function recordGate(deps: {
   // One gate serves one run. The page keeps its own for a script or widget, which gets a new gate
   // for every request.
   const lastRead = new LastRead();
-  const refusal = (code: string, message: string) => JSON.stringify({ error: { code, message } });
+  const refusal = async (ctx: OrgContext, code: string, reason: ErrorText) => ({
+    error: { code, ...(await deps.describeError(ctx, new AppError("validation", reason))) },
+  });
+  /** Before the person is looked up for the request itself. */
+  const unreadable = async (place?: string) => {
+    const ctx = await deps.person().catch(broke);
+    if (!ctx) throw new StopRunError("no_access");
+    const reason = place
+      ? errorText("codeRequestPlace", `The request cannot be read at "${place}".`, { place })
+      : errorText("codeRequest", "The request cannot be read.");
+    return JSON.stringify(await refusal(ctx, "invalid_request", reason));
+  };
   const broke = (error: unknown): never => {
     if (isDatabaseFailure(error)) {
       gate.database = error;
@@ -336,6 +404,7 @@ export function recordGate(deps: {
     used,
     changed: false,
     async call(text, signal = functions?.signal, depth) {
+      const asked = lastRead.now();
       if (functions) await setImmediate();
       if (signal?.aborted) throw new StopRunError("interrupted");
       if (gate.database) throw new StopRunError("engine_error");
@@ -346,19 +415,14 @@ export function recordGate(deps: {
         const parsed = requestSchema.safeParse(clean(JSON.parse(text)));
         if (!parsed.success) {
           const issue = parsed.error.issues[0];
-          const place = issue?.path.join(".");
-          return refusal(
-            "invalid_request",
-            `The request cannot be read${place ? ` at "${place}"` : ""}.`,
-          );
+          return unreadable(issue?.path.join("."));
         }
         request = parsed.data;
       } catch (error) {
         if (!(error instanceof UnusableValueError || error instanceof SyntaxError)) throw error;
-        return refusal("invalid_request", "The request cannot be read.");
+        return unreadable();
       }
-      if ((request[0] === "call") !== (depth !== undefined))
-        return refusal("invalid_request", "The request cannot be read.");
+      if ((request[0] === "call") !== (depth !== undefined)) return unreadable();
       if (
         !functions &&
         (request[0] === "related" ||
@@ -368,7 +432,7 @@ export function recordGate(deps: {
           (request[0] === "update" && request[4]?.trigger) ||
           (request[0] === "search" && request[2].perPage > FUNCTION_LIMITS.perPage))
       )
-        return refusal("invalid_request", "The request cannot be read.");
+        return unreadable();
       if (WRITES.has(request[0])) {
         used.writes++;
       }
@@ -382,6 +446,66 @@ export function recordGate(deps: {
         request[0] === "create" ? request[3] : request[0] === "update" ? request[4] : undefined;
       const quiet = options?.trigger?.length === 0;
       let ok = false;
+      let written: WrittenValues | undefined;
+      /** What the code gets: only that is remembered as read. */
+      const done = async (asked: Request) => {
+        try {
+          const value = await perform(
+            ctx,
+            () =>
+              request[0] === "search" && deps.searchRecords
+                ? deps.searchRecords(ctx)
+                : deps.records(ctx, quiet),
+            deps.tools,
+            asked,
+            functions,
+            signal,
+            (changed) => {
+              written = changed;
+            },
+          );
+          // Every value it ever had in this run: a replaced key may still open the other service.
+          if (request[0] === "getVariable" || request[0] === "setVariable")
+            functions?.remember({ [request[1]]: value });
+          const answer = { value: value ?? null, ...(written ? { written } : {}) };
+          if (Buffer.byteLength(JSON.stringify(answer)) <= answerBytes) return answer;
+          return refusal(
+            ctx,
+            "too_large",
+            errorText(
+              "codeAnswerSize",
+              "The answer is too large. Ask for fewer records or fields.",
+            ),
+          );
+        } catch (error) {
+          return failed(error);
+        }
+      };
+      const failed = async (error: unknown) => {
+        if (signal?.aborted) throw new StopRunError("interrupted");
+        if (isDatabaseFailure(error)) return broke(error);
+        if (isAppError(error)) {
+          const { message, fields: places } = await deps.describeError(ctx, error);
+          // The log shows only the message, and code has no form that could mark its fields.
+          const details = Object.entries(places ?? {}).map(
+            ([place, problems]) => `${place}: ${problems.join(" ")}`,
+          );
+          return {
+            error: {
+              code: error.code,
+              message: [message, ...details].join("\n"),
+              ...(places ? { fields: places } : {}),
+            },
+          };
+        }
+        // Not the code's business: it may name files, tables or addresses.
+        console.error("A record request of a function failed", error);
+        return refusal(
+          ctx,
+          "internal",
+          errorText("codeRequestFailed", "The request could not be done. Try again."),
+        );
+      };
       try {
         if (depth !== undefined && depth > limits.callDepth)
           throw new ValidationError(
@@ -392,47 +516,13 @@ export function recordGate(deps: {
               { depth: limits.callDepth },
             ),
           );
-        const { value } = await lastRead.ask(request, async (asked) => ({
-          value: await perform(
-            ctx,
-            () =>
-              request[0] === "search" && deps.searchRecords
-                ? deps.searchRecords(ctx)
-                : deps.records(ctx, quiet),
-            deps.tools,
-            asked as Request,
-            functions,
-            signal,
-          ),
-        }));
-        // Every value it ever had in this run: a replaced key may still open the other service.
-        if (request[0] === "getVariable" || request[0] === "setVariable")
-          functions?.remember({ [request[1]]: value });
-        const answer = JSON.stringify({ value: value ?? null });
-        ok = Buffer.byteLength(answer) <= answerBytes;
-        return ok
-          ? answer
-          : refusal("too_large", "The answer is too large. Ask for fewer records or fields.");
+        const answer = await lastRead.ask(request, (sent) => done(sent as Request), asked);
+        ok = "value" in answer;
+        // The page of client code learns from it in the same way.
+        return JSON.stringify(ok && written && !functions ? { ...answer, written } : answer);
       } catch (error) {
-        if (signal?.aborted) throw new StopRunError("interrupted");
-        if (isDatabaseFailure(error)) return broke(error);
-        if (isAppError(error)) {
-          const { message, fields: places } = await deps.describeError(ctx, error);
-          // The log shows only the message, and code has no form that could mark its fields.
-          const details = Object.entries(places ?? {}).map(
-            ([place, problems]) => `${place}: ${problems.join(" ")}`,
-          );
-          return JSON.stringify({
-            error: {
-              code: error.code,
-              message: [message, ...details].join("\n"),
-              ...(places ? { fields: places } : {}),
-            },
-          });
-        }
-        // Not the code's business: it may name files, tables or addresses.
-        console.error("A record request of a function failed", error);
-        return refusal("internal", "The request could not be done. Try again.");
+        if (error instanceof StopRunError) throw error;
+        return JSON.stringify(await failed(error));
       } finally {
         deps.track?.(ctx, request, ok);
       }

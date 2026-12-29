@@ -62,6 +62,19 @@ export function buildExportModule(
   return { metadata, picklists, views: table.views };
 }
 
+/** Tells which field of a document holds its product lines. */
+export function withProductLines<T extends { fields: readonly { apiName: string }[] }>(
+  metadata: T,
+  apiName: string,
+): T {
+  return {
+    ...metadata,
+    fields: metadata.fields.map((field) =>
+      field.apiName === apiName ? { ...field, productLines: true } : field,
+    ),
+  };
+}
+
 /**
  * Fields the module's create layout makes mandatory although the field export does not flag
  * them. Marking them required here makes every write path enforce them.

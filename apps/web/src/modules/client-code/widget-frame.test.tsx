@@ -120,19 +120,18 @@ describe("the interface of a widget", () => {
   beforeEach(() => void Object.assign(sdk, openSdk()));
   afterEach(() => sdk.end());
 
-  it("sends what the widget saw of the fields it changes", async () => {
+  it("sends a record that the widget names, without saying what that record leaves out", async () => {
     const record = { id: "5", Papers: null, Company: "Example" };
     void sdk.crm.update?.("Leads", "5", { Papers: [], Note: "x" }, record);
+    void sdk.crm.update?.("Leads", "5", null, record);
     void sdk.crm.update?.("Leads", "5", { Note: "x" });
     void sdk.crm.update?.("Leads", "5", { Note: "x" }, null);
-    await waitFor(() => expect(sdk.got).toHaveLength(3));
+    await waitFor(() => expect(sdk.got).toHaveLength(4));
     expect(sdk.got).toEqual([
       expect.objectContaining({
-        request: [
-          ...["update", "Leads", "5", { Papers: [], Note: "x" }],
-          { seen: { Papers: null, Note: null } },
-        ],
+        request: ["update", "Leads", "5", { Papers: [], Note: "x" }, { seen: record }],
       }),
+      expect.objectContaining({ request: ["update", "Leads", "5", null, { seen: record }] }),
       expect.objectContaining({ request: ["update", "Leads", "5", { Note: "x" }] }),
       // It means to write over whatever is there.
       expect.objectContaining({ request: ["update", "Leads", "5", { Note: "x" }, { seen: null }] }),
@@ -150,10 +149,18 @@ describe("the interface of a widget", () => {
     expect(got).not.toContain(null);
   });
 
-  it("refuses a value no message can carry", async () => {
-    const { crm } = sdk;
-    await expect(crm.create?.("Leads", { Count: 1n })).rejects.toThrow(TypeError);
-    await expect(crm.attachFile?.("Leads", "5", undefined)).rejects.toThrow(TypeError);
+  it("has the page answer what no message can carry", async () => {
+    const { crm, got } = sdk;
+    const circle: Record<string, unknown> = {};
+    circle.Own = circle;
+    void crm.create?.("Leads", { Count: 1n });
+    void crm.create?.("Leads", circle);
+    void crm.attachFile?.("Leads", "5", undefined);
+    void crm.uploadFile?.("Leads", "Papers", "text");
+    await waitFor(() => expect(got).toHaveLength(4));
+    expect(got.map((message) => message && "request" in message && message.request)).toEqual(
+      Array(4).fill([]),
+    );
   });
 });
 
@@ -249,7 +256,8 @@ describe("the frame of a widget", () => {
   });
 
   it("tells the server what the widget read of the fields it changes", async () => {
-    callAsPerson.mockResolvedValue({ value: { id: "5", Note: "a", Phone: "1" } });
+    const written = { Note: true };
+    callAsPerson.mockResolvedValue({ value: { id: "5", Note: "a", Phone: "1" }, written });
     await send({ type: "call", id: "1", request: ["get", "Leads", "5"] });
     await waitFor(() => expect(received).toHaveLength(2));
     const values = { Note: "b", City: "c" };
@@ -265,6 +273,8 @@ describe("the frame of a widget", () => {
       { seen: { Note: "a" } },
       { seen: null },
     ]);
+    // Which rows changed is for the page only.
+    expect(received[3]).toEqual({ id: "3", value: { id: "5", Note: "a", Phone: "1" } });
   });
 
   it("answers a call it cannot read and stays open", async () => {
@@ -299,6 +309,16 @@ describe("the frame of a widget", () => {
       { id: "1", value: 1 },
       { id: "2", value: 1 },
     ]);
+  });
+
+  it("answers in its own words when the server cannot be reached", async () => {
+    callAsPerson.mockRejectedValueOnce(new Error("An unexpected response was received."));
+    await send({ type: "call", id: "1", request: ["get", "Leads", "5"] });
+    await waitFor(() => expect(received).toHaveLength(2));
+    expect(received[1]).toEqual({
+      id: "1",
+      error: { code: "internal", message: "The request could not be done. Try again." },
+    });
   });
 
   it("weighs what it reads at once, until it is answered", async () => {
