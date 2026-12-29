@@ -1,4 +1,5 @@
 import { CLIENT_CODE_LIMITS } from "@crm/core/client-code/model";
+import { SEEN_SOURCE } from "./seen-source";
 
 /**
  * What a widget loads to talk to the page around it. It holds nothing secret and has no rights:
@@ -30,6 +31,7 @@ export const WIDGET_SDK = `(() => {
     });
   });
   const call = (...request) => ask("call", request);
+  ${SEEN_SOURCE}
   // The bytes move over instead of being copied. A file over the limit goes without them, and
   // the page answers why.
   const give = async (work, module, place, file) => typeof file?.arrayBuffer === "function"
@@ -85,7 +87,7 @@ export const WIDGET_SDK = `(() => {
     // The page tells the server what the widget started from. A record as the last argument
     // names another reading, and null says that the values are to be written over anything.
     update: (module, id, values, seen) =>
-      call("update", module, id, values, ...(seen === undefined ? [] : [{ seen }])),
+      call("update", module, id, values, ...(seen === undefined ? [] : [{ seen: seenOf(values, seen) }])),
     attachFile: (module, id, file) => give("attach", module, id, file),
     uploadFile: (module, field, file) => give("upload", module, field, file),
     getFile: (module, id, fileId) => ask("file", ["get", module, id, fileId]),

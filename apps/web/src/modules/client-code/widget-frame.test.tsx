@@ -129,9 +129,10 @@ describe("the interface of a widget", () => {
     await waitFor(() => expect(sdk.got).toHaveLength(4));
     expect(sdk.got).toEqual([
       expect.objectContaining({
-        request: ["update", "Leads", "5", { Papers: [], Note: "x" }, { seen: record }],
+        // Not what it leaves out, nor what is not written.
+        request: ["update", "Leads", "5", { Papers: [], Note: "x" }, { seen: { Papers: null } }],
       }),
-      expect.objectContaining({ request: ["update", "Leads", "5", null, { seen: record }] }),
+      expect.objectContaining({ request: ["update", "Leads", "5", null, { seen: {} }] }),
       expect.objectContaining({ request: ["update", "Leads", "5", { Note: "x" }] }),
       // It means to write over whatever is there.
       expect.objectContaining({ request: ["update", "Leads", "5", { Note: "x" }, { seen: null }] }),

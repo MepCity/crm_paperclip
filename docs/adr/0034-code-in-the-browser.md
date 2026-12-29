@@ -157,8 +157,9 @@ the code started from, for each widget and each script, by one rule:
   such as a repetition, can come from any reading. They are
   measured while the page knows of one state only. Once it was told of a change by somebody else, a
   row or list that differs from the server is refused, until the code says what it saw.
-- `crm.update(module, id, values, record)` says so: the values are measured by `record`. A field
-  `record` lacks is treated as without it. `null` in its place writes over whatever is there.
+- `crm.update(module, id, values, record)` says so: the values are measured by `record`. Only what is
+  compared for `values` is sent, so a large record can be named for a small change. A field `record`
+  lacks is treated as without it. `null` in its place writes over whatever is there.
 - A field the code never read is written as it is.
 - What the server works out (numbers of rows, totals, formulas) is nobody's change. The amount and the
   percentage of a discount are one value.
