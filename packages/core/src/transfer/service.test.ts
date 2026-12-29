@@ -1665,6 +1665,35 @@ describe("second round of real-data import behaviour", () => {
     expect(job.counts.warnings).toBeUndefined();
   });
 
+  it("sees everybody of the same name before it picks the one of the account", async () => {
+    const s = setup();
+    const accounts = await Promise.all(
+      ["A", "B", "C"].map((name) => s.records.create("Accounts", { Account_Name: name })),
+    );
+    const at = (index: number) => ({ module: "Accounts", id: accounts[index]?.id ?? "" });
+    const contact = (index: number) =>
+      s.records.create("Contacts", { Last_Name: "Örnek", Account_Name: at(index) });
+    await contact(0);
+    for (let more = 0; more < 99; more++) await contact(1);
+    await contact(0);
+    const only = await contact(2);
+    const job = await s.run(
+      "Tasks",
+      ["A", "C"].map((What_Id) => ({ Subject: What_Id, What_Id, Who_Id: "Örnek" })),
+    );
+    expect(job.rows).toEqual([
+      { row: 2, outcome: "warning", code: "multiple_matches", field: "Who_Id" },
+    ]);
+    const view = (await s.records.listViews("Tasks")).find((item) => item.isDefault);
+    const { records } = await s.records.list("Tasks", {
+      viewId: view?.id ?? "",
+      page: 1,
+      perPage: 10,
+    });
+    const linked = records.find(({ fields }) => fields.Subject === "C");
+    expect(linked?.fields.Who_Id).toMatchObject({ id: only.id });
+  });
+
   it("finds a contact by full name ignoring salutation, case and diacritics", async () => {
     const s = setup();
     const person = await s.records.create("Contacts", { First_Name: "Ayşe", Last_Name: "Örnek" });

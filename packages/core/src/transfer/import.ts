@@ -451,7 +451,8 @@ async function matching(
   module: string,
   field: string,
   value: string | number,
-  comparator: "equal" | "contains" = "equal",
+  /** Whether every match counts; otherwise more than one is all that has to be known. */
+  every = false,
 ): Promise<readonly RecordData[]> {
   if (field === "id") {
     try {
@@ -462,14 +463,17 @@ async function matching(
     }
   }
   const view = await definitionOf(records, module).view;
-  return (
-    await records.list(module, {
+  const found: RecordData[] = [];
+  for (let page = 1; ; page++) {
+    const { records: matches, moreRecords } = await records.list(module, {
       viewId: view.id,
-      page: 1,
+      page,
       perPage: 100,
-      filters: { field, comparator, value },
-    })
-  ).records;
+      filters: { field, comparator: "equal", value },
+    });
+    found.push(...matches);
+    if (!every || !moreRecords || !matches.length) return found;
+  }
 }
 class RowError extends Error {
   constructor(
@@ -806,7 +810,7 @@ async function convert(
       const name = metadata && nameFieldOf(metadata);
       if (name) {
         try {
-          const found = await matching(records, module, name.apiName, raw);
+          const found = await matching(records, module, name.apiName, raw, Boolean(narrow));
           const matches = found.length
             ? found
             : await fuzzyByName(records, module, name.apiName, raw);
