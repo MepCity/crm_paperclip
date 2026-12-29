@@ -276,6 +276,28 @@ describe("expandRecurrence", () => {
       ).toEqual(["2027-05-31T09:00", "2027-07-31T09:00", "2027-08-31T09:00", "2027-09-30T09:00"]);
     });
 
+    it("counts the dates of a stored series that had passed before it was made", () => {
+      const made = (rrule: string, storedOccurrences: string[], day: string) =>
+        expandRecurrence({
+          rrule,
+          start: "2027-01-31T00:00",
+          windowStart: "2027-01-01T00:00",
+          windowEnd: "2028-12-01T00:00",
+          storedOccurrences,
+          missed: (wall) => wall < day,
+        }).map((wall) => wall.slice(5, 10));
+      const all = ["01-31", "02-28", "03-31", "04-30"];
+      expect(made("FREQ=MONTHLY;COUNT=4", ["2027-03-31T00:00"], "2027-03-01")).toEqual(all);
+      expect(made("FREQ=MONTHLY;COUNT=4", ["2027-04-30T00:00"], "2027-04-01")).toEqual(all);
+      // February was still to come and has no date: the series is older than that rule.
+      expect(
+        made("FREQ=MONTHLY;COUNT=4", ["2027-01-31T00:00", "2027-05-31T00:00"], "2027-01-31"),
+      ).toEqual(["01-31", "05-31", "06-30", "07-31"]);
+      expect(
+        made("FREQ=MONTHLY;BYMONTHDAY=31;BYSETPOS=1;COUNT=4", ["2027-05-31T00:00"], "2027-04-01"),
+      ).toEqual(["01-31", "03-31", "05-31", "07-31"]);
+    });
+
     it("handles BYMONTHDAY=-1 (last day of each month)", () => {
       const result = expandRecurrence({
         rrule: "FREQ=MONTHLY;BYMONTHDAY=-1",
