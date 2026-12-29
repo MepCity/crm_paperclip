@@ -300,7 +300,7 @@ export const withoutDefinitions = (record: RecordData): RecordData =>
       }
     : record;
 
-const outdated = new WeakMap<object, { now: string; columns: ReadonlySet<string> }>();
+const outdated = new WeakMap<object, { now: string; size: number; columns: ReadonlySet<string> }>();
 /**
  * The columns in which some row has a value of another definition than the present one, or of one
  * that nobody wrote down. What went into such a value cannot be told any more.
@@ -314,7 +314,8 @@ export function outdatedColumns(
   if (!rows?.size || !present.length) return new Set();
   const now = JSON.stringify(present);
   const known = outdated.get(rows);
-  if (known?.now === now) return known.columns;
+  // A restored record brings its old rows back.
+  if (known?.now === now && known.size === rows.size) return known.columns;
   const columns = new Set<string>();
   for (const { fields } of rows.values()) {
     const kept = fields[WORKED_OUT] as Readonly<Record<string, string>> | undefined;
@@ -322,7 +323,7 @@ export function outdatedColumns(
       if (kept?.[name] !== definition && fields[name] != null) columns.add(name);
     if (columns.size === present.length) break;
   }
-  outdated.set(rows, { now, columns });
+  outdated.set(rows, { now, size: rows.size, columns });
   return columns;
 }
 
