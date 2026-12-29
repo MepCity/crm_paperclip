@@ -292,26 +292,34 @@ export function componentProblems(definition: ComponentDefinition): ComponentPro
 }
 
 /**
- * Queries that run without a button and build on each other in a circle: they would never come to
- * rest, or each would wait for the first answer of the other.
+ * Queries that build on each other in a circle: those that each ask anew whenever another one has
+ * answered would never come to rest, and those that run when the page opens would each wait for the
+ * first answer of the other. One that waits for neither has its empty value at first and breaks a
+ * circle.
  */
 function loops(queries: readonly ComponentQuery[]): string[] {
-  const heads = new Map(
-    queries
-      .filter(({ run, onLoad }) => run === "auto" || onLoad)
-      .map(({ name, run, params }) => [
+  const circles = (among: readonly ComponentQuery[]) => {
+    const heads = new Map(
+      among.map(({ name, run, params }) => [
         name,
         Object.values(params)
           .flatMap((text) => pathsIn(text).map(([head]) => String(head)))
           // A button that goes on from its own last answer waits for nothing.
           .filter((head) => head !== name || run === "auto"),
       ]),
+    );
+    return [...heads].flatMap(([name, first]) => {
+      const seen = new Set(first);
+      for (const at of seen) for (const next of heads.get(at) ?? []) seen.add(next);
+      return seen.has(name) ? [name] : [];
+    });
+  };
+  const restless = new Set(circles(queries.filter(({ run }) => run === "auto")));
+  // Those wait for a button, so they keep nobody waiting.
+  const waiting = new Set(
+    circles(queries.filter(({ name, onLoad }) => onLoad && !restless.has(name))),
   );
-  return [...heads].flatMap(([name, first]) => {
-    const seen = new Set(first);
-    for (const at of seen) for (const next of heads.get(at) ?? []) seen.add(next);
-    return seen.has(name) ? [name] : [];
-  });
+  return queries.flatMap(({ name }) => (restless.has(name) || waiting.has(name) ? [name] : []));
 }
 
 /** The same text for the same data, whatever order the database keeps its keys in. */

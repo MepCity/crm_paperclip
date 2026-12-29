@@ -3,6 +3,7 @@ import type { QueryResult } from "@crm/core/queries";
 import {
   type ComponentDefinition,
   type ComponentQuery,
+  componentProblems,
   emptyComponent,
 } from "@crm/core/ui-components/model";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -148,6 +149,33 @@ it("tells why an answer failed, and does not run in circles", async () => {
     loading: false,
     failed: { message: "Closed" },
   });
+});
+
+it("asks with the empty value of a query that does not run when the page opens", async () => {
+  const asks = (queries: ComponentQuery[]) => {
+    const asked: [string, Record<string, string>][] = [];
+    const ask = async ({ name }: ComponentQuery, params: Record<string, string>) => {
+      asked.push([name, params]);
+      return answer("Ada");
+    };
+    const definition = component(queries);
+    expect(componentProblems(definition).filter(({ code }) => code === "loop")).toEqual([]);
+    const run = new ComponentRun(definition, {}, ask);
+    run.start();
+    return { run, asked };
+  };
+  const event = { run: "event", onLoad: true } as const;
+  const a = query("a", { ...event, params: { n: "{{ b.count }}" } });
+  const b = query("b", { run: "auto", onLoad: false, params: { n: "{{ a.count }}" } });
+  const two = asks([a, b]);
+  await vi.advanceTimersByTimeAsync(100);
+  expect(two.asked).toEqual([["a", { n: "0" }]]);
+  expect(two.run.snapshot().answers.a?.loading).toBe(false);
+  // Also through others: "a" waits for nothing of "c", which "b" does not pass on yet.
+  const c = query("c", { ...event, params: { n: "{{ a.count }}" } });
+  const three = asks([a, { ...b, params: { n: "{{ c.count }}" } }, c]);
+  await vi.advanceTimersByTimeAsync(100);
+  expect(three.asked.map(([name]) => name)).toEqual(["a", "c"]);
 });
 
 it("always comes to rest, whichever queries build on each other", async () => {

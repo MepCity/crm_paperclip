@@ -47,8 +47,8 @@ export class ComponentRun {
   private readonly circling: ReadonlySet<string>;
   /** Every query one builds on, directly or through others and the rows chosen from them. */
   private readonly below: ReadonlyMap<string, readonly ComponentQuery[]>;
-  /** The ones whose answer it has to wait for. */
-  private readonly awaited: ReadonlyMap<string, readonly ComponentQuery[]>;
+  /** The queries it names itself. */
+  private readonly named: ReadonlyMap<string, readonly ComponentQuery[]>;
   /** The query each table shows. */
   private readonly shownBy: ReadonlyMap<string, ComponentQuery>;
   /** What the query of a table stood on when a row was chosen from it. */
@@ -89,11 +89,8 @@ export class ComponentRun {
     this.below = this.reached((name) =>
       (heads.get(name) ?? []).flatMap((head) => named.get(head) ?? this.shownBy.get(head) ?? []),
     );
-    // A query that a button starts keeps its answer, so nothing waits for what is behind it.
-    const passes = (name: string) => named.get(name)?.run === "auto" && !this.circling.has(name);
-    this.awaited = this.reached(
-      (name) => (heads.get(name) ?? []).flatMap((head) => named.get(head) ?? []),
-      passes,
+    this.named = new Map(
+      [...heads].map(([name, its]) => [name, its.flatMap((head) => named.get(head) ?? [])]),
     );
     this.snap = this.with({
       inputs: this.startValues(),
@@ -175,7 +172,6 @@ export class ComponentRun {
   /** For every query the others that `next` leads to, each of them once. */
   private reached(
     next: (name: string) => readonly ComponentQuery[],
-    passes: (name: string) => boolean = () => true,
   ): ReadonlyMap<string, readonly ComponentQuery[]> {
     return new Map(
       this.definition.queries.map(({ name }) => {
@@ -185,15 +181,30 @@ export class ComponentRun {
           for (const query of next(at)) {
             if (query.name === name || found.has(query)) continue;
             found.add(query);
-            if (passes(query.name)) from.push(query.name);
+            from.push(query.name);
           }
         return [name, [...found]] as const;
       }),
     );
   }
+  /**
+   * Whether a query asks anew when one that it builds on has answered. One that a button starts
+   * keeps its answer, and one that does not run when the page opens has its empty value until
+   * something changes after that: nothing waits for what is behind them.
+   */
+  private passesOn({ name, run, onLoad }: ComponentQuery): boolean {
+    return run === "auto" && !this.circling.has(name) && (onLoad || this.asked.has(name));
+  }
   /** Whether a query this one builds on, directly or through others, has yet to answer. */
   private waits({ name }: ComponentQuery): boolean {
-    return (this.awaited.get(name) ?? []).some((query) => this.snap.answers[query.name]?.loading);
+    const seen = new Set([name]);
+    for (const at of seen)
+      for (const query of this.named.get(at) ?? []) {
+        if (seen.has(query.name)) continue;
+        if (this.snap.answers[query.name]?.loading) return true;
+        if (this.passesOn(query)) seen.add(query.name);
+      }
+    return false;
   }
   /**
    * What the rows of a query stand on: which answer it shows and what it and the queries below it
