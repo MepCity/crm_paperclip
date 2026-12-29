@@ -1,6 +1,13 @@
 import { schema } from "@crm/db";
 import { and, eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
+import {
+  cloneProfile,
+  getAccessSnapshot,
+  listProfiles,
+  putModuleDefaults,
+  updateProfile,
+} from "../access";
 import { addTestFields, fieldBase } from "../customization/test-fields";
 import { fence, InMemoryJobQueue, JobCatalog, type JobHandler, PostgresJobQueue } from "../jobs";
 import { runDueJobs } from "../jobs/testing";
@@ -16,7 +23,7 @@ import {
   systemOrgContext,
   withOrg,
 } from "../tenancy";
-import { addTestMember, createTestOrganization } from "../testing";
+import { addAccessTestMember, addTestMember, createTestOrganization } from "../testing";
 import {
   type ActivityAutomationDeps,
   activityJobDefinitions,
@@ -694,6 +701,107 @@ describe("activity automation", () => {
       expect(await days()).toEqual(["2026-12-10", "2026-12-11", "2026-12-18"]);
     });
 
+    /** A member who may do these things with tasks, and writes with their own rights. */
+    const member = async (tasks: readonly ("view" | "create" | "edit" | "delete")[]) => {
+      const standard = (await listProfiles(ctx)).find(({ kind }) => kind === "standard");
+      const { id, permissions } = await cloneProfile(ctx, {
+        sourceProfileId: standard?.id ?? "",
+        name: `Tasks ${tasks.join()}`,
+      });
+      const { user, ctx: own } = await addAccessTestMember(ctx, { profile: id });
+      const Tasks = { view: true, create: false, edit: false, delete: false };
+      for (const action of tasks) Tasks[action] = true;
+      const modules = { ...permissions.modules, Tasks };
+      await updateProfile(ctx, { profileId: id, permissions: { ...permissions, modules } });
+      const service = createFixtureRecordService(own, {
+        now: () => now,
+        listMemberIds: () => listMemberIds(ctx.orgId),
+        access: () => getAccessSnapshot(own),
+        writeObserver: activityWriteObserver(own, deps),
+      });
+      return { userId: user.id, records: service };
+    };
+    const refused = { code: "permission_denied", messageKey: "seriesNotAllowed" };
+    const WEEKLY = { RRULE: "FREQ=WEEKLY;INTERVAL=1;COUNT=2" };
+
+    it("refuses a changed rule to somebody who may not delete the later ones", async () => {
+      const { userId, records: own } = await member(["view", "create", "edit"]);
+      const saved = await task({ Recurring_Activity: DAILY, Owner: userId });
+      await run();
+      const before = await days();
+      for (const rule of [null, WEEKLY])
+        await expect(
+          own.update("Tasks", saved.id, { Priority: "Low", Recurring_Activity: rule }),
+        ).rejects.toMatchObject(refused);
+      expect(await days()).toEqual(before);
+      const { fields } = await records.get("Tasks", saved.id);
+      expect(fields).toMatchObject({ Recurring_Activity: DAILY });
+      expect(fields.Priority).not.toBe("Low");
+      // The same rule again changes nothing for the others.
+      await own.update("Tasks", saved.id, { Priority: "Low", Recurring_Activity: DAILY });
+    });
+
+    it("refuses a rule to somebody who may not make tasks", async () => {
+      const { userId, records: own } = await member(["view", "edit", "delete"]);
+      const saved = await task({ Owner: userId });
+      await expect(
+        own.update("Tasks", saved.id, { Recurring_Activity: WEEKLY }),
+      ).rejects.toMatchObject(refused);
+    });
+
+    it("changes a rule for somebody who may delete and make the later ones", async () => {
+      const { userId, records: own } = await member(["view", "create", "edit", "delete"]);
+      const saved = await task({ Recurring_Activity: DAILY, Owner: userId });
+      await run();
+      await own.update("Tasks", saved.id, { Recurring_Activity: WEEKLY });
+      await run();
+      expect(await days()).toEqual(["2026-12-10", "2026-12-17"]);
+    });
+
+    it("changes and deletes all later ones or none, and the template with them", async () => {
+      await putModuleDefaults(ctx, { defaults: [{ module: "Tasks", level: "private" }] });
+      const { userId, records: own } = await member(["view", "create", "edit", "delete"]);
+      const saved = await task({ Recurring_Activity: DAILY, Owner: userId, Priority: "High" });
+      await run();
+      const all = await titled("Tasks", "Write offer");
+      // One in the middle belongs to somebody else now.
+      await records.update("Tasks", all[3]?.id ?? "", { Owner: ctx.userId });
+      await own.update("Tasks", saved.id, { Priority: "Low" });
+      const priorities = async () =>
+        (await titled("Tasks", "Write offer")).map(({ fields }) => fields.Priority);
+      await expect(
+        applyToUpcoming(deps, ctx.orgId, own, "Tasks", saved.id, ["Priority"]),
+      ).rejects.toMatchObject(refused);
+      await expect(deleteFromHere(deps, ctx.orgId, own, "Tasks", saved.id)).rejects.toMatchObject(
+        refused,
+      );
+      await expect(
+        own.update("Tasks", saved.id, { Recurring_Activity: null }),
+      ).rejects.toMatchObject(refused);
+      expect(await priorities()).toEqual(["Low", ...Array(5).fill("High")]);
+      at("2026-12-12T08:00:00.000Z");
+      await run();
+      expect((await priorities()).slice(1).every((priority) => priority === "High")).toBe(true);
+      expect((await priorities()).length).toBeGreaterThan(6);
+    });
+
+    it("keeps what two people change in the template at the same time", async () => {
+      const saved = await task({ Recurring_Activity: DAILY, Priority: "High" });
+      await run();
+      await records.update("Tasks", saved.id, { Priority: "Low", Description: "Both" });
+      await Promise.all(
+        ["Priority", "Description"].map((field) =>
+          applyToUpcoming(deps, ctx.orgId, recordsWith(), "Tasks", saved.id, [field]),
+        ),
+      );
+      at("2026-12-13T08:00:00.000Z");
+      await run();
+      expect((await titled("Tasks", "Write offer")).at(-1)?.fields).toMatchObject({
+        Priority: "Low",
+        Description: "Both",
+      });
+    });
+
     it("copies an edit to the later ones and to those still to come, only when asked", async () => {
       await task({ Recurring_Activity: DAILY });
       await run();
@@ -785,6 +893,52 @@ describe("activity automation", () => {
       });
       await applyToUpcoming(deps, ctx.orgId, records, "Events", meeting.id, ["Start_DateTime"]);
       expect((await times())[3]).toEqual(["2026-12-17T12:00:00.000Z", "2026-12-17T13:00:00.000Z"]);
+    });
+
+    it("makes later meetings at the new time of day, and no day twice", async () => {
+      await records.create("Events", {
+        Event_Title: "Daily sync",
+        Meeting_Venue__s: "Client location",
+        Owner: ctx.userId,
+        Start_DateTime: "2026-12-07T06:00:00.000Z",
+        End_DateTime: "2026-12-07T06:30:00.000Z",
+        Recurring_Activity: { RRULE: "FREQ=DAILY;INTERVAL=1" },
+      });
+      await run();
+      const starts = async () =>
+        (await titled("Events", "Daily sync")).map(({ fields }) => fields.Start_DateTime);
+      // The third one is moved, with the later ones; the second is still to come at the old time.
+      const third = (await titled("Events", "Daily sync"))[2]?.id ?? "";
+      await records.update("Events", third, {
+        Start_DateTime: "2026-12-09T08:00:00.000Z",
+        End_DateTime: "2026-12-09T08:30:00.000Z",
+      });
+      await applyToUpcoming(deps, ctx.orgId, records, "Events", third, ["Start_DateTime"]);
+      for (const day of ["07", "08", "09", "10"]) {
+        at(`2026-12-${day}T09:00:00.000Z`);
+        await run();
+      }
+      const made = await starts();
+      expect(made.length).toBeGreaterThan(8);
+      expect(made).toEqual(
+        made.map(
+          (_, index) =>
+            `2026-12-${String(7 + index).padStart(2, "0")}T0${index < 2 ? 6 : 8}:00:00.000Z`,
+        ),
+      );
+    });
+
+    it.each([15, 29])("makes as many monthly tasks as chosen, also on day %s", async (day) => {
+      await task({
+        Due_Date: "2027-01-10",
+        Recurring_Activity: { RRULE: `FREQ=MONTHLY;INTERVAL=1;BYMONTHDAY=${day};COUNT=3` },
+      });
+      await run();
+      expect(await days()).toEqual([
+        "2027-01-10",
+        `2027-01-${day}`,
+        day === 15 ? "2027-02-15" : "2027-02-28",
+      ]);
     });
   });
 });

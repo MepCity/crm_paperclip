@@ -1,5 +1,5 @@
 import type { ActionItem } from "../automation/model";
-import type { RecordData } from "./contract";
+import type { RecordData, RecordInput } from "./contract";
 
 /** A user write on one record. */
 export interface RecordWriteEvent {
@@ -44,6 +44,21 @@ export interface RecordMoves {
   restored: readonly RecordSet[];
 }
 
+/** What the writer may do beyond the write itself; each refuses with the error of doing it. */
+export interface WriterRights {
+  /** Every check of deleting these records, one after another, without deleting them. */
+  assertDeletable(module: string, ids: readonly string[]): Promise<void>;
+  assertCreatable(module: string): Promise<void>;
+}
+
+/** An update that is about to be made. */
+export interface PlannedChange {
+  module: string;
+  ids: readonly string[];
+  input: RecordInput;
+  rights: WriterRights;
+}
+
 export type WriteOrigin = Readonly<Record<string, string | readonly string[]>>;
 
 /**
@@ -65,6 +80,11 @@ export interface RecordWriteObserver {
     operation: "update" | "delete";
     fields?: readonly string[];
   }): Promise<void>;
+  /**
+   * Refuses an update that would make the observer do to other records what the writer may not do
+   * to them. Runs before the write.
+   */
+  assertChange?(change: PlannedChange): Promise<void>;
   /**
    * Work that is a condition of the write (the approval request). Receives all writes, deletes
    * and restores of one commit, in the order of the commits, stores all of its work or none, and must not use the record service: the
@@ -117,6 +137,9 @@ export function combineWriteObservers(
       for (const o of active) {
         await o.assertEditable(input);
       }
+    },
+    async assertChange(change) {
+      for (const o of active) await o.assertChange?.(change);
     },
     afterWrite: (event) =>
       all((o) => (event.quiet && !o.complete ? undefined : o.afterWrite(event))),
