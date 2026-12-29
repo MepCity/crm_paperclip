@@ -41,6 +41,23 @@ export const WIDGET_SDK = `(() => {
         file.size > ${CLIENT_CODE_LIMITS.fileBytes} ? undefined : await file.arrayBuffer(),
       )
     : ask("file", []);
+  // The files go as one piece, and the message says how long each of them is.
+  const write = async (mail) => {
+    const files = mail?.files ?? [];
+    if (!Array.isArray(files) || !files.every((file) => typeof file?.arrayBuffer === "function"))
+      return ask("mail", []);
+    const about = files.map((file) => ({
+      name: String(file.name || "file"),
+      type: String(file.type || ""),
+      size: file.size,
+    }));
+    const size = about.reduce((sum, file) => sum + file.size, 0);
+    return ask(
+      "mail",
+      [{ ...mail, files: about }],
+      size && size <= ${CLIENT_CODE_LIMITS.fileBytes} ? await new Blob(files).arrayBuffer() : undefined,
+    );
+  };
   const receive = ({ data }) => {
     const [text, bytes] = Array.isArray(data) ? data : [data];
     const message = JSON.parse(text);
@@ -91,6 +108,7 @@ export const WIDGET_SDK = `(() => {
     attachFile: (module, id, file) => give("attach", module, id, file),
     uploadFile: (module, field, file) => give("upload", module, field, file),
     getFile: (module, id, fileId) => ask("file", ["get", module, id, fileId]),
+    composeEmail: (mail) => write(mail),
     message: (text, tone = "info") => send({
       type: "message",
       text: String(text).slice(0, ${CLIENT_CODE_LIMITS.textLength}),

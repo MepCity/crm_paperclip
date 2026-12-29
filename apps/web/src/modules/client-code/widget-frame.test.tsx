@@ -12,6 +12,7 @@ const { callAsPerson, fetchWidgetFrame, fileAsPerson } = vi.hoisted(() => ({
 vi.mock("./api", () => ({ callAsPerson, fetchWidgetFrame, fileAsPerson }));
 
 import { WidgetFrame, widgetReader } from "./widget-frame";
+import { WidgetMailContext } from "./widget-mail";
 import { WIDGET_SDK } from "./widget-sdk";
 
 afterEach(cleanup);
@@ -165,12 +166,54 @@ describe("the interface of a widget", () => {
   });
 });
 
+describe("a message of a widget", () => {
+  const sdk = {} as ReturnType<typeof openSdk>;
+  beforeEach(() => void Object.assign(sdk, openSdk()));
+  afterEach(() => sdk.end());
+
+  it("carries its files in one piece", async () => {
+    const files = [
+      new File(["one"], "a.txt", { type: "text/plain" }),
+      new File(["tw"], "b.txt"),
+      new File([], "c.txt"),
+    ];
+    void sdk.crm.composeEmail?.({ to: "a@example.test", subject: "S", text: "T", files });
+    await waitFor(() => expect(sdk.got).toHaveLength(1));
+    expect(sdk.got[0]).toMatchObject({
+      type: "mail",
+      request: [
+        {
+          ...{ to: "a@example.test", subject: "S", text: "T" },
+          files: [
+            { name: "a.txt", type: "text/plain", size: 3 },
+            { name: "b.txt", type: "", size: 2 },
+            { name: "c.txt", type: "", size: 0 },
+          ],
+        },
+      ],
+    });
+    expect(new TextDecoder().decode(sdk.got[0]?.bytes)).toBe("onetw");
+  });
+
+  it("ends nothing when it is wrong or too heavy", async () => {
+    const heavy = new File([new Uint8Array(CLIENT_CODE_LIMITS.fileBytes + 1)], "a.txt");
+    void sdk.crm.composeEmail?.({ files: "a.txt" });
+    void sdk.crm.composeEmail?.({ files: [{}] });
+    void sdk.crm.composeEmail?.({ text: "x".repeat(CLIENT_CODE_LIMITS.messageLength) });
+    void sdk.crm.composeEmail?.({ files: [heavy] });
+    await waitFor(() => expect(sdk.got).toHaveLength(4));
+    expect(sdk.got).not.toContain(null);
+    expect(sdk.got.every((message) => !message?.bytes)).toBe(true);
+  });
+});
+
 describe("the frame of a widget", () => {
   let port: MessagePort | undefined;
   let inside: HTMLIFrameElement;
   const received: { type?: string; id?: string }[] = [];
   const onClose = vi.fn();
   const readRecord = vi.fn(async () => "record");
+  const openMail = vi.fn();
   const OpenRecord = () => useQuery({ queryKey: ["record"], queryFn: readRecord }).data;
 
   beforeEach(async () => {
@@ -205,13 +248,15 @@ describe("the frame of a widget", () => {
     });
     render(
       <QueryClientProvider client={new QueryClient()}>
-        <WidgetFrame
-          orgSlug="acme"
-          widgetId="w1"
-          language="en"
-          place={{ kind: "button", module: "Leads", recordId: "5" }}
-          onClose={onClose}
-        />
+        <WidgetMailContext.Provider value={openMail}>
+          <WidgetFrame
+            orgSlug="acme"
+            widgetId="w1"
+            language="en"
+            place={{ kind: "button", module: "Leads", recordId: "5" }}
+            onClose={onClose}
+          />
+        </WidgetMailContext.Provider>
         <OpenRecord />
       </QueryClientProvider>,
     );
@@ -363,6 +408,39 @@ describe("the frame of a widget", () => {
     ]);
   });
 
+  it("has the page open the compose window and says why it did not", async () => {
+    openMail.mockResolvedValueOnce(null).mockResolvedValueOnce({
+      ...{ code: "mail_sending_closed", text: "serverErrors.messages.mailSendingClosed" },
+    });
+    const request = [{ to: "a@example.test", subject: "S" }];
+    await send({ type: "mail", id: "1", request });
+    await waitFor(() => expect(received).toHaveLength(2));
+    expect(received[1]).toEqual({ id: "1", value: null });
+    expect(openMail).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ recipient: { address: "a@example.test" } }),
+    );
+    await send({ type: "mail", id: "2", request });
+    await send({ type: "mail", id: "3", request: [{ to: "nobody" }] });
+    const files = [{ name: "a.txt", type: "", size: CLIENT_CODE_LIMITS.fileBytes + 1 }];
+    await send({ type: "mail", id: "4", request: [{ files }] });
+    await waitFor(() => expect(received).toHaveLength(5));
+    expect(received.slice(2)).toEqual([
+      {
+        id: "2",
+        error: {
+          code: "mail_sending_closed",
+          message: expect.stringMatching(/^Sending email is switched off/),
+        },
+      },
+      {
+        id: "3",
+        error: { code: "validation", message: expect.stringContaining("not valid") },
+      },
+      { id: "4", error: { code: "file_too_large", message: expect.stringContaining("20 MB") } },
+    ]);
+    expect(openMail).toHaveBeenCalledTimes(2);
+  });
+
   it("makes the page read its records again, and stays open", async () => {
     await waitFor(() => expect(readRecord).toHaveBeenCalledOnce());
     await send({ type: "close", changed: true });
@@ -387,17 +465,20 @@ describe("the frame of a widget", () => {
   });
 });
 
-it("passes a form message only to a blueprint placement", async () => {
+it("passes a form message only to a blueprint placement, and writes no e-mail there", async () => {
   fetchWidgetFrame.mockResolvedValue({
     name: "Form widget",
     address: "https://widget.example.test/",
     sandbox: "allow-scripts",
     internal: false,
   });
+  const answers: object[] = [];
   const channel: { port?: MessagePort } = {};
   const ownPort = () => channel.port;
   const post = vi.fn((_text: string, _origin: string, ports: MessagePort[]) => {
     channel.port = ports[0];
+    ports[0]?.addEventListener("message", ({ data }) => answers.push(JSON.parse(data)));
+    ports[0]?.start();
   });
   const visited = vi.spyOn(HTMLIFrameElement.prototype, "contentWindow", "get").mockReturnValue({
     postMessage: post,
@@ -426,6 +507,12 @@ it("passes a form message only to a blueprint placement", async () => {
         );
       });
       await screen.findByText("Received");
+      await act(async () =>
+        channel.port?.postMessage(JSON.stringify({ type: "mail", id: "1", request: [{}] })),
+      );
+      await waitFor(() =>
+        expect(answers.at(-1)).toMatchObject({ id: "1", error: { code: "not_here" } }),
+      );
       if (kind === "wizard") expect(fill).not.toHaveBeenCalled();
       else expect(fill).toHaveBeenCalledWith({ Subject: "Filled" });
       shown.unmount();

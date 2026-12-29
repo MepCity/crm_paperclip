@@ -181,6 +181,14 @@
     "request": "The request of the widget cannot be read or is too long.",
     "busy": "The widget asked for too much at once. Wait for its answers.",
     "link": "This attachment is a link, so there is no file to read.",
+    "mail": {
+      "notHere": "No email window can be opened on this page.",
+      "click": "An email window opens only when you click in the widget.",
+      "open": "An email window is already open. Close it first.",
+      "notConnected": "No mail account is connected. Connect one under Settings > Channels > Email.",
+      "recipient": "The widget named an email address that is not valid.",
+      "files": "Attach files of up to {max} MB in total."
+    },
     "outside": "This widget comes from {host}. It reads records only with your rights.",
     "frame": "{name} (widget)",
     "versions": "Versions",

@@ -4,13 +4,15 @@ import { CLIENT_CODE_LIMITS } from "@crm/core/client-code/model";
 import type { FieldValue } from "@crm/core/records";
 import { LastRead } from "@crm/core/records/last-read";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { callAsPerson, type FileRequest, fetchWidgetFrame, fileAsPerson } from "./api";
+import type { CallAnswer } from "./frame";
+import { readMail, WidgetMailContext } from "./widget-mail";
 import { widgetShell } from "./widget-shell";
 
 const TONES = ["info", "success", "warning", "danger"] as const;
@@ -34,7 +36,7 @@ const fileSchema: z.ZodType<FileRequest> = z.union([
 ]);
 const messageSchema = z.discriminatedUnion("type", [
   z.strictObject({
-    type: z.enum(["call", "file"]),
+    type: z.enum(["call", "file", "mail"]),
     id: z.string().min(1).max(40),
     // What is wrong in here is an answer to this one request and ends nothing.
     request: z.array(z.unknown()),
@@ -58,7 +60,7 @@ const isBuffer = (value: unknown): value is ArrayBuffer =>
   Object.prototype.toString.call(value) === "[object ArrayBuffer]";
 
 /**
- * Reads what a widget sends: a text, or a text and the bytes of the file it speaks of. Null for the
+ * Reads what a widget sends: a text, or a text and the bytes of the files it speaks of. Null for the
  * first message that breaks the rules.
  */
 export function widgetReader(now: () => number = () => performance.now()) {
@@ -82,7 +84,7 @@ export function widgetReader(now: () => number = () => performance.now()) {
     try {
       const message = messageSchema.safeParse(JSON.parse(text)).data;
       if (!message || !file) return message ?? null;
-      return message.type === "file" && message.request[0] !== "get"
+      return message.type === "mail" || (message.type === "file" && message.request[0] !== "get")
         ? { ...message, bytes: file }
         : null;
     } catch {
@@ -129,10 +131,11 @@ export function WidgetFrame({
   const [ended, setEnded] = useState<MessageKey | null>(null);
   const port = useRef<MessagePort | null>(null);
   const loads = useRef(0);
-  const actions = useRef({ onFormValues, onClose });
+  const openMail = useContext(WidgetMailContext);
+  const actions = useRef({ onFormValues, onClose, openMail });
   useEffect(() => {
-    actions.current = { onFormValues, onClose };
-  }, [onFormValues, onClose]);
+    actions.current = { onFormValues, onClose, openMail };
+  }, [onFormValues, onClose, openMail]);
   useEffect(() => {
     if (place.kind === "wizard")
       port.current?.postMessage(JSON.stringify({ type: "values", values: place.values ?? {} }));
@@ -183,7 +186,8 @@ export function WidgetFrame({
       if (!message) return cut("clientCode.widgets.flood");
       switch (message.type) {
         case "call":
-        case "file": {
+        case "file":
+        case "mail": {
           const { id } = message;
           if (open >= OPEN_CALLS)
             return answer({
@@ -196,7 +200,28 @@ export function WidgetFrame({
             reading += bytes;
             return reading <= CLIENT_CODE_LIMITS.fileBytesAtOnce;
           };
+          const write = async (): Promise<readonly [CallAnswer]> => {
+            const { openMail } = actions.current;
+            const mail = readMail(message.request, message.bytes);
+            const refused =
+              "code" in mail
+                ? mail
+                : openMail
+                  ? await openMail(mail)
+                  : { code: "not_here", text: "clientCode.widgets.mail.notHere" as const };
+            return [
+              refused
+                ? {
+                    error: {
+                      code: refused.code,
+                      message: t(refused.text, { max: CLIENT_CODE_LIMITS.fileBytes / 1_000_000 }),
+                    },
+                  }
+                : { value: null },
+            ];
+          };
           const ask = () => {
+            if (message.type === "mail") return write();
             if (message.type === "call") {
               const request = callSchema.safeParse(message.request).data;
               return (

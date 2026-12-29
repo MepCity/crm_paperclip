@@ -181,6 +181,14 @@
     "request": "Pencere öğesinin isteği okunamadı ya da çok uzun.",
     "busy": "Pencere öğesi aynı anda çok fazla şey istedi. Yanıtları bekleyin.",
     "link": "Bu ek bir bağlantı; okunacak dosyası yok.",
+    "mail": {
+      "notHere": "Bu sayfada e-posta penceresi açılamaz.",
+      "click": "E-posta penceresi yalnızca siz pencere öğesinde bir yere tıkladığınızda açılır.",
+      "open": "Zaten açık bir e-posta penceresi var. Önce onu kapatın.",
+      "notConnected": "Bağlı bir e-posta hesabı yok. Ayarlar > Kanallar > E-posta bölümünden bağlayın.",
+      "recipient": "Pencere öğesinin verdiği e-posta adresi geçerli değil.",
+      "files": "Dosyalar toplamda en fazla {max} MB olabilir."
+    },
     "outside": "Bu pencere öğesi {host} sitesinden gelir. Kayıtları yalnızca sizin yetkilerinizle okur.",
     "frame": "{name} (pencere öğesi)",
     "versions": "Sürümler",

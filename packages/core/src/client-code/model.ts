@@ -29,6 +29,10 @@ export const CLIENT_CODE_LIMITS = {
   /** Files the widgets of one person send or read in a minute, checked by the server. */
   filesPerMinute: 30,
   textLength: 1_000,
+  /** A message a widget prepares for the compose window; its files together weigh `fileBytes`. */
+  mailSubjectLength: 998,
+  mailTextLength: 50_000,
+  mailFiles: 30,
   resources: 200,
   resourceBytes: 5 * 1024 ** 2,
   resourceVersions: 10,

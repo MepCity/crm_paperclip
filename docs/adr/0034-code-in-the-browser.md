@@ -116,7 +116,7 @@ runs the site can read what the people who open the widget can read.
 
 **The interface** is one channel, handed over once when the frame has loaded. A frame that goes to
 another page loses it. A widget can read what it is shown on, ask for records as above, add and read
-files, ask for its height, show a message and close its window. The same limits apply, and
+files, open the compose window, ask for its height, show a message and close its window. The same limits apply, and
 twenty requests may wait at once; breaking the rules closes the channel and the page shows why.
 
 | Call | Does |
@@ -127,6 +127,7 @@ twenty requests may wait at once; breaking the rules closes the channel and the 
 | `crm.attachFile(module, id, file)` | adds a file to the attachments of a record; gives `{ id, name, size }` |
 | `crm.uploadFile(module, field, file)` | uploads a file for a file or image field; gives what `create` and `update` take in its list |
 | `crm.getFile(module, id, fileId)` | a `File`: one that a field of the record holds, or one of its attachments |
+| `crm.composeEmail({ to, subject, text, files })` | opens the compose window of the record page, filled in (see "E-mail") |
 | `crm.message(text, tone)`, `crm.resize(height)` | a message on the page; the height of the frame |
 | `crm.close(changed)` | closes the window; `true` makes the page read its records again |
 
@@ -210,6 +211,28 @@ storage and the history, and reads as for every other way out to somebody else's
 | Bytes a widget sends in 10 s; above it the channel closes | 100 MB |
 | Bytes of files read and not handed over yet; above it the call is refused | 100 MB |
 | Files of one person per minute, checked by the server | 30 |
+
+**E-mail.** A widget cannot send. `composeEmail` opens the ordinary compose window over the record
+page, and the person reads, changes and sends the message, or closes it. The sender policy, the
+right of the profile, the setting for sending, the trial address, drafts and the outbox are
+therefore the ones that hold for every message, and the server asks all of them again on Send.
+
+- All four parts are optional. `to` is one address or a list; without it the window has the
+  recipient it always has for that record. A name beside an address is dropped, because it could
+  pretend to be somebody else. `text` is plain text: markup is shown as written, and hidden
+  characters are removed. `files` are `File` objects of the types a person may attach; the server
+  looks into them as for a file attached by hand.
+- The call answers when the window is open, or rejects with a `code` and a sentence for the person:
+  `mail_sending_closed`, `permission_denied`, `record_locked`, `mail_not_connected`, `not_here`,
+  `busy` (a window is open), `click_needed`, `file_too_large`, `validation` or `invalid_request`.
+  Nothing is stored then.
+- It opens only on the page of a record, and only within a few seconds of a click or key of the
+  person. A browser that cannot tell is left with the rule of one window at a time.
+- The widget learns from an answer whether the person can write from here at all. It does not learn
+  the sender, the trial address, what the person changed, or whether the message was sent. We could
+  tell the last, but it is the person's own act, and the history of the record has it.
+- One message: 30 files, 20 MB together, 50,000 characters of text, 998 of the subject and 100
+  recipients.
 
 **Places.** A widget has one type: web tab, card on the record page, button on the record page, or
 card on the home page. The two on the record page name their module. A widget a web tab shows cannot
