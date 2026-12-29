@@ -236,7 +236,7 @@ it("uses an email template instead of the two texts, and back", async () => {
   await user.type(screen.getByLabelText("Subject"), "Hi");
   await user.selectOptions(screen.getByLabelText("Email template"), "Welcome");
   expect(screen.queryByLabelText("Subject")).toBeNull();
-  expect(screen.getByText(/records this email as not sent/)).toBeTruthy();
+  expect(screen.getByText(/If this email cannot be sent/)).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "Save" }));
   const action = () => vi.mocked(actions.saveWorkflowRule).mock.lastCall?.[1];
   expect(action()).toMatchObject({
