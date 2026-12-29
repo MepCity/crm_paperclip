@@ -1741,9 +1741,12 @@ export function createFixtureRecordService(
       addressFields,
       (module) => {
         if (module !== "DealHistory") return historyOf(module);
-        const { parent, followed } = stageHistoryDetails(bundleFor("Deals").metadata.fields);
+        const { parent, followed, gathered } = stageHistoryDetails(
+          bundleFor("Deals").metadata.fields,
+        );
         return {
           parent,
+          gathered,
           value: "Stage",
           sources: new Map(followed.map(({ name, field }) => [name, field.apiName])),
         };

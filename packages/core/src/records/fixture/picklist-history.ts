@@ -9,6 +9,7 @@ import {
   HISTORY_PARENT,
   STAGE_HISTORY_COLUMNS,
 } from "../picklist-history";
+import { gatheredFrom } from "../rollup";
 import { sameValue } from "../same-value";
 import type { FixtureModuleStore } from "./hooks";
 import { linkedTo } from "./list-query";
@@ -181,6 +182,13 @@ function buildHistoryBundle(definition: Definition, parentFields: readonly Field
   ];
   const names = fields.map(({ apiName }) => apiName);
   const sources = new Map(followed.map(({ field, name }) => [name, field.apiName]));
+  const gathered = gatheredFrom(parentFields, definition.parent);
+  const modules = new Map(
+    followed.flatMap(({ field, name }) => {
+      const from = gathered.get(field.apiName);
+      return from ? [[name, from] as const] : [];
+    }),
+  );
   sources.set(valueName, value);
   sources.set(HISTORY_MOVED_TO, value);
   sources.set(HISTORY_DAYS, value);
@@ -192,6 +200,8 @@ function buildHistoryBundle(definition: Definition, parentFields: readonly Field
     followed,
     currency,
     sources,
+    /** The columns that hold what records of other modules came to, with those modules. */
+    gathered: modules,
     bundle: {
       readOnly: true,
       childModule: true,

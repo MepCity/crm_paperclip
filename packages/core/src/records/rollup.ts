@@ -108,6 +108,22 @@ export function rollupDependents(
   return hiddenWithFormulas(rollups, fields, module);
 }
 
+/** The modules whose records went into the value of a field, directly or through formulas. */
+export function gatheredFrom(
+  fields: readonly FieldDefinition[],
+  module: string,
+): ReadonlyMap<string, readonly string[]> {
+  const byModule = new Map<string, Set<string>>();
+  for (const { apiName, rollup } of fields)
+    if (rollup && !rollup.subform)
+      byModule.set(rollup.module, (byModule.get(rollup.module) ?? new Set()).add(apiName));
+  const found = new Map<string, string[]>();
+  for (const [source, rollups] of byModule)
+    for (const name of hiddenWithFormulas(rollups, fields, module))
+      found.set(name, [...(found.get(name) ?? []), source]);
+  return found;
+}
+
 /** Whether the rollup of a module still has everything it reads in the other module. */
 export function rollupFits(
   field: Pick<FieldDefinition, "dataType" | "rollup">,
