@@ -1,8 +1,10 @@
 import type { OrgContext } from "@crm/core";
 import type { ReadableRecord } from "@crm/core/audit-log";
 import { isAppError } from "@crm/core/errors";
-import { readableReportName } from "@/lib/definitions/reports";
+import { canViewFeature } from "@/lib/access/settings-gate";
+import { listReportItems } from "@/lib/definitions/reports";
 import { getRecordService } from "@/lib/records";
+import { currentReportId } from "@/modules/reports/ready-made";
 import { recordName } from "@/server/record-name";
 
 /**
@@ -11,11 +13,16 @@ import { recordName } from "@/server/record-name";
  */
 export function auditedRecord(ctx: OrgContext): ReadableRecord {
   const records = getRecordService(ctx);
+  let reports: ReturnType<typeof listReportItems> | undefined;
   return async (module, id) => {
     // Only the ids of records are numbers.
     if (!/^\d+$/.test(id)) {
-      const name = await readableReportName(ctx, id);
-      return name === null ? null : { name, fields: {} };
+      // As the page of the report decides, which is asked once for all entries.
+      reports ??= canViewFeature(ctx, "reports").then((may) => (may ? listReportItems(ctx) : []));
+      const report = (await reports).find(
+        (item) => item.id === currentReportId(id) && !item.deleted,
+      );
+      return report ? { name: report.name, fields: {} } : null;
     }
     try {
       const record = await records.get(module, id);

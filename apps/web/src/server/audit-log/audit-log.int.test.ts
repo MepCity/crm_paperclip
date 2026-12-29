@@ -377,6 +377,12 @@ describe("audit log", () => {
     const names = (await entries({ limit: 50 }, reader.ctx)).map(({ targetName }) => targetName);
     expect(names).toContain("Every one of Contacts");
     expect(names).not.toContain("Every one of Leads");
+    // The page of a report opens with the right to view reports only.
+    permissions.features.reports.view = false;
+    await updateProfile(org.ctx, { profileId: clone.id, permissions });
+    const now = await requireOrgContext(reader.headers, org.ctx.orgSlug);
+    const denied = (await entries({ limit: 50 }, now)).map(({ targetName }) => targetName);
+    expect(denied).not.toContain("Every one of Contacts");
   });
 
   it("stays inside the organization and closed to members without the right", async () => {
