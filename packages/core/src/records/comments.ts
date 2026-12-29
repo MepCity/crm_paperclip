@@ -9,8 +9,13 @@ export interface RecordComment {
   text: string;
 }
 
-export const isCommentList = (field: Pick<FieldDefinition, "apiName" | "acceptsJsonArray">) =>
-  field.apiName === "Comments" && field.acceptsJsonArray === true;
+/**
+ * A system field of any module, known by its name like `Tag` and `Owner`; stored layouts have no
+ * other mark. A field that an administrator makes is never a list of texts.
+ */
+export const isCommentList = (
+  field: Pick<FieldDefinition, "apiName" | "dataType" | "acceptsJsonArray">,
+) => field.apiName === "Comments" && field.dataType === "text" && field.acceptsJsonArray === true;
 
 export function recordComments(value: FieldValue | undefined): RecordComment[] {
   if (!Array.isArray(value)) return [];

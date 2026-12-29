@@ -154,6 +154,7 @@ export function getRecordService(
     uploadedFiles: (ids, forImport) => uploadedRecordFiles(ctx, ids, forImport),
     listRoleIds: async () => (await listRoleNames(ctx)).map((role) => role.id),
     listProfileIds: async () => (await listProfiles(ctx)).map((profile) => profile.id),
+    userNames: () => userNameMap(ctx),
     listGroupIds: async () => (await audienceChoices(ctx)).group.map((group) => group.id),
     outside: outsideRecordFilters(ctx),
     writeObserver: recordWriteObserver(ctx, automation ? undefined : QUIET, rules),
@@ -188,6 +189,7 @@ export function getRecordLinks(ctx: OrgContext): RecordLinkService {
     schema: getCustomizationCoordinator(),
     access: () => getAccessSnapshot(ctx),
     listMemberIds: async () => (await listMembers(ctx)).map((member) => member.userId),
+    userNames: () => userNameMap(ctx),
     writeObserver: recordWriteObserver(ctx),
   }).links;
 }

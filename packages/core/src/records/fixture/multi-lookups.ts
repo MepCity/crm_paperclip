@@ -1,6 +1,6 @@
 import { errorText, NotFoundError, ValidationError } from "../../errors";
 import type { RecordAccessChecker } from "../access-policy";
-import type { FieldDefinition, FieldValue, RecordData, RecordInput, SortSpec } from "../contract";
+import type { FieldDefinition, FieldValue, RecordData, RecordInput } from "../contract";
 import {
   isMultiLookup,
   type LinkedList,
@@ -10,7 +10,7 @@ import {
   storedLinks,
 } from "../multi-lookup";
 import type { RecordLinkPage, RecordLinkQuery } from "../record-links";
-import { firstRecords, type NameKey } from "./query";
+import { checkPaging, type LinkedRows } from "./link-service";
 
 type Fields = Readonly<Record<string, FieldValue>>;
 /** Whether a record is there, and not deleted or in the recycle bin. */
@@ -105,13 +105,6 @@ export function assertOneDirection(
 
 interface Dependencies {
   fields: (module: string) => readonly FieldDefinition[];
-  nameKey: (module: string) => NameKey | undefined;
-  /** Whether stored values are in the same order as those the caller sees. */
-  sortsAsStored: (
-    module: string,
-    field: string,
-    access: RecordAccessChecker | undefined,
-  ) => boolean;
   /** Modules the organization changed; only they can hold such a field. */
   modules: () => readonly string[];
   access: () => Promise<RecordAccessChecker | undefined>;
@@ -119,13 +112,7 @@ interface Dependencies {
   record: (module: string, id: string) => RecordData;
   /** Stored rows of a module that name a record in a field. */
   namedIn: (module: string, field: string, parent: string, id: string) => readonly RecordData[];
-  readable: (module: string, record: RecordData) => boolean;
-  search: (
-    module: string,
-    text: string | undefined,
-  ) => ((record: RecordData) => boolean) | undefined;
-  /** The record as the caller sees it. */
-  shown: (module: string, record: RecordData) => RecordData;
+  lists: LinkedRows;
   /** Writes a field of several records in one step. */
   write: (
     module: string,
@@ -134,8 +121,6 @@ interface Dependencies {
     change: (record: RecordData) => FieldValue,
   ) => Promise<void>;
 }
-
-const MAX_PER_PAGE = 100;
 
 /** The related list that a multi-select lookup puts on the pages of the records it names. */
 export function fixtureLinkedLists(deps: Dependencies) {
@@ -229,42 +214,14 @@ export function fixtureLinkedLists(deps: Dependencies) {
       access?.assert(module, deps.record(module, id).fields, "read");
       const { holder, field } = definition(module, name, access);
       deps.assertModuleView(access, holder);
-      if (![page, perPage].every((n) => Number.isSafeInteger(n) && n > 0) || perPage > MAX_PER_PAGE)
-        throw new ValidationError({
-          page: [errorText("positivePaging", "Choose positive integer paging values.")],
-        });
+      checkPaging(page, perPage);
       if (sort) access?.assertCriteria(holder, undefined, sort);
-      const found = deps.search(holder, search);
       const rows = deps
         .namedIn(holder, field.apiName, module, id)
-        .filter((row) => deps.readable(holder, row) && (!found || found(row)));
-      // The newest record first, like every list without an order of its own.
-      const last = rows.length - (page - 1) * perPage;
-      const show = (row: RecordData) => deps.shown(holder, row);
-      const inOrder = (asked: SortSpec) => {
-        const stored = deps.sortsAsStored(holder, asked.field, access);
-        const first = firstRecords(
-          stored ? rows : rows.map(show),
-          asked,
-          new Map(deps.fields(holder).map((one) => [one.apiName, one])),
-          page * perPage,
-          deps.nameKey(holder),
-        ).slice((page - 1) * perPage);
-        return stored ? first.map(show) : first;
-      };
-      const records = sort
-        ? inOrder(sort)
-        : rows
-            .slice(Math.max(0, last - perPage), Math.max(0, last))
-            .reverse()
-            .map(show);
-      return structuredClone({
-        records,
-        total: rows.length,
-        page,
-        perPage,
-        moreRecords: last > perPage,
-      });
+        .filter(deps.lists.readable(holder, search))
+        // The newest record first, like every list without an order of its own.
+        .reverse();
+      return deps.lists.page(holder, rows, { page, perPage, ...(sort ? { sort } : {}) });
     },
     add(module: string, id: string, name: string, relatedIds: readonly string[]): Promise<number> {
       return change(module, id, name, relatedIds, (record, field) => {

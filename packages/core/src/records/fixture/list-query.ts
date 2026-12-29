@@ -395,6 +395,11 @@ export class FoundRecords {
     return found;
   }
 
+  /** The same records without what was worked out of them, for an order of another kind. */
+  apart(): FoundRecords {
+    return new FoundRecords(this.rows, this.read);
+  }
+
   get size(): number {
     return this.rows.length;
   }

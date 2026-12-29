@@ -905,8 +905,8 @@ function compareDecimal(left: string, right: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
-type SortKey = string | number | boolean | null;
-/** Another text to go by for the name of a person; undefined keeps the value itself. */
+type SortKey = string | number | bigint | boolean | null;
+/** Another text to go by for the name of a person or user; undefined keeps the value itself. */
 export type NameKey = (field: string, record: RecordData) => string | undefined;
 /** Checks the order that is asked for; answers how a value is compared, or undefined for the id. */
 function sortKeys(
@@ -920,8 +920,22 @@ function sortKeys(
   const field = fields.get(sort.field);
   if (!field || !isSortable(field))
     throw new ValidationError({ sort: [errorText("unknownSort", "Unknown sort field or order.")] });
+  // The options have an order of their own; a value that is no option any more follows them.
+  const places =
+    field.dataType === "picklist" && field.picklist && !field.alphabetical
+      ? new Map(field.picklist.map(({ storedValue }, index) => [storedValue, index]))
+      : undefined;
+  const texts =
+    field.dataType === "picklist" && field.alphabetical
+      ? new Map(field.picklist?.map((option) => [option.storedValue, option.displayValue]))
+      : undefined;
   const normalize = (value: FieldValue): SortKey => {
     if (value === null || value === "") return null;
+    if (places) return places.get(String(value)) ?? places.size;
+    if (texts) return texts.get(String(value)) ?? String(value);
+    // Kept as text because it can be longer than a number.
+    if (field.dataType === "bigint" && typeof value === "string")
+      return /^-?\d+$/.test(value) ? BigInt(value) : null;
     if (typeof value === "object") {
       if (!("id" in value)) return null;
       return field.dataType === "lookup"

@@ -206,7 +206,7 @@ import { roundMoneyTwoDecimals } from "../rounding";
 import { sameValue } from "../same-value";
 import { SEGMENT_FIELDS } from "../segmentation";
 import { sharerAccess } from "../sharer-access";
-import { isSortable } from "../sortable";
+import { type SortedField, sortedField } from "../sortable";
 import { isSubform, subformColumns, subformRows } from "../subform";
 import {
   canSummarizeAmount,
@@ -288,7 +288,7 @@ import { type FixtureHistoryOperation, historyBatch } from "./history-write";
 import type { FixtureHookContext, FixtureModuleStore } from "./hooks";
 import { createFixtureKanbanViews } from "./kanban-views";
 import { LINK_CAPS_KEY, linkCap, minLevel, settleLinkCaps } from "./link-caps";
-import { fixtureLinkService } from "./link-service";
+import { fixtureLinkService, type LinkedRows } from "./link-service";
 import { convertLinks, linkedIds, linkHistory, mergeLinks, revertLinks } from "./links";
 import {
   candidatesFor,
@@ -346,6 +346,7 @@ import {
   DEFAULT_LIST_SORT,
   listSearchMatcher,
   matches,
+  type NameKey,
   sortById,
   sortRecords,
   validateCriteria,
@@ -665,7 +666,7 @@ export interface FixtureRecordServiceOptions extends FixtureHistoryPermissions {
   listProfileIds?: () => Promise<readonly string[]>;
   /** The organization's group ids; a record is shared only with groups that exist. */
   listGroupIds?: () => Promise<readonly string[]>;
-  /** User id → name (former members included), for the recycle bin's "Deleted By". */
+  /** User id → name (former members included): the order by an owner, and who deleted a record. */
   userNames?: () => Promise<ReadonlyMap<string, string>>;
   /** Opening hours and absences; defaults to the installed application's, then to plain ones. */
   bookingCalendar?: (from: Date) => Promise<BookingCalendar>;
@@ -1526,7 +1527,12 @@ export function createFixtureRecordService(
       Object.fromEntries(
         Object.entries(settings).flatMap(([listId, setting]) => {
           const { module } = setting;
-          if (!hasModule(state.made, module) || (access && !access.can(module, "view"))) return [];
+          const history = historyDefinition(module);
+          if (
+            !(hasModule(state.made, module) || history) ||
+            (access && !access.canView(history?.parent ?? module))
+          )
+            return [];
           const bundle = bundleFor(module);
           const hidden = access?.hiddenFields(module);
           if (
@@ -1581,14 +1587,17 @@ export function createFixtureRecordService(
       ...(relatedListSorts
         ? {
             // An order by a field that the reader does not see, or only its mask, would give it away.
-            relatedListSorts: known(relatedListSorts, (sort, active) => {
-              const field = active.get(sort.field);
-              return field &&
-                isSortable(field) &&
-                !access?.hiddenFields(sort.module).has(sort.field)
+            relatedListSorts: known(relatedListSorts, (sort, active) =>
+              sortedField(sort.module, sort.field, (name) => {
+                if (access && name !== sort.module && !access.canView(name)) return undefined;
+                const hidden = access?.hiddenFields(name);
+                const fields =
+                  name === sort.module ? [...active.values()] : bundleFor(name).metadata.fields;
+                return fields.filter(({ apiName }) => !hidden?.has(apiName));
+              })
                 ? sort
-                : undefined;
-            }),
+                : undefined,
+            ),
           }
         : {}),
     };
@@ -3281,6 +3290,15 @@ export function createFixtureRecordService(
   /** What a full name is sorted by for this reader; undefined where the text itself counts. */
   const nameKey = (module: string) =>
     ctx.format ? personSortKey(state, module, ctx.format.nameSort) : undefined;
+  /** What an order by `field` goes by where that is not the value itself. */
+  const orderNames = async (
+    module: string,
+    field: FieldDefinition | undefined,
+  ): Promise<NameKey | undefined> => {
+    const names = field?.dataType === "ownerlookup" ? await options?.userNames?.() : undefined;
+    if (!names) return nameKey(module);
+    return (name, { fields }) => names.get(String(fields[name]));
+  };
   /** The fields `names` of a stored record as `resolveRead` gives them, without the others. */
   const partReader = (module: string, part: RecordPart, now: Date) => {
     const bundle = bundleFor(module);
@@ -3335,7 +3353,8 @@ export function createFixtureRecordService(
   ): Promise<RecordData[]> => {
     const acc = await accessFor();
     const plain = sortsAsStored(module, sort.field, acc);
-    const turn = () => found.page(sort, query, fields, plain, nameKey(module));
+    const names = await orderNames(module, fields.get(sort.field));
+    const turn = () => found.page(sort, query, fields, plain, names);
     if (plain || !found.unread(sort.field)) return turn();
     const needed = acc?.hiddenFields(module).has(sort.field)
       ? undefined
@@ -3348,6 +3367,41 @@ export function createFixtureRecordService(
     return throughAll(found.size, async (pause) => {
       await found.prepare(sort.field, once, pause);
       return turn();
+    });
+  };
+  /** `pageOf` for an order by a field of the record that a lookup leads to. */
+  const joinedPageOf = async (
+    found: FoundRecords,
+    sort: SortSpec,
+    { field, through }: SortedField & Required<Pick<SortedField, "through">>,
+    query: Pick<ListQuery, "page" | "perPage">,
+    now: Date,
+  ): Promise<RecordData[]> => {
+    const { lookup, module } = through;
+    const part = partFor(bundleFor(module), module, [field.apiName]);
+    const read = part
+      ? partReader(module, part, now)
+      : (record: RecordData) => resolveRead(module, record, now);
+    const names = await orderNames(module, field);
+    const readable = linkedRows.readable(module);
+    const known = new Map<string, FieldValue>();
+    const linkedValue = (id: string): FieldValue => {
+      const target = moduleStore(module).records.get(id);
+      if (!target || !readable(target)) return null;
+      const record = read(target);
+      return names?.(field.apiName, record) || (record.fields[field.apiName] ?? null);
+    };
+    const linked = ({ id, fields }: RecordData): RecordData => {
+      const link = fields[lookup];
+      const target = isJsonObject(link) && typeof link.id === "string" ? link.id : undefined;
+      if (target !== undefined && !known.has(target)) known.set(target, linkedValue(target));
+      return { id, fields: { [sort.field]: target ? (known.get(target) ?? null) : null } };
+    };
+    const rows = found.apart();
+    return throughAll(rows.size, async (pause) => {
+      await rows.prepare(sort.field, linked, pause);
+      const fields = new Map([[sort.field, { ...field, apiName: sort.field }]]);
+      return rows.page(sort, query, fields, false);
     });
   };
   /**
@@ -4037,6 +4091,57 @@ export function createFixtureRecordService(
       state.links = links;
     },
   };
+  /**
+   * The record with every mask that its reader meets, also those that they may lift: a list of
+   * linked records is a screen, and a program has none to lift (ADR 0053).
+   */
+  const covered = (module: string, record: RecordData): RecordData => {
+    const masks = reader?.shownMasks(module);
+    return masks?.size ? { ...record, fields: withMasks(record.fields, masks) } : record;
+  };
+  /** What every list of linked records does with the rows that its links lead to. */
+  const linkedRows: LinkedRows = {
+    readable(module, search) {
+      const hidden = reader?.hiddenFields(module);
+      const found = listSearchMatcher(
+        search,
+        bundleFor(module).searchFields.filter((name) => !hidden?.has(name)),
+      );
+      return (record) =>
+        options?.canReadRecord?.(module, record.id) !== false &&
+        reader?.visible(module, record.fields) !== false &&
+        (!found || found(record));
+    },
+    async page(module, rows, { page, perPage, sort }) {
+      const now = clock();
+      const show = (stored: RecordData) => {
+        const record = resolveRead(module, stored, now);
+        return reader ? reader.project(module, record) : record;
+      };
+      const start = (page - 1) * perPage;
+      const fields = new Map(
+        bundleFor(module).metadata.fields.map((field) => [field.apiName, field]),
+      );
+      // Found and put in order by the real values, like every list.
+      const records = sort
+        ? await pageOf(
+            module,
+            FoundRecords.stored(rows, show),
+            sort,
+            { page, perPage },
+            fields,
+            now,
+          )
+        : rows.slice(start, start + perPage).map(show);
+      return copy({
+        records: records.map((record) => covered(module, record)),
+        total: rows.length,
+        page,
+        perPage,
+        moreRecords: start + perPage < rows.length,
+      });
+    },
+  };
   const links = fixtureLinkService({
     userId: ctx.userId,
     now: clock,
@@ -4045,9 +4150,8 @@ export function createFixtureRecordService(
     nameField: (module) => bundleFor(module).displayNameField,
     access: accessFor,
     assertModuleView,
-    rows: (module, search) => matching(module, { viewId: "", search }, false),
-    fields: (module) => bundleFor(module).metadata.fields,
-    nameKey,
+    covered,
+    lists: linkedRows,
     assertWritable: (module, record) => assertWritable(module, record, "link"),
     assertUnlocked: (module, ids) => assertUnlocked(module, ids, "update"),
     atomic,
@@ -4388,25 +4492,12 @@ export function createFixtureRecordService(
 
   const linkedLists = fixtureLinkedLists({
     fields: (module) => bundleFor(module).metadata.fields,
-    nameKey,
-    sortsAsStored,
     modules: () => schema.metadata.customizedModules(ctx.orgId),
     access: accessFor,
     assertModuleView,
     record: recordFor,
     namedIn,
-    readable: (module, record) =>
-      options?.canReadRecord?.(module, record.id) !== false &&
-      reader?.visible(module, record.fields) !== false,
-    search: (module, text) =>
-      listSearchMatcher(
-        text,
-        bundleFor(module).searchFields.filter((name) => !reader?.hiddenFields(module).has(name)),
-      ),
-    shown: (module, record) => {
-      const shown = resolveRead(module, record);
-      return reader ? reader.project(module, shown) : shown;
-    },
+    lists: linkedRows,
     async write(module, ids, field, change) {
       assertModuleWritable(module);
       if (reader?.readOnlyFields(module).has(field.apiName))
@@ -6347,7 +6438,20 @@ export function createFixtureRecordService(
         throw new ValidationError({
           sort: [errorText("unknownSort", "Unknown sort field or order.")],
         });
-      if (!byRelevance) viewAcc?.assertCriteria(module, undefined, applied);
+      const joined = sortedField(module, applied.field, (name) =>
+        viewAcc && name !== module && !viewAcc.canView(name)
+          ? undefined
+          : bundleFor(name).metadata.fields,
+      );
+      const { through } = joined ?? {};
+      if (through) {
+        viewAcc?.assertCriteria(module, undefined, { ...applied, field: through.lookup });
+        const { apiName } = joined?.field ?? {};
+        viewAcc?.assertCriteria(through.module, undefined, {
+          ...applied,
+          field: apiName ?? "",
+        });
+      } else if (!byRelevance) viewAcc?.assertCriteria(module, undefined, applied);
       const found = await findRecords(module, query, true, now);
       const hidden = viewAcc?.hiddenFields(module);
       const nameField = bundle.displayNameField;
@@ -6363,7 +6467,9 @@ export function createFixtureRecordService(
             !hidden?.has("Modified_Time"),
             query,
           )
-        : await pageOf(module, found, applied, query, fieldMap, now);
+        : joined && through
+          ? await joinedPageOf(found, applied, { ...joined, through }, query, now)
+          : await pageOf(module, found, applied, query, fieldMap, now);
       const activities = query.includeActivitySummary
         ? linkedActivities(module, now, viewAcc)
         : undefined;
@@ -6429,7 +6535,8 @@ export function createFixtureRecordService(
         if (wait) await wait;
       }
       const fields = new Map(bundle.metadata.fields.map((field) => [field.apiName, field]));
-      const ordered = sortRecords(rows, sort, fields, nameKey(module));
+      const names = await orderNames(module, fields.get(sort.field));
+      const ordered = sortRecords(rows, sort, fields, names);
       return {
         total: ordered.length,
         async *[Symbol.asyncIterator]() {
@@ -6483,7 +6590,7 @@ export function createFixtureRecordService(
           query.viewId !== undefined,
         )
       ).filter((record) => options?.canReadRecord?.(module, record.id) !== false);
-      return sortRecords(rows, order, known)
+      return sortRecords(rows, order, known, await orderNames(module, known.get(order.field)))
         .slice(0, query.limit)
         .map((record) => ({
           id: record.id,

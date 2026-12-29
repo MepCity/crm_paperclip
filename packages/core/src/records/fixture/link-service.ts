@@ -1,15 +1,16 @@
 import { errorText, isAppError, NotFoundError, ValidationError } from "../../errors";
 import type { RecordAccessChecker } from "../access-policy";
-import type { FieldDefinition, ModuleRecordReference, RecordData } from "../contract";
+import type { ModuleRecordReference, RecordData } from "../contract";
 import {
   type ConnectedRecord,
   isConnectedModule,
   linkRelation,
+  type RecordLinkPage,
+  type RecordLinkQuery,
   type RecordLinkService,
 } from "../record-links";
 import type { FixtureHistoryOperation } from "./history-write";
 import { connectionsOf, linkedIds, linkKey, type RecordLink, type RecordLinks } from "./links";
-import { type NameKey, sortRecords } from "./query";
 
 interface Dependencies {
   userId: string;
@@ -20,20 +21,31 @@ interface Dependencies {
   nameField: (module: string) => string;
   access: () => Promise<RecordAccessChecker | undefined>;
   assertModuleView: (access: RecordAccessChecker | undefined, module: string) => void;
-  /** Readable rows of a module as the caller sees them. */
-  rows: (module: string, search: string | undefined) => Promise<readonly RecordData[]>;
-  fields: (module: string) => readonly FieldDefinition[];
-  nameKey: (module: string) => NameKey | undefined;
+  /** The record with the masks its reader has not lifted. */
+  covered: (module: string, record: RecordData) => RecordData;
+  lists: LinkedRows;
   /** The locks every other write of the record respects. */
   assertWritable: (module: string, record: RecordData) => void;
   assertUnlocked: (module: string, ids: readonly string[]) => Promise<void>;
   atomic: <T>(operation: FixtureHistoryOperation, write: () => T) => T | Promise<T>;
 }
 
+/** What every list of linked records does with the stored rows that its links lead to. */
+export interface LinkedRows {
+  /** Whether the reader may see a row, and whether it fits the search. */
+  readable: (module: string, search?: string) => (record: RecordData) => boolean;
+  /** One page as the reader sees it, in the order that is asked for or as the rows stand. */
+  page: (
+    module: string,
+    rows: readonly RecordData[],
+    query: Required<Pick<RecordLinkQuery, "page" | "perPage">> & Pick<RecordLinkQuery, "sort">,
+  ) => Promise<RecordLinkPage>;
+}
+
 const MAX_PER_PAGE = 100;
 const MAX_IDS = 500;
 
-const checkPaging = (page: number, perPage: number) => {
+export const checkPaging = (page: number, perPage: number) => {
   if (
     !Number.isSafeInteger(page) ||
     page < 1 ||
@@ -193,7 +205,10 @@ export function fixtureLinkService(deps: Dependencies): RecordLinkService {
         const stored = existing(() => deps.record(ref.module, ref.id));
         if (!stored || access?.visible(ref.module, stored.fields) === false) return [];
         seen.add(key);
-        const { fields } = access ? access.project(ref.module, stored) : stored;
+        const { fields } = deps.covered(
+          ref.module,
+          access ? access.project(ref.module, stored) : stored,
+        );
         const name = fields[deps.nameField(ref.module)];
         return [
           {
@@ -231,26 +246,12 @@ export function fixtureLinkService(deps: Dependencies): RecordLinkService {
       deps.assertModuleView(access, related);
       if (sort) access?.assertCriteria(related, undefined, sort);
       const ids = linkedIds(deps.links.get(), module, id, related);
-      const rows = ids.length
-        ? new Map((await deps.rows(related, search?.trim() || undefined)).map((r) => [r.id, r]))
-        : new Map<string, RecordData>();
-      const found = ids.flatMap((relatedId) => rows.get(relatedId) ?? []);
-      const start = (page - 1) * perPage;
-      const records = sort
-        ? sortRecords(
-            found,
-            sort,
-            new Map(deps.fields(related).map((field) => [field.apiName, field])),
-            deps.nameKey(related),
-          )
-        : found;
-      return structuredClone({
-        records: records.slice(start, start + perPage),
-        total: records.length,
-        page,
-        perPage,
-        moreRecords: start + perPage < records.length,
+      const readable = deps.lists.readable(related, search);
+      const rows = ids.flatMap((relatedId) => {
+        const stored = existing(() => deps.record(related, relatedId));
+        return stored && readable(stored) ? [stored] : [];
       });
+      return deps.lists.page(related, rows, { page, perPage, ...(sort ? { sort } : {}) });
     },
     async add(module, id, related, relatedIds) {
       return put(module, await pairs(module, id, related, relatedIds));

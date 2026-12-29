@@ -5,6 +5,7 @@ import {
   buildAccessSnapshot,
   standardPermissions,
 } from "../access";
+import { addTestFields, fieldBase } from "../customization/test-fields";
 import { ForbiddenError, ValidationError } from "../errors";
 import { maskedAccess } from "../masking/access";
 import { coveredRecords } from "../masking/cover";
@@ -194,6 +195,49 @@ describe("reading a masked field", () => {
     });
     expect(sorted.records.map((row) => row.id)).toEqual([id]);
     expect(open(sorted)).toEqual([]);
+  });
+
+  it("covers every list of linked records until the mask is lifted", async () => {
+    const links = {
+      ...{ ...fieldBase, massUpdate: false, acceptsJsonArray: true },
+      ...{ apiName: "Partners", label: "Partners", dataType: "multiselectlookup" as const },
+      ...{ lookup: { module: "Accounts" }, relatedLabel: "Leads of" },
+    };
+    await addTestFields({ ...ctxFor("owner"), role: "admin" }, "Leads", [links]);
+    const lead = await system.create("Leads", {
+      ...{ Last_Name: "L", Company: "L", Phone: PHONE, Annual_Revenue: REVENUE },
+    });
+    const product = await system.create("Products", { Product_Name: "Gizli", Unit_Price: REVENUE });
+    const account = await system.create("Accounts", { Account_Name: "A", Annual_Revenue: REVENUE });
+    const list = "Leads.Partners";
+    await system.links.add("Leads", lead.id, "Products", [product.id]);
+    await system.links.add("Accounts", account.id, list, [lead.id]);
+    await system.links.connect("Leads", lead.id, [{ module: "Products", id: product.id }]);
+    const name = { Product_Name: rule("text") };
+    const settings = {
+      ...masking,
+      fields: { ...masking.fields, Products: { ...masking.fields.Products, ...name } },
+    };
+    const linksOf = (options: Options, ways: readonly "api"[] = []) => {
+      const snapshot = maskedAccess(snapshotFor("viewer", { ...options, settings }), ways);
+      return createFixtureRecordService(ctxFor("viewer"), { access: async () => snapshot }).links;
+    };
+    const answers = (service: ReturnType<typeof linksOf>) =>
+      Promise.all([
+        service.list("Leads", lead.id, "Products"),
+        service.list("Leads", lead.id, "Products", { sort: { field: "Unit_Price", order: "asc" } }),
+        service.list("Accounts", account.id, list),
+        service.list("Accounts", account.id, list, { sort: { field: "Phone", order: "asc" } }),
+        service.connections("Leads", lead.id),
+      ]);
+    for (const page of await answers(linksOf({ profile: "trusted" }))) {
+      expect(page.total).toBe(1);
+      expect(open(page)).toEqual([]);
+      expect(JSON.stringify(page)).not.toContain("Gizli");
+    }
+    // A program has no screen to lift a mask on.
+    for (const page of await answers(linksOf({ profile: "trusted" }, ["api"])))
+      expect(JSON.stringify(page)).toMatch(/Gizli|7008919/);
   });
 
   it("tells a screen that the field is masked and gives it no kind to calculate with", async () => {
