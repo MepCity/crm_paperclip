@@ -231,6 +231,28 @@ describe("iCalendar files", () => {
     ).toEqual(["2027-01-31T01:00", "2027-03-31T01:00"]);
   });
 
+  it("repeats across a date change only on the days the file means", () => {
+    const rule = (start: string, repeat: string) =>
+      parseIcs(wrap(event(`DTSTART:${start}`, `RRULE:${repeat}`)), "Europe/Istanbul")[0]?.rule;
+    // 22:00 UTC is 01:00 of the next day in Istanbul.
+    for (const named of [
+      "FREQ=MONTHLY;BYDAY=2MO;COUNT=3",
+      "FREQ=MONTHLY;BYMONTHDAY=11;COUNT=3",
+      "FREQ=WEEKLY;BYDAY=MO",
+      "FREQ=WEEKLY;BYDAY=MO,TU;COUNT=4",
+    ])
+      expect(rule("20270111T220000Z", named)).toBeNull();
+    // The day after the 30th is not the same day of every month.
+    expect(rule("20270130T220000Z", "FREQ=MONTHLY")).toBeNull();
+    expect(rule("20270228T220000Z", "FREQ=YEARLY")).toBeNull();
+    for (const same of ["FREQ=DAILY;COUNT=1000", "FREQ=WEEKLY;COUNT=4", "FREQ=MONTHLY;COUNT=9"])
+      expect(rule("20270111T220000Z", same)).toBe(same);
+    expect(rule("20270111T220000Z", "FREQ=YEARLY;BYMONTH=1;BYMONTHDAY=11")).toBe("FREQ=YEARLY");
+    expect(rule("20270111T220000Z", "FREQ=WEEKLY;UNTIL=20270201T220000Z")).toBe(
+      "FREQ=WEEKLY;UNTIL=20270202",
+    );
+  });
+
   it("does not cut an emoji in two where a long line is folded", () => {
     for (let lead = 60; lead < 72; lead++) {
       const title = `${"a".repeat(lead)}🎉🎉 İstanbul`;
