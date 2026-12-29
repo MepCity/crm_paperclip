@@ -6,6 +6,7 @@ import { contentWidth, PAPER, SPACES } from "./model";
 import { blank, filled, hexColor, htmlContent, LINE_HEIGHT, PT, ruler } from "./pdf-html";
 import {
   canSplitProductRow,
+  PAGE_COUNT,
   PRODUCT_NOTE_COLOR,
   type PrintBlock,
   type PrintDocument,
@@ -322,28 +323,46 @@ export async function writePdf(document: PrintDocument, images: PdfImages): Prom
   }
   const running = document.headerOn === "all";
   const [above, below] = await Promise.all([running ? height(header) : 0, height(footer)]);
-  return make
-    .createPdf({
-      ...shared,
-      pageMargins: [left, top + above, right, bottom + below],
-      info: { title: document.title },
-      language: document.language,
-      content: [
-        ...(running ? [] : writer.blocks(numbered(header, 1, 1))),
-        ...writer.blocks(body),
-        // A file without any content would have no page.
-        { text: "", fontSize: 1 },
-      ],
-      header: (number, count) =>
-        running && header.length > 0
-          ? { stack: writer.blocks(numbered(header, number, count)), margin: [left, top, right, 0] }
-          : null,
-      footer: (number, count) =>
-        footer.length > 0 && (document.footerOn === "all" || number === count)
-          ? { stack: writer.blocks(numbered(footer, number, count)), margin: [left, 0, right, 0] }
-          : null,
-    })
-    .getBuffer();
+  /** The file, with the number of pages it came to. */
+  async function written(expected: number) {
+    let pages = 0;
+    const bytes = await make
+      .createPdf({
+        ...shared,
+        pageMargins: [left, top + above, right, bottom + below],
+        info: { title: document.title },
+        language: document.language,
+        content: [
+          ...(running ? [] : writer.blocks(numbered(header, 1, expected))),
+          ...writer.blocks(body),
+          // A file without any content would have no page.
+          { text: "", fontSize: 1 },
+        ],
+        header: (number, count) => {
+          pages = count;
+          return running && header.length > 0
+            ? {
+                stack: writer.blocks(numbered(header, number, count)),
+                margin: [left, top, right, 0],
+              }
+            : null;
+        },
+        footer: (number, count) =>
+          footer.length > 0 && (document.footerOn === "all" || number === count)
+            ? { stack: writer.blocks(numbered(footer, number, count)), margin: [left, 0, right, 0] }
+            : null,
+      })
+      .getBuffer();
+    return { bytes, pages };
+  }
+  let file = await written(1);
+  // A header that stands in the text itself is set before the pages are counted.
+  if (!running && JSON.stringify(header).includes(PAGE_COUNT))
+    for (let expected = 1, turn = 0; turn < 3 && file.pages !== expected; turn++) {
+      expected = file.pages;
+      file = await written(expected);
+    }
+  return file.bytes;
 }
 
 const PIXELS_MAX = 40_000_000;

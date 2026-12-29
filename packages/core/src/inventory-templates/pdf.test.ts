@@ -24,8 +24,9 @@ const print = (part: Partial<PrintDocument>): PrintDocument => ({
   ...part,
 });
 
-/** Text of every page: fonts are embedded as subsets, so glyphs are read through their own map. */
-async function pages(document: PrintDocument, images = new Map()): Promise<string[]> {
+type Written = { text: string; font: string };
+/** What every page says and with which font: embedded subsets have a map of glyphs of their own. */
+async function writing(document: PrintDocument, images = new Map()): Promise<Written[][]> {
   const file = (await writePdf(document, images)).toString("latin1");
   const objects = new Map(
     [...file.matchAll(/(\d+) 0 obj\n([\s\S]*?)endobj/g)].map(([, id, body]) => [id, body ?? ""]),
@@ -35,6 +36,7 @@ async function pages(document: PrintDocument, images = new Map()): Promise<strin
     return bytes ? inflateSync(Buffer.from(bytes, "latin1")).toString("latin1") : "";
   };
   const maps = new Map<string, string[]>();
+  const fonts = new Map<string, string>();
   for (const body of objects.values()) {
     for (const [, name = "", font] of body.matchAll(/\/(F\d+) (\d+) 0 R/g)) {
       const [, map] = /\/ToUnicode (\d+)/.exec(objects.get(font) ?? "") ?? [];
@@ -43,23 +45,30 @@ async function pages(document: PrintDocument, images = new Map()): Promise<strin
         for (const [, hex = ""] of list.matchAll(/<([0-9a-f ]*)>/gi))
           glyphs.push(Buffer.from(hex.replaceAll(" ", ""), "hex").swap16().toString("utf16le"));
       maps.set(name, glyphs);
+      fonts.set(name, /\/BaseFont \/(\S+)/.exec(objects.get(font) ?? "")?.[1] ?? "");
     }
   }
   return [...objects.values()]
     .filter((body) => /\/Type \/Page\n/.test(body))
     .map((body) => {
       let font: string[] = [];
-      let out = "";
+      const out: Written[] = [];
       const content = stream(/\/Contents (\d+)/.exec(body)?.[1]);
       for (const [, name, codes] of content.matchAll(/\/(F\d+) [\d.]+ Tf|\[([^\]]*)\] TJ/g)) {
-        if (name) font = maps.get(name) ?? [];
+        if (name) {
+          font = maps.get(name) ?? [];
+          out.push({ text: "", font: fonts.get(name) ?? "" });
+        }
+        const run = out.at(-1) ?? { text: "" };
         for (const [, hex = ""] of (codes ?? "").matchAll(/<([0-9a-f]+)>/g))
           for (let at = 0; at < hex.length; at += 4)
-            out += font[Number.parseInt(hex.slice(at, at + 4), 16)] ?? "";
+            run.text += font[Number.parseInt(hex.slice(at, at + 4), 16)] ?? "";
       }
       return out;
     });
 }
+const pages = async (...input: Parameters<typeof writing>): Promise<string[]> =>
+  (await writing(...input)).map((page) => page.map(({ text }) => text).join(""));
 
 describe("the PDF of a template", () => {
   it("bolds just the product name and carries the whole description across pages", async () => {
@@ -97,6 +106,31 @@ describe("the PDF of a template", () => {
     expect(all.at(-1)).toContain("Son satırSonraki ürün0 TL");
     expect(all.map((page) => page.replace("ÜrünTutar", "")).join("")).toContain(word);
     expect(all.join("").match(/Ayrıntı/g)).toHaveLength(221);
+    const runs = (await writing(document)).flat();
+    const fontsOf = (part: string) =>
+      new Set(runs.filter(({ text }) => text.includes(part)).map(({ font }) => font));
+    const [bold] = fontsOf("Parça");
+    expect(fontsOf("Parça").size).toBe(1);
+    expect(bold).toMatch(/bold|medium/i);
+    for (const plain of ["İlk", "Ayrıntı", "Sonraki"]) {
+      expect(fontsOf(plain).size).toBe(1);
+      expect(fontsOf(plain)).not.toContain(bold);
+    }
+  });
+
+  it.each(["all", "first"] as const)("counts all pages in a header on %s", async (headerOn) => {
+    const all = await pages(
+      print({
+        headerOn,
+        header: [{ ...look, type: "text", html: `<p>${PAGE_NUMBER}/${PAGE_COUNT}.</p>` }],
+        body: [text("<p>Satır</p>".repeat(700))],
+      }),
+    );
+    expect(all.length).toBeGreaterThan(9);
+    all.forEach((page, at) => {
+      if (headerOn === "all" || at === 0) expect(page).toContain(`${at + 1}/${all.length}.`);
+      else expect(page).not.toContain("/");
+    });
   });
 
   it("writes Turkish letters and signs of currencies", async () => {
