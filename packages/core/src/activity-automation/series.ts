@@ -34,6 +34,8 @@ const clock = (deps: ActivityAutomationDeps) => deps.now?.() ?? new Date();
 function relativeReminder(fields: Readonly<Fields>, timeZone: string): FieldValue {
   const alarm = parseAlarm(fields.Remind_At);
   const due = fields.Due_Date;
+  // In its full form, so that a later one goes off at the same time as this one.
+  if (alarm?.trigger.kind === "days") return alarmValue(alarm);
   if (alarm?.trigger.kind !== "at" || typeof due !== "string") return fields.Remind_At ?? null;
   const wall = wallTimeOf(new Date(alarm.trigger.instant), timeZone);
   const days = Math.round(
@@ -77,6 +79,7 @@ export function occurrenceFields(
   if (series.recordModule === "Tasks") {
     fields.Due_Date = wall.slice(0, 10);
     fields.Status = "Not Started";
+    if (template.Remind_At) fields.Remind_At = relativeReminder(fields, timeZone);
     return fields;
   }
   const duration = durationMs(template.Start_DateTime, template.End_DateTime);

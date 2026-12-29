@@ -150,6 +150,22 @@ describe("activity automation", () => {
       expect(await inbox()).toEqual([]);
     });
 
+    it("reminds at the hour that was entered, also when it was written without its zero", async () => {
+      const short = { ALARM: "FREQ=NONE;ACTION=POPUP;TRIGGER=-P1D;TIME=7:45" };
+      const made = await task({ Subject: "Made", Remind_At: short });
+      const edited = await task({ Subject: "Edited", Remind_At: REMIND });
+      await records.update("Tasks", edited.id, { Remind_At: short });
+      const full = { ALARM: "FREQ=NONE;ACTION=POPUP;TRIGGER=-P1D;TIME=07:45" };
+      for (const { id } of [made, edited])
+        expect((await records.get("Tasks", id)).fields.Remind_At).toEqual(full);
+      at("2026-12-09T04:44:59.000Z");
+      await run();
+      expect(await inbox()).toEqual([]);
+      at("2026-12-09T04:45:00.000Z");
+      await run();
+      expect((await inbox()).map((item) => item.subject.title).sort()).toEqual(["Edited", "Made"]);
+    });
+
     it("follows the record: moved, completed, removed and deleted reminders stay silent", async () => {
       const moved = await task({ Subject: "Moved", Remind_At: REMIND });
       const completed = await task({ Subject: "Completed", Remind_At: REMIND });
