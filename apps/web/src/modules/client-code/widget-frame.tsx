@@ -2,14 +2,17 @@
 
 import { CLIENT_CODE_LIMITS } from "@crm/core/client-code/model";
 import type { FieldValue } from "@crm/core/records";
+import { LastRead } from "@crm/core/records/last-read";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
-import { callAsPerson, fetchWidgetFrame } from "./api";
+import { callAsPerson, type FileRequest, fetchWidgetFrame, fileAsPerson } from "./api";
+import type { CallAnswer } from "./frame";
+import { readMail, WidgetMailContext } from "./widget-mail";
 import { widgetShell } from "./widget-shell";
 
 const TONES = ["info", "success", "warning", "danger"] as const;
@@ -18,11 +21,25 @@ const WINDOW_MS = 10_000;
 /** Requests of one widget the server has not answered yet. */
 const OPEN_CALLS = 20;
 
+const name = z.string().min(1).max(CLIENT_CODE_LIMITS.nameLength);
+const callSchema = z.array(z.unknown()).min(1).max(5);
+const about = z.strictObject({ name: z.string().min(1).max(255), type: z.string().max(200) });
+const fileSchema: z.ZodType<FileRequest> = z.union([
+  z.tuple([z.literal("attach"), name, name, about]),
+  z.tuple([
+    z.literal("upload"),
+    name,
+    z.string().min(1).max(CLIENT_CODE_LIMITS.fieldPathLength),
+    about,
+  ]),
+  z.tuple([z.literal("get"), name, name, name]),
+]);
 const messageSchema = z.discriminatedUnion("type", [
   z.strictObject({
-    type: z.literal("call"),
+    type: z.enum(["call", "file", "mail"]),
     id: z.string().min(1).max(40),
-    request: z.array(z.unknown()).min(1).max(4),
+    // What is wrong in here is an answer to this one request and ends nothing.
+    request: z.array(z.unknown()),
   }),
   z.strictObject({
     type: z.literal("message"),
@@ -33,28 +50,43 @@ const messageSchema = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("close"), changed: z.boolean() }),
   z.strictObject({
     type: z.literal("form"),
-    values: z
-      .record(z.string().min(1).max(100), z.json())
-      .refine((values) => Object.keys(values).length <= 50),
+    values: z.record(name, z.json()).refine((values) => Object.keys(values).length <= 50),
   }),
 ]);
-export type WidgetMessage = z.infer<typeof messageSchema>;
+export type WidgetMessage = z.infer<typeof messageSchema> & { bytes?: ArrayBuffer };
 
-/** Reads what a widget sends; null for the first message that breaks the rules. */
+/** What came through a channel may have been made in another realm; a copy cannot carry a false tag. */
+const isBuffer = (value: unknown): value is ArrayBuffer =>
+  Object.prototype.toString.call(value) === "[object ArrayBuffer]";
+
+/**
+ * Reads what a widget sends: a text, or a text and the bytes of the files it speaks of. Null for the
+ * first message that breaks the rules.
+ */
 export function widgetReader(now: () => number = () => performance.now()) {
-  let arrivals: number[] = [];
+  let arrivals: { at: number; size: number }[] = [];
   return (data: unknown): WidgetMessage | null => {
     const at = now();
-    arrivals = arrivals.filter((one) => at - one < WINDOW_MS);
-    arrivals.push(at);
+    // The length comes first: a list can claim billions of places.
+    if (Array.isArray(data) && data.length !== 1 && data.length !== 2) return null;
+    const [text, bytes]: unknown[] = Array.isArray(data) ? data : [data];
+    const file = isBuffer(bytes) ? bytes : undefined;
+    arrivals = arrivals.filter((one) => at - one.at < WINDOW_MS);
+    arrivals.push({ at, size: file?.byteLength ?? 0 });
     if (
       arrivals.length > CLIENT_CODE_LIMITS.messages ||
-      typeof data !== "string" ||
-      data.length > CLIENT_CODE_LIMITS.messageLength
+      arrivals.reduce((sum, { size }) => sum + size, 0) > CLIENT_CODE_LIMITS.fileBytesAtOnce ||
+      typeof text !== "string" ||
+      text.length > CLIENT_CODE_LIMITS.messageLength ||
+      bytes !== file
     )
       return null;
     try {
-      return messageSchema.safeParse(JSON.parse(data)).data ?? null;
+      const message = messageSchema.safeParse(JSON.parse(text)).data;
+      if (!message || !file) return message ?? null;
+      return message.type === "mail" || (message.type === "file" && message.request[0] !== "get")
+        ? { ...message, bytes: file }
+        : null;
     } catch {
       return null;
     }
@@ -99,10 +131,11 @@ export function WidgetFrame({
   const [ended, setEnded] = useState<MessageKey | null>(null);
   const port = useRef<MessagePort | null>(null);
   const loads = useRef(0);
-  const actions = useRef({ onFormValues, onClose });
+  const openMail = useContext(WidgetMailContext);
+  const actions = useRef({ onFormValues, onClose, openMail });
   useEffect(() => {
-    actions.current = { onFormValues, onClose };
-  }, [onFormValues, onClose]);
+    actions.current = { onFormValues, onClose, openMail };
+  }, [onFormValues, onClose, openMail]);
   useEffect(() => {
     if (place.kind === "wizard")
       port.current?.postMessage(JSON.stringify({ type: "values", values: place.values ?? {} }));
@@ -138,27 +171,95 @@ export function WidgetFrame({
     const { port1, port2 } = new MessageChannel();
     port.current = port1;
     const read = widgetReader();
+    const lastRead = new LastRead();
     let open = 0;
-    const answer = (body: object) =>
-      port.current === port1 && port1.postMessage(JSON.stringify(body));
+    /** Bytes of files that were read and not handed over yet. */
+    let reading = 0;
+    const answer = (body: object, bytes?: ArrayBuffer) => {
+      if (port.current !== port1) return;
+      const text = JSON.stringify(body);
+      if (bytes) port1.postMessage([text, bytes], [bytes]);
+      else port1.postMessage(text);
+    };
     port1.onmessage = ({ data }) => {
       const message = read(data);
       if (!message) return cut("clientCode.widgets.flood");
       switch (message.type) {
-        case "call": {
+        case "call":
+        case "file":
+        case "mail": {
           const { id } = message;
           if (open >= OPEN_CALLS)
             return answer({
               id,
-              error: { code: "busy", message: t("clientCode.texts.calls") },
+              error: { code: "busy", message: t("clientCode.widgets.busy") },
+            });
+          let weight = 0;
+          const weigh = (bytes: number) => {
+            weight += bytes;
+            reading += bytes;
+            return reading <= CLIENT_CODE_LIMITS.fileBytesAtOnce;
+          };
+          const write = async (): Promise<readonly [CallAnswer]> => {
+            const { openMail } = actions.current;
+            const mail = readMail(message.request, message.bytes);
+            const refused =
+              "code" in mail
+                ? mail
+                : openMail
+                  ? await openMail(mail)
+                  : { code: "not_here", text: "clientCode.widgets.mail.notHere" as const };
+            return [
+              refused
+                ? {
+                    error: {
+                      code: refused.code,
+                      message: t(refused.text, { max: CLIENT_CODE_LIMITS.fileBytes / 1_000_000 }),
+                    },
+                  }
+                : { value: null },
+            ];
+          };
+          const ask = () => {
+            if (message.type === "mail") return write();
+            if (message.type === "call") {
+              const request = callSchema.safeParse(message.request).data;
+              return (
+                request &&
+                lastRead
+                  .ask(request, (asked) =>
+                    callAsPerson(orgSlug, { kind: "widget", id: widgetId }, asked),
+                  )
+                  .then((result) => [result] as const)
+              );
+            }
+            const request = fileSchema.safeParse(message.request).data;
+            const texts = {
+              size: t("recordUi.files.tooLarge", { max: CLIENT_CODE_LIMITS.fileBytes / 1_000_000 }),
+              type: t("recordUi.attachments.unsupportedType"),
+              link: t("clientCode.widgets.link"),
+              busy: t("clientCode.widgets.busy"),
+              failed: t("recordUi.files.failed"),
+            };
+            return request && fileAsPerson(orgSlug, widgetId, request, message.bytes, texts, weigh);
+          };
+          const asked = ask();
+          if (!asked)
+            return answer({
+              id,
+              error: { code: "invalid_request", message: t("clientCode.widgets.request") },
             });
           open++;
-          void callAsPerson(orgSlug, { kind: "widget", id: widgetId }, message.request).then(
-            (result) => {
+          const broken = [
+            { error: { code: "internal", message: t("clientCode.texts.failed") } },
+          ] satisfies Awaited<typeof asked>;
+          void asked
+            .catch(() => broken)
+            .then(([result, bytes]: Awaited<typeof asked>) => {
               open--;
-              answer({ id, ...result });
-            },
-          );
+              reading -= weight;
+              answer({ id, ...result }, bytes);
+            });
           return;
         }
         case "message":
@@ -178,7 +279,11 @@ export function WidgetFrame({
           if (place.kind === "blueprint") actions.current.onFormValues?.(message.values);
           return;
         case "close":
-          if (message.changed) void queryClient.invalidateQueries();
+          // The widget stays as it is: a new address would open it once more.
+          if (message.changed)
+            void queryClient.invalidateQueries({
+              predicate: ({ queryKey }) => queryKey[0] !== "widget-frame",
+            });
           actions.current.onClose?.();
       }
     };

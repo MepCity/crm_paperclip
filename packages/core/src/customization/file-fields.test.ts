@@ -5,8 +5,10 @@ import type { RecordInput } from "../records/contract";
 import { conversionFits } from "../records/conversion-fit";
 import type { RecordFile } from "../records/files";
 import { createFixtureRecordService } from "../records/fixture";
+import { fixtureCustomizationPort } from "../records/fixture/metadata-projection";
 import type { SubformRow } from "../records/subform";
 import type { OrgContext } from "../tenancy/types";
+import { CustomizationService } from "./service";
 import { addTestFields, fieldBase, type NewField, retireTestField } from "./test-fields";
 
 const org = (orgId: string, userId = "rep", role: OrgContext["role"] = "admin"): OrgContext => ({
@@ -123,6 +125,31 @@ describe("image and file fields", () => {
     ]);
   });
 
+  it("take no new file while they hold the lowered number or more", async () => {
+    const { ctx, service } = await setup("files-lowered");
+    const id = await account(service, "One", { Papers: ids("p1", "p2") });
+    const { fields, revision } = await service.getModuleProjection("Accounts");
+    const fieldId = fields.find((field) => field.apiName === "Papers")?.id ?? "";
+    await new CustomizationService(ctx, fixtureCustomizationPort(), true).execute(
+      "Accounts",
+      {
+        expectedRevision: revision,
+        command: { type: "field.patch", fieldId, properties: { upload: { maxFiles: 1 } } },
+      },
+      ["field.patch"],
+    );
+    const save = (...names: string[]) =>
+      errorsOf(service.update("Accounts", id, { Papers: ids(...names) }));
+    const full = { Papers: ["At most 1 files are possible."] };
+    expect(await save("p1", "p3")).toEqual(full);
+    expect(await save("p1", "p2", "p3")).toEqual(full);
+    expect(await save("p2", "p1")).toEqual({});
+    expect(await save("p2")).toEqual({});
+    expect(await save("p2", "p3")).toEqual(full);
+    expect(await save("p3")).toEqual({});
+    expect((await service.get("Accounts", id)).fields.Papers).toEqual([paper("p3")]);
+  });
+
   it("go along with a clone, a merge and a record that comes back from the bin", async () => {
     const { service, stranger } = await setup("files-copies");
     const id = await account(service, "One", { Papers: ids("p1") });
@@ -187,6 +214,78 @@ describe("image and file fields", () => {
     expect((await service.get("Accounts", id)).fields.Papers).toEqual([paper("p1")]);
   });
 
+  it("are not taken out of a hidden field by their id, on any way into a record", async () => {
+    // The real form of an id, by which the records that hold a file are found.
+    const [p1, p2, p3, fresh] = [1, 2, 3, 4].map(
+      (n) => `file-00000000-0000-4000-8000-00000000000${n}`,
+    ) as [string, string, string, string];
+    const { ctx } = await setup("files-taken");
+    const service = createFixtureRecordService(ctx, uploaded(paper(p1), paper(p2), paper(p3)));
+    await addTestFields(ctx, "Accounts", [files("Secret", "fileupload", 2)]);
+    await addTestFields(ctx, "Leads", [
+      files("Secret", "fileupload", 2),
+      files("Papers", "fileupload", 2),
+    ]);
+    const id = await account(service, "One", { Secret: ids(p1), Papers: ids(p2) });
+    const other = await account(service, "Two", { Secret: ids(p3) });
+    const lead = await service.create("Leads", {
+      ...{ Last_Name: "L", Company: "C", Secret: ids(p1) },
+    });
+    const data: AccessData = {
+      ...{ orgId: ctx.orgId, userId: "rep", version: 1, groupMembers: [], rules: [] },
+      fieldRows: ["Accounts", "Leads"].map((module) => ({
+        ...{ module, field: "Secret", access: "hidden" as const },
+      })),
+      defaults: ["Accounts", "Leads", "Contacts", "Deals"].map((module) => ({
+        ...{ module, level: "public_read_write_delete" as const },
+      })),
+      profile: { id: "p", kind: "standard", permissions: standardPermissions() },
+      roles: [{ id: "r", name: "R", parentRoleId: null, shareWithPeers: false }],
+      members: [{ userId: "rep", roleId: "r", profileId: "p" }],
+    };
+    const gone = ["This file no longer exists. Upload it again."];
+    // Once as somebody else, once as the one who uploaded the files at first.
+    for (const known of [[], [paper(p1), paper(p2), paper(p3), paper(fresh)]]) {
+      const limited = createFixtureRecordService(ctx, {
+        access: async () => buildAccessSnapshot(data),
+        ...uploaded(...known),
+      });
+      const taken = ids(p1);
+      const tries: (() => Promise<unknown>)[] = [
+        () => limited.update("Accounts", id, { Papers: taken }),
+        () => limited.update("Accounts", id, { Papers: taken }, { seen: { Papers: ids(p2) } }),
+        () => limited.update("Accounts", other, { Papers: taken }),
+        () => limited.create("Accounts", { Account_Name: "New", Papers: taken }),
+        () => limited.create("Accounts", { Account_Name: "New", Papers: taken }, { cloneFrom: id }),
+        () =>
+          limited.merge("Accounts", {
+            ...{ masterId: other, duplicateIds: [id], values: { Papers: taken } },
+          }),
+        () =>
+          limited.convertLead(lead.id, {
+            account: { create: { Papers: taken } },
+            contact: { create: {} },
+          }),
+      ];
+      for (const [index, attempt] of tries.entries())
+        expect([index, await errorsOf(attempt())]).toEqual([index, { Papers: gone }]);
+      expect(
+        await errorsOf(
+          limited.update("Accounts", id, { Costs: [{ Item: "a", Receipt: taken }] as never }),
+        ),
+      ).toEqual({ "Costs[0].Receipt": gone });
+      expect(await limited.ownFile(p1)).toBeUndefined();
+      // What they see they may go on using, and what is new too.
+      await limited.update("Accounts", id, { Costs: [{ Item: "a", Receipt: ids(p2) }] as never });
+      if (known.length) {
+        await limited.update("Accounts", id, { Papers: ids(p2, fresh) });
+        expect(await limited.ownFile(fresh)).toEqual(paper(fresh));
+        await limited.update("Accounts", other, { Papers: ids(fresh) });
+      }
+    }
+    expect((await service.get("Accounts", id)).fields.Secret).toEqual([paper(p1)]);
+  });
+
   it("come along when a lead is converted into a field that takes them", async () => {
     const ctx = org("files-convert");
     await addTestFields(ctx, "Leads", every);
@@ -203,6 +302,57 @@ describe("image and file fields", () => {
     expect(conversionFits(of("Photos"), of("Papers"))).toBe(true);
     expect(conversionFits(of("Papers"), of("Photos"))).toBe(false);
     expect(conversionFits(of("Papers"), of("Costs"))).toBe(false);
+  });
+
+  it("follow the administrator's mapping out of a hidden field, as a text does", async () => {
+    const { ctx, service } = await setup("files-mapped", [files("Papers", "fileupload", 2)]);
+    const text = { ...fieldBase, dataType: "text", maxLength: 50 } as const;
+    await addTestFields(ctx, "Accounts", [{ ...text, apiName: "Shown", label: "Shown" }]);
+    await addTestFields(ctx, "Leads", [
+      files("Secret", "fileupload", 2),
+      { ...text, apiName: "Hidden", label: "Hidden" },
+    ]);
+    const port = fixtureCustomizationPort();
+    await new CustomizationService(ctx, port, true).execute(
+      "Leads",
+      {
+        expectedRevision: (await service.getModuleProjection("Leads")).revision,
+        command: {
+          type: "conversion.patch",
+          mapping: { Accounts: { Papers: "Secret", Shown: "Hidden" }, Contacts: {}, Deals: {} },
+        },
+      },
+      ["conversion.patch"],
+    );
+    const lead = await service.create("Leads", {
+      ...{ Last_Name: "L", Company: "C", Secret: ids("p1"), Hidden: "text" },
+    });
+    const data: AccessData = {
+      ...{ orgId: ctx.orgId, userId: "rep", version: 1, groupMembers: [], rules: [] },
+      fieldRows: ["Secret", "Hidden"].map((field) => ({
+        ...{ module: "Leads", field, access: "hidden" as const },
+      })),
+      defaults: ["Accounts", "Leads", "Contacts", "Deals"].map((module) => ({
+        ...{ module, level: "public_read_write_delete" as const },
+      })),
+      profile: { id: "p", kind: "standard", permissions: standardPermissions() },
+      roles: [{ id: "r", name: "R", parentRoleId: null, shareWithPeers: false }],
+      members: [{ userId: "rep", roleId: "r", profileId: "p" }],
+    };
+    const limited = createFixtureRecordService(ctx, {
+      access: async () => buildAccessSnapshot(data),
+    });
+    const seen = (await limited.get("Leads", lead.id)).fields;
+    expect(seen).not.toHaveProperty("Secret");
+    expect(seen).not.toHaveProperty("Hidden");
+    const convert = (create: RecordInput) =>
+      limited.convertLead(lead.id, { account: { create }, contact: { create: {} } });
+    // The person naming it is refused; the mapping carries both values alike.
+    expect(await errorsOf(convert({ Papers: ids("p1") }))).toHaveProperty("Papers");
+    const { accountId } = await convert({});
+    expect((await limited.get("Accounts", accountId ?? "")).fields).toMatchObject({
+      ...{ Papers: [paper("p1")], Shown: "text" },
+    });
   });
 
   it("can be required, and keep their files when the field is deleted", async () => {

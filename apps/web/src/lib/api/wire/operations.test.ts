@@ -1076,6 +1076,42 @@ describe("guarded record updates", () => {
     });
   });
 
+  it.each([
+    ["Quotes", "Quoted_Items"],
+    ["Sales_Orders", "Ordered_Items"],
+    ["Purchase_Orders", "Purchase_Items"],
+    ["Invoices", "Invoiced_Items"],
+  ])("compares the half of a discount of %s that `seen` holds", async (module, lines) => {
+    const account = await deps.records.create("Accounts", { Account_Name: "Example" });
+    const vendor = await deps.records.create("Vendors", { Vendor_Name: "Example" });
+    const { id } = await deps.records.create(module, {
+      Subject: "Example",
+      ...(module === "Purchase_Orders"
+        ? { Vendor_Name: { module: "Vendors", id: vendor.id } }
+        : { Account_Name: { module: "Accounts", id: account.id } }),
+      Discount: 15,
+      [lines]: [
+        {
+          Product_Name: { module: "Products", id: "310000000000000001" },
+          ...{ Quantity: 3, List_Price: 100 },
+        },
+      ],
+    });
+    const write = (seen: number) =>
+      operations.update.run(
+        deps,
+        updateRequest(id, { data: [{ Discount: 5 }], seen: { Discount: seen } }, undefined, module),
+      );
+    await deps.records.update(module, id, { Discount_Percentage: 10 });
+    await expect(write(15)).rejects.toMatchObject({
+      ...{ code: "record_changed", current: { Discount: 30, Discount_Percentage: 10 } },
+    });
+    await expect(write(30)).resolves.toMatchObject({ status: 200 });
+    expect((await deps.records.get(module, id)).fields).toMatchObject({
+      ...{ Discount: 5, Discount_Percentage: null },
+    });
+  });
+
   it("patches, deletes and creates product rows and refuses unknown ids", async () => {
     const account = await deps.records.create("Accounts", { Account_Name: "Example" });
     const line = {

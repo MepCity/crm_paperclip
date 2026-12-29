@@ -1,10 +1,13 @@
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
+import { createStandardManagerUser, markOrganizationAddressVerified } from "@crm/core/testing";
+import type { Page } from "@playwright/test";
 import { type ZipEntry, zipOf } from "../../../packages/core/src/client-code/zip-fixture";
 import { expectNoA11yViolations } from "./support/a11y";
-import { AUTH_NAVIGATION_TIMEOUT_MS, signUpNewUser } from "./support/auth";
-import { createOrganization } from "./support/org";
+import { AUTH_NAVIGATION_TIMEOUT_MS, signIn, signUpNewUser } from "./support/auth";
+import { createOrganization, openMailSending } from "./support/org";
+import { createRecord } from "./support/records";
 import { expect, ignoreFailedResponses, test } from "./support/test";
 
 /** Reaches for everything a page of the app could touch, and says what it got. */
@@ -220,4 +223,235 @@ await crm.message("<b>Ready</b>");`,
   }
   // The refused archive and the refused file.
   ignoreFailedResponses(pageErrors, [400]);
+});
+
+test("a widget adds files to a record with the rights of whoever opens it", async ({
+  page,
+  browser,
+  pageErrors,
+}) => {
+  test.setTimeout(180_000);
+  await signUpNewUser(page);
+  const { slug } = await createOrganization(page);
+  const { origin } = new URL(page.url());
+  const headers = { "X-CRM-ORG": slug, Origin: origin };
+  const { revision } = await (
+    await page.request.get("/crm/v2.2/settings/fields?module=Leads", { headers })
+  ).json();
+  const field = await page.request.post("/crm/v2.2/settings/fields?module=Leads", {
+    headers,
+    data: {
+      expectedRevision: revision,
+      command: {
+        type: "field.create",
+        field: {
+          ...{ apiName: "Papers", label: "Papers", dataType: "fileupload", acceptsJsonArray: true },
+          ...{ required: false, readOnly: false, unique: false, massUpdate: false },
+          views: { view: true, create: true, edit: true, quickCreate: true },
+          upload: { maxFiles: 2 },
+        },
+      },
+    },
+  });
+  expect(field.ok(), await field.text()).toBe(true);
+  const upload = await page.request.post("/crm/v2.2/Leads/actions/upload_file?field=Papers", {
+    headers: { ...headers, "X-File-Name": "first.txt", "Content-Type": "text/plain" },
+    data: "first",
+  });
+  const lead = await createRecord(page, slug, "Leads", {
+    ...{ Last_Name: "Yılmaz", Company: "Example" },
+    Papers: (await upload.json()).data,
+  });
+
+  // By hand an attachment may be larger than what a widget reads.
+  const large = await page.request.post(`/crm/v2.2/Leads/${lead}/Attachments`, {
+    headers,
+    multipart: {
+      file: { name: "by-hand.txt", mimeType: "text/plain", buffer: Buffer.alloc(20_000_001, "a") },
+    },
+  });
+  expect(large.ok(), await large.text()).toBe(true);
+  const { id: largeId } = (await large.json()).data[0].details;
+
+  const main = `const { module, recordId } = await crm.page;
+const out = document.getElementById("out");
+const said = (work) => work.catch((error) => error.name + ": " + error.message);
+const text = async (id) => { const file = await crm.getFile(module, recordId, id); return file.name + "=" + await file.text(); };
+document.getElementById("add").onclick = async () => {
+  out.textContent = "";
+  const file = new File(["İkinci"], "Şartname.txt", { type: "text/plain" });
+  const field = said((async () => {
+    const record = await crm.get(module, recordId);
+    const added = await crm.uploadFile(module, "Papers", file);
+    const { Papers } = await crm.update(module, recordId, { Papers: [...record.Papers ?? [], added] });
+    const late = await said(crm.update(module, recordId, { Papers: [added] }, record));
+    if (!late.startsWith?.("CrmError: This record changed")) throw new Error("written over");
+    return (await Promise.all(Papers.map(({ id }) => text(id)))).join(" ");
+  })());
+  const attached = said(crm.attachFile(module, recordId, file).then(({ id }) => text(id)));
+  const large = said(crm.attachFile(module, recordId, new File([new Uint8Array(20_000_001)], "large.txt")));
+  const read = said(text("${largeId}"));
+  const wrong = said(crm.getFile(module, undefined, "1"));
+  for (const line of await Promise.all([field, attached, large, read, wrong])) out.append(line, document.createElement("br"));
+  out.append("done");
+};`;
+  const made = await page.request.post("/crm/v2.2/client_code/widgets", {
+    headers,
+    multipart: {
+      data: JSON.stringify({
+        ...{ name: "Papers", description: "", type: "button", module: "Leads" },
+        ...{ hosting: "internal", page: "/index.html", hosts: [] },
+      }),
+      file: {
+        name: "widget.zip",
+        mimeType: "application/zip",
+        buffer: Buffer.from(
+          zipOf(
+            {
+              name: "index.html",
+              body: `<button id="add">Add files</button><p id="out"></p><script src="/widget-sdk/v1.js"></script><script type="module" src="main.js"></script>`,
+            },
+            { name: "main.js", body: main },
+          ),
+        ),
+      },
+    },
+  });
+  expect(await made.json()).toHaveProperty("widget.id");
+
+  const add = async (person: Page) => {
+    await person.goto(`/crm/${slug}/tab/Leads/${lead}`);
+    await person.getByRole("button", { name: "Papers", exact: true }).click();
+    const widget = person.getByRole("dialog").frameLocator("iframe").frameLocator("iframe");
+    await widget.getByRole("button", { name: "Add files" }).click();
+    await expect(widget.locator("#out")).toContainText("done", { timeout: 30_000 });
+    return (await widget.locator("#out").innerText()).split("\n");
+  };
+  const refused = [
+    "CrmError: Each file can be up to 20 MB.",
+    "CrmError: Each file can be up to 20 MB.",
+    "CrmError: The request of the widget cannot be read or is too long.",
+  ];
+  // The file stands beside the one that was there.
+  expect(await add(page)).toEqual([
+    "first.txt=first Şartname.txt=İkinci",
+    "Şartname.txt=İkinci",
+    ...refused,
+    "done",
+  ]);
+  // A third one is over the limit of the field, and the two stay.
+  expect((await add(page)).slice(0, 2)).toEqual([
+    expect.stringMatching(/^CrmError: .*At most 2 files are possible\./),
+    "Şartname.txt=İkinci",
+  ]);
+  const stored = async () => {
+    const answer = await page.request.get(`/crm/v2.2/Leads/${lead}`, { headers });
+    return (await answer.json()).data[0].Papers.map((one: { name: string }) => one.name);
+  };
+  expect(await stored()).toEqual(["first.txt", "Şartname.txt"]);
+  await page.reload();
+  await expect(page.locator("#related-list-attachments")).toContainText("Şartname.txt");
+
+  // Somebody who may only read the field and may not attach anything.
+  const { profiles } = await (
+    await page.request.get("/crm/v9/settings/profiles", { headers })
+  ).json();
+  const { id } = profiles.find(({ kind }: { kind: string }) => kind === "standard");
+  const profile = `/crm/v9/settings/profiles/${id}`;
+  const { permissions } = (await (await page.request.get(profile, { headers })).json()).profile;
+  permissions.features.attachments.create = false;
+  const saved = await page.request.put(profile, { headers, data: { permissions } });
+  expect(saved.ok(), await saved.text()).toBe(true);
+  const limited = await page.request.put(`${profile}/field_permissions/Leads`, {
+    headers,
+    data: { field_permissions: [{ field: "Papers", access: "read_only" }] },
+  });
+  expect(limited.ok(), await limited.text()).toBe(true);
+  const context = await browser.newContext();
+  try {
+    const member = await context.newPage();
+    await signIn(member, await createStandardManagerUser(slug, "CEO"));
+    expect(await add(member)).toEqual([
+      "CrmError: This field is read-only.",
+      expect.stringMatching(/^CrmError: .*permission/i),
+      ...refused,
+      "done",
+    ]);
+  } finally {
+    await context.close();
+  }
+  expect(await stored()).toEqual(["first.txt", "Şartname.txt"]);
+  ignoreFailedResponses(pageErrors, [400, 413]);
+});
+
+test("a widget fills the email window of a record and sends nothing itself", async ({ page }) => {
+  test.setTimeout(120_000);
+  await signUpNewUser(page);
+  const org = await createOrganization(page);
+  const headers = { "X-CRM-ORG": org.slug, Origin: new URL(page.url()).origin };
+  const lead = await createRecord(page, org.slug, "Leads", {
+    ...{ Last_Name: "Yılmaz", Company: "Example", Email: "own@example.test" },
+  });
+  const main = `document.getElementById("mail").onclick = async () => {
+  const out = document.getElementById("out");
+  out.textContent = await crm.composeEmail({
+    to: ["firm@example.test"],
+    subject: "Şartname",
+    text: "Dear <b>reader</b>,\\nsee the file.",
+    files: [new File(["İkinci"], "Şartname.txt", { type: "text/plain" })],
+  }).then(() => "opened", (error) => error.name + ": " + error.message);
+};`;
+  const made = await page.request.post("/crm/v2.2/client_code/widgets", {
+    headers,
+    multipart: {
+      data: JSON.stringify({
+        ...{ name: "Letter", description: "", type: "related_list", module: "Leads" },
+        ...{ hosting: "internal", page: "/index.html", hosts: [] },
+      }),
+      file: {
+        name: "widget.zip",
+        mimeType: "application/zip",
+        buffer: Buffer.from(
+          zipOf(
+            {
+              name: "index.html",
+              body: `<button id="mail">Write</button><p id="out"></p><script src="/widget-sdk/v1.js"></script><script type="module" src="main.js"></script>`,
+            },
+            { name: "main.js", body: main },
+          ),
+        ),
+      },
+    },
+  });
+  expect(await made.json()).toHaveProperty("widget.id");
+  const sent: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() === "POST" && /\/mail\/(send|outbox)|send_mail/.test(request.url()))
+      sent.push(request.url());
+  });
+  await page.goto(`/crm/${org.slug}/tab/Leads/${lead}`);
+  const widget = page.frameLocator("iframe[title^='Letter']").frameLocator("iframe");
+  const out = widget.locator("#out");
+  const write = () => widget.getByRole("button", { name: "Write" }).click();
+  const letter = page.getByRole("dialog");
+
+  // Every organization starts closed; the person hears why, and no window opens.
+  await write();
+  await expect(out).toContainText("CrmError: Sending email is switched off.");
+  await expect(letter).toHaveCount(0);
+  await openMailSending(page, org.slug);
+  await write();
+  await expect(out).toContainText("CrmError: No mail account is connected.");
+
+  await markOrganizationAddressVerified(org.slug, "sender@example.test");
+  await write();
+  await expect(out).toHaveText("opened");
+  await expect(letter).toContainText("firm@example.test");
+  await expect(letter).not.toContainText("own@example.test");
+  await expect(letter.getByLabel("Subject")).toHaveValue("Şartname");
+  await expect(letter).toContainText("Şartname.txt");
+  // What the widget wrote is text, not markup.
+  await expect(letter.locator("[contenteditable=true]")).toContainText("Dear <b>reader</b>,");
+  await page.waitForTimeout(1_000);
+  expect(sent).toEqual([]);
 });

@@ -1,10 +1,5 @@
-import {
-  LocalDiskBlobStore,
-  openRecordFile,
-  uploadedRecordFiles,
-  uploadRecordFile,
-} from "@crm/core/attachments";
-import { NotFoundError, ValidationError } from "@crm/core/errors";
+import { LocalDiskBlobStore, openRecordFile, uploadRecordFile } from "@crm/core/attachments";
+import { errorText, NotFoundError, ValidationError } from "@crm/core/errors";
 import {
   type FieldDefinition,
   isFileField,
@@ -24,20 +19,17 @@ import { getWizards } from "@/server/wizards";
 
 const blobs = () => new LocalDiskBlobStore();
 
-/** The image or file field that `path` names: a field, or `Subform.Column`. */
+/** The image or file field that `path` names: a field, or `Subform.Column`; and if it is locked. */
 function fileField(
   fields: readonly FieldDefinition[],
   path: string | undefined,
-): FieldDefinition | undefined {
+): { field: FieldDefinition; readOnly: boolean } | undefined {
   const [name, column] = (path ?? "").split(".");
   const field = fields.find((candidate) => candidate.apiName === name);
   const target =
     field && column ? subformColumns(field).find(({ apiName }) => apiName === column) : field;
-  return target &&
-    (isFileField(target) || isImageField(target)) &&
-    !field?.readOnly &&
-    !target.readOnly
-    ? target
+  return target && (isFileField(target) || isImageField(target))
+    ? { field: target, readOnly: Boolean(field?.readOnly || target.readOnly) }
     : undefined;
 }
 
@@ -48,11 +40,16 @@ export async function uploadForField(
   request: Request,
 ): Promise<RecordFile> {
   const { fields } = await getRecordService(ctx).getModule(module);
-  const field = fileField(fields, path);
-  if (!field) throw new ValidationError({ field: ["Name an image or file field."] });
+  const found = fileField(fields, path);
+  if (!found || found.readOnly) {
+    const message = found
+      ? errorText("uploadReadOnly", "This field is read-only.")
+      : errorText("uploadField", "Name an image or file field.");
+    throw new ValidationError({ field: [message] }, message);
+  }
   const { size, ...upload } = readUpload(request);
   return acceptUpload(MAX_FIELD_FILE_BYTES, () =>
-    uploadRecordFile(ctx, blobs(), { ...upload, expectedBytes: size }, isImageField(field)),
+    uploadRecordFile(ctx, blobs(), { ...upload, expectedBytes: size }, isImageField(found.field)),
   );
 }
 
@@ -73,7 +70,7 @@ export async function readRecordFile(
 
 /**
  * Reads a file of the caller's own wizard draft. What a draft names was never checked, so only a
- * file that the caller uploaded is given out.
+ * file that the caller uploaded, and that no hidden field took over since, is given out.
  */
 export async function readDraftFile(
   ctx: OrgContext,
@@ -88,7 +85,7 @@ export async function readDraftFile(
   const named = filesOf(fields, draft.values as RecordData["fields"]).some(
     ({ id }) => id === fileId,
   );
-  const [file] = named ? await uploadedRecordFiles(ctx, [fileId]) : [];
+  const file = named ? await getRecordService(ctx).ownFile(fileId) : undefined;
   if (!file) throw new NotFoundError();
   return download(ctx, file);
 }

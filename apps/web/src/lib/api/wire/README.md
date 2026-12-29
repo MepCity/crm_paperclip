@@ -103,7 +103,8 @@ invalid. This array describes the complete list of rows to retain.
 
 The application uses a guarded single-record update with a top-level `seen`
 object alongside `data`. It has exactly the fields in the update and uses
-the record field encodings. Lists contain the editor's full proposed rows.
+the record field encodings; the other half of a discount may stand beside
+the one that is sent. Lists contain the editor's full proposed rows.
 A `409 record_changed` error returns projected `details.current` values for
 the conflicting fields, plus `modifiedBy` and `modifiedTime` when visible.
 The edit is atomic. Concurrent changes to different rows are merged.
@@ -185,6 +186,7 @@ body names and `details.fields` are interim additions described above.
 | `ModuleMetadata.businessCardFields` | `modules[].business_card_fields[]{api_name}` | Observed key in Module definition; field IDs are omitted |
 | `LayoutSection.columns` | `layouts[].sections[].columns[][]` (field API name strings) | Interim: no placement key documented; the documented `column_name` has no observed UI-placement semantics |
 | Write `Owner: userId` | `data[].Owner: {id: userId}` | Interim: write payload unobserved; uses the existing owner/lookup write codec |
+| `FieldDefinition.productLines` | `fields[].product_lines` (also on layout fields) | Our own key: the field holds the product lines of a document; omitted on other fields |
 | `FieldDefinition.acceptsJsonArray` | `fields[].accepts_json_array` (also on layout fields) | Our acceptance-policy key, not the exported `json_type`; omitted on unmarked fields |
 
 `columns` preserves empty columns and omits fields whose placement is unknown;

@@ -22,6 +22,7 @@ function setup(
     initialTo?: string;
     draftId?: string;
     initialMessage?: MailComposeProps["initialMessage"];
+    initialFiles?: MailComposeProps["initialFiles"];
     senderSelection?: MailComposeProps["senderSelection"];
     sending?: MailComposeProps["sending"];
     record?: { module: string; id: string };
@@ -499,6 +500,28 @@ describe("a request whose answer got lost", () => {
     closed.send.mockRejectedValue(new Error("The answer got lost."));
     await closed.press();
     expect(new Set(closed.requests().slice(1)).size).toBe(1);
+  });
+
+  test("is sent again as it was from a window that was filled in for the writer", async () => {
+    const { press, reopen, requests } = await opened({
+      initialTo: "person@example.test",
+      initialMessage: { subject: "Offer", bodyHtml: "<p>Attached</p>" },
+      initialFiles: [new File(["x"], "offer.txt", { type: "text/plain" })],
+      signatures: async () => [signature],
+    });
+    await screen.findByText("offer.txt");
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Send" })).toHaveProperty("disabled", false),
+    );
+    await press();
+    await press();
+    await reopen({ signatures: async () => [signature] });
+    await press();
+    expect(new Set(requests()).size).toBe(1);
+    expect(requests()[0]).toContain("offer.txt");
+    fill("Subject", "Another offer");
+    await press();
+    expect(new Set(requests()).size).toBe(2);
   });
 
   test("is not another one when an address only becomes a chip", async () => {

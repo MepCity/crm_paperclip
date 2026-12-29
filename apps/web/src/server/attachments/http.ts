@@ -37,12 +37,12 @@ const MULTIPART_OVERHEAD = 64 * 1024;
 
 /** Reads at most `limit` bytes; the stream is cancelled at the budget, never trusting Content-Length. */
 async function readBounded(
-  body: ReadableStream<Uint8Array> | null,
+  body: ReadableStream<Uint8Array<ArrayBuffer>> | null,
   limit: number,
-): Promise<{ ok: true; bytes: Uint8Array<ArrayBuffer> } | { ok: false }> {
-  if (!body) return { ok: true, bytes: new Uint8Array(new ArrayBuffer(0)) };
+): Promise<{ ok: true; body: Blob } | { ok: false }> {
+  if (!body) return { ok: true, body: new Blob() };
   const reader = body.getReader();
-  const chunks: Uint8Array[] = [];
+  const chunks: Uint8Array<ArrayBuffer>[] = [];
   let total = 0;
   for (;;) {
     const { done, value } = await reader.read();
@@ -54,13 +54,7 @@ async function readBounded(
     }
     chunks.push(value);
   }
-  const bytes = new Uint8Array(new ArrayBuffer(total));
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return { ok: true, bytes };
+  return { ok: true, body: new Blob(chunks) };
 }
 
 export interface AttachmentDeps {
@@ -74,6 +68,8 @@ export interface AttachmentDeps {
   sourceRecords: () => RecordService;
   /** Current version of a Documents file the actor can open; anything else is not found. */
   readDocument: (id: string) => Promise<DocumentContent>;
+  /** Largest file this caller sends or reads; without it only the rules of attachments hold. */
+  maxFileBytes?: number | undefined;
   /** Renders failures in the user's language; English when absent. */
   errorLocalizer?: () => Promise<ErrorLocalizer>;
 }
@@ -287,7 +283,8 @@ async function upload(deps: AttachmentDeps, params: AttachmentParams, request: R
   await requireParent(deps, params);
   const kind: SelectionKind = params.module === "Notes" ? "note" : "record";
   const budget = selectionBudget(kind);
-  const maxAllowedBytes = budget.maxBytes + MULTIPART_OVERHEAD;
+  const maxBytes = Math.min(budget.maxBytes, deps.maxFileBytes ?? budget.maxBytes);
+  const maxAllowedBytes = maxBytes + MULTIPART_OVERHEAD;
 
   const contentLengthHeader = request.headers.get("content-length");
   if (contentLengthHeader !== null) {
@@ -305,7 +302,7 @@ async function upload(deps: AttachmentDeps, params: AttachmentParams, request: R
   let form: FormData;
   try {
     const contentType = request.headers.get("content-type") ?? "";
-    form = await new Response(new Blob([bounded.bytes]), {
+    form = await new Response(bounded.body, {
       headers: contentType ? { "content-type": contentType } : {},
     }).formData();
   } catch {
@@ -368,10 +365,14 @@ async function upload(deps: AttachmentDeps, params: AttachmentParams, request: R
   const upload = {
     name: source.name,
     size: source.size,
-    type: source instanceof File ? source.type : source.mediaType,
+    // What a browser sends for a file whose type it does not know; the extension decides then.
+    type:
+      source instanceof File
+        ? source.type.replace(/^application\/octet-stream$/, "")
+        : source.mediaType,
     stream: () => (source instanceof File ? source.stream() : source.body),
   };
-  if (upload.size > budget.maxBytes) return error(413, "LIMIT_EXCEEDED", "The file is too large.");
+  if (upload.size > maxBytes) return error(413, "LIMIT_EXCEEDED", "The file is too large.");
   const key = batchHeader
     ? { organizationId: deps.ctx.orgId, userId: deps.ctx.userId, batchId: batchHeader, kind }
     : null;
@@ -382,13 +383,7 @@ async function upload(deps: AttachmentDeps, params: AttachmentParams, request: R
     throw failure;
   }
   try {
-    const { id, size } = await attachFile(
-      { ...deps, records },
-      params,
-      upload,
-      budget.maxBytes,
-      audit,
-    );
+    const { id, size } = await attachFile({ ...deps, records }, params, upload, maxBytes, audit);
     return ok(201, {
       data: [
         { code: "SUCCESS", details: { id, File_Name: upload.name, Size: size, $type: "file" } },
@@ -449,6 +444,8 @@ async function download(deps: AttachmentDeps, params: AttachmentParams): Promise
   if (record.fields.$type !== "file")
     return error(409, "INVALID_DATA", "Link attachments cannot be downloaded.");
   if (!deps.lifecycle.isReady(record.id)) throw new NotFoundError();
+  if (deps.maxFileBytes !== undefined && Number(record.fields.Size) > deps.maxFileBytes)
+    return error(413, "LIMIT_EXCEEDED", "The file is too large.");
   let body: ReadableStream<Uint8Array>;
   try {
     body = await deps.blobs.read({ orgId: deps.ctx.orgId, attachmentId: record.id });

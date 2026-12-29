@@ -35,10 +35,11 @@ const WINDOW_MS = 60_000;
 const turns = new Map<string, number[]>();
 
 /** Counts what the code in somebody's browser asks for; throws when it is too much. */
-export function takeTurn({ orgId, userId }: OrgContext, now = Date.now()): void {
-  const key = `${orgId}:${userId}`;
+export function takeTurn({ orgId, userId }: OrgContext, what: "calls" | "files" = "calls"): void {
+  const now = Date.now();
+  const key = `${what}:${orgId}:${userId}`;
   const recent = (turns.get(key) ?? []).filter((at) => now - at < WINDOW_MS);
-  if (recent.length >= CLIENT_CODE_LIMITS.callsPerMinute)
+  if (recent.length >= CLIENT_CODE_LIMITS[`${what}PerMinute`])
     throw new ForbiddenError(
       errorText("clientCodeBusy", "Scripts and widgets asked for too much. Try again in a minute."),
     );
@@ -49,23 +50,18 @@ export function takeTurn({ orgId, userId }: OrgContext, now = Date.now()): void 
   if (turns.size > 10_000) turns.delete(turns.keys().next().value ?? "");
 }
 
+const sourceSchema = z.strictObject({ kind: z.enum(["script", "widget"]), id: z.uuid() });
 const callSchema = z.strictObject({
-  source: z.strictObject({ kind: z.enum(["script", "widget"]), id: z.uuid() }),
-  request: z.array(z.unknown()).min(1).max(4),
+  source: sourceSchema,
+  request: z.array(z.unknown()).min(1).max(5),
 });
 
-/**
- * Does one request with the rights of the signed-in person. Code that was switched off since the
- * page was opened gets no answer any more.
- */
-export async function answerCall(
+/** Code that was switched off since the page was opened gets no answer any more. */
+export async function assertRuns(
   ctx: OrgContext,
-  raw: unknown,
+  source: z.infer<typeof sourceSchema>,
   attributeUsage?: (application: ApiApplication) => void,
-): Promise<unknown> {
-  const parsed = callSchema.safeParse(raw);
-  if (!parsed.success) throw new ValidationError({ request: ["invalid"] });
-  const { source, request } = parsed.data;
+): Promise<void> {
   const runs =
     source.kind === "script"
       ? await getClientScripts().running(ctx, source.id)
@@ -80,6 +76,18 @@ export async function answerCall(
       errorText("clientCodeOff", "This script or widget has been switched off."),
     );
   attributeUsage?.({ id: `${source.kind}:${runs.id}`, name: runs.name });
+}
+
+/** Does one request with the rights of the signed-in person. */
+export async function answerCall(
+  ctx: OrgContext,
+  raw: unknown,
+  attributeUsage?: (application: ApiApplication) => void,
+): Promise<unknown> {
+  const parsed = callSchema.safeParse(raw);
+  if (!parsed.success) throw new ValidationError({ request: ["invalid"] });
+  const { source, request } = parsed.data;
+  await assertRuns(ctx, source, attributeUsage);
   takeTurn(ctx);
   const gate = recordGate({
     person: async () => ctx,

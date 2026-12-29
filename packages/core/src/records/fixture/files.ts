@@ -47,8 +47,9 @@ export function settledFiles(
     if (!Array.isArray(value) || recordFiles(value).length !== value.length) return value;
     const ids = [...new Set(recordFiles(value).map((file) => file.id))];
     const max = field.upload?.maxFiles ?? 1;
-    // A limit that was lowered later does not lock the record.
-    if (ids.length > Math.max(max, recordFiles(before).length))
+    const held = new Set(recordFiles(before).map((file) => file.id));
+    // When the limit was lowered later, what the record holds may stay, but nothing new joins it.
+    if (ids.length > max && ids.some((id) => !held.has(id)))
       refuse("fileLimit", `At most ${max} files are possible.`, { max: String(max) });
     const files = ids.map((id) => {
       const file = known.get(id);

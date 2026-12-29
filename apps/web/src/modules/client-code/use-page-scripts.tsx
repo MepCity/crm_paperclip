@@ -177,6 +177,7 @@ export function usePageScripts({
             calls: text("clientCode.texts.calls"),
             questions: text("clientCode.texts.questions"),
             notHere: text("clientCode.texts.notHere"),
+            failed: text("clientCode.texts.failed"),
             readOnly: text("clientCode.texts.readOnly", { field: "{field}" }),
           },
         },

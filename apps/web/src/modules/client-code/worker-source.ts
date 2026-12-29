@@ -1,3 +1,5 @@
+import { SEEN_SOURCE } from "./seen-source";
+
 /**
  * What runs around a client script, inside a worker of a frame without an origin (ADR 0034). It is
  * a text, not a module: the frame has no address it could load one from. The page does not trust a
@@ -28,6 +30,8 @@ export const WORKER_SOURCE = String.raw`(() => {
           try { defineProperty(level, name, { value: undefined, writable: false }); } catch {}
       }
   };
+
+  ${SEEN_SOURCE}
 
   const start = (task, port) => {
     const send = port.postMessage.bind(port);
@@ -153,7 +157,9 @@ export const WORKER_SOURCE = String.raw`(() => {
         get: (module, id) => call("get", module, id),
         search: (module, query) => call("search", module, query ?? {}),
         create: (module, values) => call("create", module, values),
-        update: (module, id, values) => call("update", module, id, values),
+        // The page adds what the script started from; see the interface of a widget.
+        update: (module, id, values, seen) =>
+          call("update", module, id, values, ...(seen === undefined ? [] : [{ seen: seenOf(values, seen) }])),
         request: (options) => call("invokeUrl", options),
       });
       own.console = freeze({ log, info: log, warn: log, error: log, debug: log });

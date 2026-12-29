@@ -13,6 +13,7 @@ import {
 } from "../access";
 import { addTestFields, fieldBase } from "../customization/test-fields";
 import { RecordLockedError } from "../errors";
+import { recordGate } from "../functions/records";
 import { fence, InMemoryJobQueue, JobCatalog, type JobHandler, PostgresJobQueue } from "../jobs";
 import { runDueJobs } from "../jobs/testing";
 import { createMailJobCatalog } from "../mail/outbox";
@@ -944,6 +945,37 @@ describe("activity automation", () => {
       await run();
       expect(await days()).toEqual(["2026-12-10"]);
       expect(await seriesInfo(deps, ctx.orgId, "Tasks", saved.id)).toBeNull();
+    });
+
+    it("tells code what it changed in a series, and nothing of a write that was refused", async () => {
+      await storeRecords();
+      const answers = async (own: typeof records, id: string) => {
+        const gate = recordGate({
+          ...{ person: async () => ctx, records: () => own },
+          describeError: async (_ctx, error) => ({ message: error.message }),
+        });
+        const values = { Recurring_Activity: null, Priority: "High" };
+        const seen = { Recurring_Activity: DAILY, Priority: "High" };
+        return JSON.parse(
+          await gate.call(JSON.stringify(["update", "Tasks", id, values, { seen }])),
+        );
+      };
+      const limited = await member(["view", "edit"]);
+      const { id } = await task({
+        ...{ Recurring_Activity: DAILY, Priority: "High", Owner: limited.userId },
+      });
+      await run();
+      const before = await days();
+      expect(before.length).toBeGreaterThan(1);
+      const refusal = await answers(limited.records, id);
+      expect(refusal).toHaveProperty("error");
+      expect(refusal).not.toHaveProperty("written");
+      expect(await days()).toEqual(before);
+      expect(await answers(records, id)).toMatchObject({
+        written: { Recurring_Activity: true, Priority: false },
+      });
+      await run();
+      expect(await days()).toHaveLength(1);
     });
 
     it("leaves record, series and later ones as they were when the approval is refused", async () => {

@@ -1,7 +1,7 @@
 import type { ModuleMetadata, RecordInput, RecordWriteOptions } from "@crm/core/records";
 import { isJsonObject, MAX_SUBFORM_ROWS } from "@crm/core/records";
 import { MAX_LINE_ITEMS } from "@crm/core/records/line-items";
-import { PRODUCT_LINE_FIELDS } from "@crm/core/records/write-conflict";
+import { comparedNames } from "@crm/core/records/write-conflict";
 import { invalid } from "./codec";
 
 const HEADER = "If-Unmodified-Since";
@@ -51,21 +51,18 @@ export function decodeSeen(
   input: RecordInput,
   metadata: ModuleMetadata,
 ): RecordInput {
+  const allowed = comparedNames(input);
   if (
     !isJsonObject(value) ||
-    Object.keys(value).length !== Object.keys(input).length ||
+    Object.keys(value).some((name) => !allowed.has(name)) ||
     Object.keys(input).some((name) => !Object.hasOwn(value, name))
   )
     invalid("seen");
 
-  for (const { apiName, subform } of metadata.fields) {
+  for (const { apiName, subform, productLines } of metadata.fields) {
     const entry = value[apiName];
     if (entry == null) continue;
-    const maxRows = PRODUCT_LINE_FIELDS.has(apiName)
-      ? MAX_LINE_ITEMS
-      : subform
-        ? MAX_SUBFORM_ROWS
-        : 0;
+    const maxRows = productLines ? MAX_LINE_ITEMS : subform ? MAX_SUBFORM_ROWS : 0;
     if (!maxRows) continue;
     if (!Array.isArray(entry) || entry.length > maxRows) invalid("seen");
     const ids = new Set<string>();

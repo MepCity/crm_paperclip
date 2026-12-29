@@ -77,6 +77,7 @@ export function useCommandRunner(
         calls: t("clientCode.texts.calls"),
         questions: t("clientCode.texts.questions"),
         notHere: t("clientCode.texts.notHere"),
+        failed: t("clientCode.texts.failed"),
         readOnly: t("clientCode.texts.readOnly", { field: "{field}" }),
       };
       const frame = new ScriptFrame({ code: command.code, resources, texts }, fail);

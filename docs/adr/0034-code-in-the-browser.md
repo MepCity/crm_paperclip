@@ -115,9 +115,124 @@ host name it loses that as well, and an address of this CRM is refused. The dial
 runs the site can read what the people who open the widget can read.
 
 **The interface** is one channel, handed over once when the frame has loaded. A frame that goes to
-another page loses it. A widget can read what it is shown on, ask for records as above, ask for its
-height, show a message and close its window. The same limits apply, and
+another page loses it. A widget can read what it is shown on, ask for records as above, add and read
+files, open the compose window, ask for its height, show a message and close its window. The same limits apply, and
 twenty requests may wait at once; breaking the rules closes the channel and the page shows why.
+
+| Call | Does |
+| --- | --- |
+| `await crm.page` | what the widget is shown on |
+| `crm.get`, `crm.search`, `crm.create`, `crm.update` | records, as above |
+| `crm.update(module, id, values, record)`, `crm.update(module, id, values, null)` | the same, measured by `record` instead of what the page remembers; written over whatever is there (see "Two people at once") |
+| `crm.attachFile(module, id, file)` | adds a file to the attachments of a record; gives `{ id, name, size }` |
+| `crm.uploadFile(module, field, file)` | uploads a file for a file or image field; gives what `create` and `update` take in its list |
+| `crm.getFile(module, id, fileId)` | a `File`: one that a field of the record holds, or one of its attachments |
+| `crm.composeEmail({ to, subject, text, files })` | opens the compose window of the record page, filled in (see "E-mail") |
+| `crm.message(text, tone)`, `crm.resize(height)` | a message on the page; the height of the frame |
+| `crm.close(changed)` | closes the window; `true` makes the page read its records again |
+
+What is refused rejects with a `CrmError`: a sentence in the language of the person, a `code` and,
+where there are any, `fields`. A wrong argument, such as a missing id or a name that is too long,
+refuses that one call; the channel stays open.
+
+**Two people at once.** An `update` tells the server what the code started from, and the server
+compares as for our own forms: rows of line items and subforms that others changed, added or deleted
+stay so, and a field or row both changed is refused with `record_changed`. The page works out what
+the code started from, for each widget and each script, by one rule:
+
+> A value is measured by what its reading held, or by what the code itself has made of that since. A
+> change of somebody else ends this, whether or not the code has been told of it.
+
+- *Its reading*, for a list of objects (rows, files, linked records, participants), is the one the
+  list came from. Every object of a list that `get`, `search`, `create` and `update` give has a key
+  `$read` that names it, whether or not it has an id. It goes along when the code copies, sorts or
+  changes an object, so an old copy is measured as an old copy, and the answer of the last `update`
+  as that. The server never gets the key. In a field of another record it means nothing.
+- For a single value it is the last answer the code had when it called `update`.
+- Only rows of line items and subforms are compared one by one. Every other list is one value, and it
+  is the same value in every form: linked records with their names or as ids alone, an empty list or
+  `null`.
+- *What the code has made of it* is what the server says the write really changed. A value that
+  somebody else had changed to the same is theirs.
+- Objects made anew, without `$read`, lists of plain values and ids, and values made of several parts,
+  such as a repetition, can come from any reading. They are
+  measured while the page knows of one state only. Once it was told of a change by somebody else, a
+  row or list that differs from the server is refused, until the code says what it saw.
+- `crm.update(module, id, values, record)` says so: the values are measured by `record`. Only what is
+  compared for `values` is sent, so a large record can be named for a small change. A field `record`
+  lacks is treated as without it. `null` in its place writes over whatever is there.
+- A field the code never read is written as it is.
+- What the server works out (numbers of rows, totals, formulas) is nobody's change. The amount and the
+  percentage of a discount are one value. Where only one of them was read, that one is compared.
+
+Two updates at once of one record are sent one after the other. Neither knows what the other did, so
+different rows are both kept, and one row changed by both is refused the second time. What is read
+beside an update may be from before or after it, so its lists are measured by what the page knew when
+the question was sent.
+
+The page remembers 1,000 records or about 8 million characters, and the oldest go first. An item of
+a list that is older than that is refused if it differs from the server; anything else counts as
+never read. We chose this over keeping every version on the server: that would be a second store as
+large as the records, and it still could not tell which of the versions an old list came from.
+
+**Files.** `update` replaces the value of a field, so a widget that adds a file names the ones that
+are there as well:
+
+```js
+const record = await crm.get("Leads", id);
+const added = await crm.uploadFile("Leads", "Papers", file);
+await crm.update("Leads", id, { Papers: [...record.Papers ?? [], added] });
+```
+
+If somebody else changed the field in between, the call is refused, and the widget reads the record
+and tries again.
+
+More files than the field takes are refused, and the field stays as it was. When the limit of a
+field is lowered below what it holds, the files may stay or go, but no new one joins them. An
+uploaded file that no record names within a day is deleted, like one of a form that was never saved.
+
+A file goes into a field only if the person uploaded it and no record holds it yet, or if they may
+see a field that holds it: for a file of the record itself, or of the one it is copied, merged or
+converted from, that field; for an upload of their own, any. This is checked wherever files are
+named, by a form, the API, an import or code. A file in a field they may not see is answered as one
+that does not exist. What the server itself carries from a lead to the records it is converted into
+is no such naming: an administrator chose the pairs of fields, and the server fills them with the
+rights of the system (ADR 0017), also from a field the person may not see. A file goes along there
+like any other value, and whoever may see the target field sees it.
+
+The bytes come beside the text of a message as an `ArrayBuffer` that changes hands. The frame still
+has no network, origin or cookies: our page sends the file on. The server does it with the same
+services as an upload by hand, with the rights of the person, the rules for types and content, the
+storage and the history, and reads as for every other way out to somebody else's code (ADR 0042).
+
+| Limit of files | Value |
+| --- | --- |
+| One file, sent or read; above it the call is refused, by the server before it opens the file and by the page while the bytes come | 20 MB |
+| Bytes a widget sends in 10 s; above it the channel closes | 100 MB |
+| Bytes of files read and not handed over yet; above it the call is refused | 100 MB |
+| Files of one person per minute, checked by the server | 30 |
+
+**E-mail.** A widget cannot send. `composeEmail` opens the ordinary compose window over the record
+page, and the person reads, changes and sends the message, or closes it. The sender policy, the
+right of the profile, the setting for sending, the trial address, drafts and the outbox are
+therefore the ones that hold for every message, and the server asks all of them again on Send.
+
+- All four parts are optional. `to` is one address or a list; without it the window has the
+  recipient it always has for that record. A name beside an address is dropped, because it could
+  pretend to be somebody else. `text` is plain text: markup is shown as written, and hidden
+  characters are removed. `files` are `File` objects of the types a person may attach; the server
+  looks into them as for a file attached by hand.
+- The call answers when the window is open, or rejects with a `code` and a sentence for the person:
+  `mail_sending_closed`, `permission_denied`, `record_locked`, `mail_not_connected`, `not_here`,
+  `busy` (a window is open), `click_needed`, `file_too_large`, `validation` or `invalid_request`.
+  Nothing is stored then.
+- It opens only on the page of a record, and only within a few seconds of a click or key of the
+  person. A browser that cannot tell is left with the rule of one window at a time.
+- The widget learns from an answer whether the person can write from here at all. It does not learn
+  the sender, the trial address, what the person changed, or whether the message was sent. We could
+  tell the last, but it is the person's own act, and the history of the record has it.
+- One message: 30 files, 20 MB together, 50,000 characters of text, 998 of the subject and 100
+  recipients.
 
 **Places.** A widget has one type: web tab, card on the record page, button on the record page, or
 card on the home page. The two on the record page name their module. A widget a web tab shows cannot
@@ -146,9 +261,12 @@ more here. Ten versions are kept of a resource, five of a widget.
 - **What a widget without a listed host can still carry out.** Its own policy does not limit where it
   moves its frame. The policy of the page around it does (`frame-src`, tried in Chrome and Firefox),
   so a packed widget stands in a small page of ours that allows the widget's folder and `blob:` only
-  (Firefox needs the latter to save a file; a page made that way inherits the widget's limits). Two ways
-  stay, for which browsers offer no policy: the browser may look up or connect to the *name* of a
-  refused address, and WebRTC connects past `connect-src`. So whoever installs a widget must trust
-  its author with the records of whoever opens it, and the dialog says so. A script has no such way.
+  (Firefox needs the latter to save a file; a page made that way inherits the widget's limits). Three
+  ways stay, for which browsers offer no policy: the browser may look up or connect to the *name* of a
+  refused address, WebRTC connects past `connect-src`, and a link in the widget that the person opens
+  with Alt or Cmd held down or with the middle button leaves the frame, so a new tab or a download
+  can go to an outside address that carries what the widget read. So whoever installs a widget must
+  trust its author with the records of whoever opens it, and the dialog says so. A script has no
+  such way.
 - A script can use much memory for up to 10 s. Current browsers end the worker; an older one may
   close the tab.

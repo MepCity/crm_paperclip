@@ -235,6 +235,7 @@ import {
 } from "../territories";
 import { DEFAULT_WEEK_START } from "../thresholds";
 import { brokenRules, isEmptyValue, ruleFields } from "../validation-rules";
+import { writtenValues } from "../write-conflict";
 import type {
   RecordMoves,
   RecordSet,
@@ -1021,6 +1022,8 @@ export type FixtureRecordService = RecordService &
     readonly recycleBin: RecycleBinService;
     readonly locking: RecordLockingService;
     readonly sharing: RecordSharingService;
+    /** A file the caller uploaded and may name in a record. */
+    readonly ownFile: (id: string) => Promise<RecordFile | undefined>;
     readonly territories: RecordTerritoryService & {
       /** Works the rules out for these records again; for the system alone. */
       settle(module: string, ids: readonly string[]): Promise<void>;
@@ -1100,6 +1103,7 @@ const FIXTURE_SERVICE_SHAPE = {
   writeImportedHistory: "call",
   undoImportedHistory: "call",
   delete: "call",
+  ownFile: "call",
   portalSelect: "sync",
   attachmentLifecycle: "sync",
   history: ["list"],
@@ -2593,22 +2597,71 @@ export function createFixtureRecordService(
     for (const file of loaded ?? []) uploads.set(file.id, file);
     return loaded ?? [];
   };
-  /** The files of the input, known from the records of `sources` or uploaded by the caller. */
+  /** The files of a record in the fields the caller may see. */
+  const shownFiles = (module: string, fields: RecordData["fields"]) => {
+    const hidden = reader?.hiddenFields(module);
+    return filesOf(
+      bundleFor(module).metadata.fields.filter(({ apiName }) => !hidden?.has(apiName)),
+      fields,
+    );
+  };
+  /** The records that hold a file, also in the recycle bin. */
+  const holdersOf = (id: string) =>
+    [...state.modules].flatMap(([module, { records, deletedRecords }]) =>
+      [records, deletedRecords].flatMap((rows) =>
+        rows
+          ? indexedRows(rows, "record-files", recordFileIds, id).map((row) => ({ module, row }))
+          : [],
+      ),
+    );
+  /**
+   * Whether the caller may name a file they uploaded: no record holds it yet, or they see it in
+   * one. What a hidden field took over is not theirs to show again.
+   */
+  const mayName = (id: string) => {
+    if (!reader) return true;
+    const holders = holdersOf(id);
+    return (
+      !holders.length ||
+      holders.some(
+        ({ module, row }) =>
+          registered(module) &&
+          !hiddenTarget(module, row.id) &&
+          reader?.visible(module, row.fields) &&
+          shownFiles(module, row.fields).some((file) => file.id === id),
+      )
+    );
+  };
+  /**
+   * The files of the input: uploaded by the caller, or in a field of `sources` that the caller may
+   * see. The values of `carried` fields were taken from the sources by the server itself.
+   */
   const withFiles = (
     module: string,
     input: RecordInput,
     sources: readonly { module: string; fields: RecordData["fields"] }[] = [],
     stored?: RecordData["fields"],
     loaded?: readonly RecordFile[],
+    carried?: ReadonlySet<string>,
   ): RecordInput => {
     const { fields } = bundleFor(module).metadata;
     if (!fields.some((field) => isFileField(field) || isImageField(field) || isSubform(field)))
       return input;
-    const known = loaded ? new Map(loaded.map((file) => [file.id, file])) : new Map(uploads);
+    const known = new Map<string, RecordFile>();
     for (const source of sources)
-      for (const file of filesOf(bundleFor(source.module).metadata.fields, source.fields))
-        known.set(file.id, file);
-    return settledFiles(fields, input, known, stored);
+      for (const file of shownFiles(source.module, source.fields)) known.set(file.id, file);
+    for (const file of loaded ?? uploads.values())
+      if (!known.has(file.id) && mayName(file.id)) known.set(file.id, file);
+    if (!carried?.size) return settledFiles(fields, input, known, stored);
+    const all = new Map(
+      sources.flatMap((source) =>
+        filesOf(bundleFor(source.module).metadata.fields, source.fields).map(
+          (file) => [file.id, file] as const,
+        ),
+      ),
+    );
+    const part = (own: boolean) => fields.filter(({ apiName }) => carried.has(apiName) !== own);
+    return settledFiles(part(false), settledFiles(part(true), input, known, stored), all, stored);
   };
   /** Check the unit's current rows, including earlier rows of the same import and the recycle bin. */
   const assertUnusedImages = (names: readonly string[], input: RecordInput) => {
@@ -2616,14 +2669,7 @@ export function createFixtureRecordService(
     const seen = new Set<string>();
     for (const name of names) {
       for (const { id } of recordFiles(input[name])) {
-        const hasFile = (rows: ReadonlyMap<string, RecordData> | undefined) =>
-          rows && indexedRows(rows, "record-files", recordFileIds, id).length > 0;
-        if (
-          seen.has(id) ||
-          [...state.modules.values()].some(
-            ({ records, deletedRecords }) => hasFile(records) || hasFile(deletedRecords),
-          )
-        )
+        if (seen.has(id) || holdersOf(id).length)
           errors[name] = [errorText("imageInUse", "This image is already in use.")];
         else seen.add(id);
       }
@@ -4941,6 +4987,8 @@ export function createFixtureRecordService(
       entered,
       group.map((id) => ({ module, fields: recordFor(module, id).fields })),
       recordFor(module, input.masterId).fields,
+      undefined,
+      new Set(Object.keys(sourced)),
     );
     validateInput(normalized, true, bundle.metadata.fields, bundle.managedFields);
     validateReferences(module, normalized);
@@ -5325,6 +5373,7 @@ export function createFixtureRecordService(
       module: string,
       entered: RecordInput,
       lead: RecordData,
+      typed: RecordInput | undefined,
       existing?: RecordData,
     ) =>
       withFiles(
@@ -5335,6 +5384,8 @@ export function createFixtureRecordService(
           ...(existing ? [{ module, fields: existing.fields }] : []),
         ],
         existing?.fields,
+        undefined,
+        new Set(Object.keys(entered).filter((name) => !Object.hasOwn(typed ?? {}, name))),
       );
     const linkFields = (
       module: "Accounts" | "Contacts" | "Deals",
@@ -5360,7 +5411,7 @@ export function createFixtureRecordService(
           bundle.metadata.fields,
         );
         await loadUploads(module, entered);
-        const normalized = convertedFiles(module, entered, sourceLead, existing);
+        const normalized = convertedFiles(module, entered, sourceLead, target.update, existing);
         validateInput(
           normalized,
           true,
@@ -5379,7 +5430,7 @@ export function createFixtureRecordService(
         bundle.metadata.fields,
       );
       await loadUploads(module, entered);
-      const normalized = convertedFiles(module, entered, sourceLead);
+      const normalized = convertedFiles(module, entered, sourceLead, target.create);
       const linked = {
         ...linkFields(
           module,
@@ -5443,6 +5494,7 @@ export function createFixtureRecordService(
                 bundle.metadata.fields,
               ),
               lead,
+              target.update,
               existing,
             );
             assertWritable(module, existing, "update", normalized);
@@ -5478,6 +5530,7 @@ export function createFixtureRecordService(
                 bundle.metadata.fields,
               ),
               lead,
+              target.create,
             );
             record = insertRecord(module, normalized);
             if (module === "Deals" && conversionDays !== null) {
@@ -7303,7 +7356,13 @@ export function createFixtureRecordService(
               writer && coverWriteConflicts
                 ? withMasks(shown.fields, writer.shownMasks(module))
                 : shown.fields;
-            const proposed = guardedWrite(definitions, input, comparison, options);
+            const proposed = guardedWrite(
+              definitions,
+              // What the server works out itself is not measured either.
+              dropIgnored(bundle, input),
+              comparison,
+              options,
+            );
             written = withFiles(
               module,
               enter(proposed, record),
@@ -7348,6 +7407,7 @@ export function createFixtureRecordService(
           );
           bundle.afterWrite?.(updated, copy(record), hookContext);
           moduleState.records.set(id, updated);
+          options?.changes?.(writtenValues(definitions, input, record.fields, updated.fields));
           if (options?.importIdOnly)
             return observes(options) ? resolveRead(module, updated, clock(), false) : updated;
           return copy(resolveRead(module, updated, clock(), false));
@@ -7359,6 +7419,11 @@ export function createFixtureRecordService(
       if (options?.importIdOnly) return { id: updatedRecord.id, fields: {} };
       const shown = shownRecord(module, withLock(module, updatedRecord));
       return viewer ? viewer.project(module, shown) : shown;
+    },
+    async ownFile(id: string) {
+      await accessFor();
+      const [file] = (await options?.uploadedFiles?.([id])) ?? [];
+      return file && mayName(id) ? file : undefined;
     },
     async validateUpdate(module: string, input: RecordInput) {
       const bundle = bundleFor(module);

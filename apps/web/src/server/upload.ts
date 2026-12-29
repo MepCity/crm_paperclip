@@ -1,5 +1,5 @@
 import { FilePolicyError } from "@crm/core/attachments";
-import { ValidationError } from "@crm/core/errors";
+import { errorText, ValidationError } from "@crm/core/errors";
 
 export interface StreamedUpload {
   body: ReadableStream<Uint8Array>;
@@ -29,9 +29,12 @@ export function readUpload(request: Request): StreamedUpload {
 }
 
 const POLICY_MESSAGES = {
-  type_not_allowed: "This file type is not allowed.",
-  malformed: "The file is empty, damaged, or its content does not match its type.",
-} as const;
+  type_not_allowed: errorText("uploadType", "This file type is not allowed."),
+  malformed: errorText(
+    "uploadMalformed",
+    "The file is empty, damaged, or its content does not match its type.",
+  ),
+};
 
 /** Turns a refused file into an answer the person can act on. */
 export async function acceptUpload<T>(maxBytes: number, work: () => Promise<T>): Promise<T> {
@@ -39,9 +42,10 @@ export async function acceptUpload<T>(maxBytes: number, work: () => Promise<T>):
     return await work();
   } catch (error) {
     if (!(error instanceof FilePolicyError)) throw error;
+    const max = Math.floor(maxBytes / 1_000_000);
     const message =
       error.code === "too_large"
-        ? `The file is larger than ${Math.floor(maxBytes / 1_000_000)} MB.`
+        ? errorText("uploadSize", `The file is larger than ${max} MB.`, { max })
         : POLICY_MESSAGES[error.code];
     throw new ValidationError(
       { file: [message] },

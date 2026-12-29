@@ -1,9 +1,11 @@
 import { CLIENT_CODE_LIMITS, type ScriptFailure } from "@crm/core/client-code/model";
+import type { WrittenValues } from "@crm/core/records";
+import { LastRead } from "@crm/core/records/last-read";
 import { z } from "zod";
 import { FRAME_SOURCE, WORKER_SOURCE } from "./worker-source";
 
 const text = z.string().max(CLIENT_CODE_LIMITS.textLength);
-const name = z.string().min(1).max(100);
+const name = z.string().min(1).max(CLIENT_CODE_LIMITS.nameLength);
 export const changeSchema = z.union([
   z.tuple([z.literal("set"), name, z.unknown()]),
   z.tuple([z.enum(["hide", "require", "lock"]), name, z.boolean()]),
@@ -28,7 +30,7 @@ const messageSchema = z.discriminatedUnion("type", [
     type: z.literal("call"),
     run,
     id: name,
-    request: z.array(z.unknown()).min(1).max(4),
+    request: z.array(z.unknown()).min(1).max(5),
   }),
   z.strictObject({ type: z.literal("ask"), run, id: name, text }),
   z.strictObject({
@@ -46,6 +48,8 @@ export interface ScriptTexts {
   calls: string;
   questions: string;
   notHere: string;
+  /** A request that got no answer. */
+  failed: string;
   /** With `{field}` in it. */
   readOnly: string;
 }
@@ -74,7 +78,8 @@ export interface ScriptSight {
   >;
 }
 export type CallAnswer =
-  | { value: unknown }
+  // `written` is for the memory of the page only.
+  | { value: unknown; written?: WrittenValues }
   | { error: { code: string; message: string; fields?: Record<string, string[]> } };
 export interface ScriptHandlers {
   changes(changes: readonly ScriptChange[]): void;
@@ -129,11 +134,12 @@ export class ScriptFrame {
   private left = 0;
   private since = 0;
   private asking = 0;
+  private readonly lastRead = new LastRead();
   /** Why it will not run any more. */
   private dead: ScriptFailure | null = null;
 
   constructor(
-    task: ScriptTask,
+    private readonly task: ScriptTask,
     /** An error nobody waited for, for example a request without `await`. */
     private readonly onStray: (failure: ScriptFailure) => void,
     open: OpenSandbox = openFrame,
@@ -231,7 +237,11 @@ export class ScriptFrame {
         if (message.log.length) handlers.log(message.log);
         return;
       case "call":
-        return void this.answer(message.run, message.id, handlers.call(message.request));
+        return void this.answer(
+          message.run,
+          message.id,
+          this.lastRead.ask(message.request, handlers.call),
+        );
       case "ask": {
         if (this.asking++ === 0) this.pause();
         const answer = handlers.ask(message.text).then((value) => ({ value }));
@@ -253,7 +263,7 @@ export class ScriptFrame {
 
   private async answer(run: number, id: string, answer: Promise<CallAnswer>): Promise<void> {
     const body = await answer.catch(
-      (): CallAnswer => ({ error: { code: "internal", message: "" } }),
+      (): CallAnswer => ({ error: { code: "internal", message: this.task.texts.failed } }),
     );
     if (!this.dead) this.sandbox.port.postMessage(JSON.stringify({ run, id, ...body }));
   }

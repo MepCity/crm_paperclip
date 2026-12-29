@@ -3,6 +3,7 @@ import { join, relative } from "node:path";
 import { withOrg } from "@crm/core";
 import { cloneProfile, listProfiles, putModuleDefaults, updateProfile } from "@crm/core/access";
 import { createCadenceService } from "@crm/core/cadences";
+import { setClientCodeEnabled } from "@crm/core/client-code";
 import { complianceSettings, saveComplianceSettings } from "@crm/core/compliance";
 import { standardDefinition } from "@crm/core/inventory-templates/ready";
 import { EmailTemplateStore } from "@crm/core/mail";
@@ -11,6 +12,7 @@ import { addAccessTestMember, createTestOrganization, installTestApps } from "@c
 import { createWebformService } from "@crm/core/webforms";
 import { schema } from "@crm/db";
 import { beforeAll, describe, expect, it } from "vitest";
+import { getWidgets } from "@/lib/client-code";
 import { getFunctions } from "@/lib/functions";
 import { customButtons, customLinks } from "@/server/custom-actions/service";
 
@@ -40,6 +42,7 @@ type Target = {
   button: string;
   /** A button that runs a function. */
   runButton: string;
+  widget: string;
   /** Somebody of the organization who could get the record. */
   owner: string;
 };
@@ -60,6 +63,7 @@ const lead: Probe = { params: record("Leads") };
 const service = (t: Target) => ({ module: "Services__s", recordId: t.service });
 const instance = (t: Target) => ({ id: t.journey, instanceId: t.instance });
 
+const fileOf = (t: Target) => ({ widget: t.widget, module: "Leads", record: t.record });
 const productsOf = (t: Target) => ({ ...record("Leads")(t), related: "Products" });
 
 const transition = { blueprintId: "none", version: 1, transitionId: "none", from: "" };
@@ -174,6 +178,10 @@ const PROBES: Record<string, Partial<Record<Method, Probe>>> = {
     GET: { params: service, query: () => ({ from: "2030-01-01T00:00:00Z" }) },
   },
   "v2.2/[module]/[recordId]/signals": { GET: lead },
+  "v2.2/client_code/files": {
+    GET: { query: (t) => ({ ...fileOf(t), file: "none" }) },
+    POST: { query: (t) => fileOf(t) },
+  },
   "v2.2/data_privacy/[module]/[recordId]": { GET: lead },
   "v2.2/feeds/follows/record/[module]/[recordId]": { GET: lead, PUT: lead, DELETE: lead },
   "v2.2/feeds/records/[module]/[recordId]": { GET: lead },
@@ -295,6 +303,7 @@ describe("record routes apply record-level access", () => {
     link: "",
     button: "",
     runButton: "",
+    widget: "",
     owner: "",
   };
   const missing: Target = {
@@ -312,6 +321,7 @@ describe("record routes apply record-level access", () => {
     link: "",
     button: "",
     runButton: "",
+    widget: "",
     owner: "",
   };
 
@@ -405,6 +415,11 @@ describe("record routes apply record-level access", () => {
       layoutIds: [],
       relatedList: null,
     });
+    await setClientCodeEnabled(org.ctx, true);
+    ({ id: hidden.widget } = await getWidgets().create(org.ctx, {
+      ...{ name: "Files", description: "", type: "web_tab", module: null },
+      ...{ hosting: "external", page: "https://example.com/files", hosts: [] },
+    }));
     Object.assign(missing, {
       submission: hidden.submission,
       cadence: hidden.cadence,
@@ -413,6 +428,7 @@ describe("record routes apply record-level access", () => {
       link: hidden.link,
       button: hidden.button,
       runButton: hidden.runButton,
+      widget: hidden.widget,
       enrollment: "00000000-0000-4000-8000-000000000000",
       instance: "00000000-0000-4000-8000-000000000000",
     });
@@ -611,7 +627,7 @@ describe("record routes apply record-level access", () => {
       return;
     }
     // Not vacuous: the administrator can read what the member cannot.
-    if (method === "GET" && !/\[(attachmentId|fileId)\]$/.test(key)) {
+    if (method === "GET" && !/(\[(attachmentId|fileId)\]|client_code\/files)$/.test(key)) {
       const seen = await call(key, method, probe, hidden, org.admin.headers);
       expect(seen.status).toBeLessThan(300);
     }
