@@ -111,8 +111,6 @@ if (!allowed(page.values.City)) {
         name: "app/main.js",
         body: `const { recordId } = await crm.page;${REACH}
 got.push("record " + (await crm.get("Leads", recordId)).Last_Name);
-document.getElementById("out").textContent = got.join(", ");
-await crm.message("<b>Ready</b>");
 document.getElementById("doc").onclick = () => {
   const link = document.createElement("a");
   link.href = URL.createObjectURL(new Blob(["for " + got.at(-1)]));
@@ -125,7 +123,9 @@ document.getElementById("away").onclick = () => {
   link.download = "document.docx";
   link.click();
 };
-document.getElementById("out").onclick = () => { location.href = "${outside.address}/?" + got.at(-1); };`,
+document.getElementById("out").onclick = () => { location.href = "${outside.address}/?" + got.at(-1); };
+document.getElementById("out").textContent = got.join(", ");
+await crm.message("<b>Ready</b>");`,
       },
     ),
   );
@@ -203,7 +203,7 @@ document.getElementById("out").onclick = () => { location.href = "${outside.addr
     await expect(window.getByText(/left its page/)).toBeVisible();
     // Nor by saving a file from somewhere else.
     await window.getByRole("button", { name: "Open again" }).click();
-    await expect(inside.contentFrame().getByText(/record Yılmaz$/)).toBeVisible();
+    await expect(inside.contentFrame().locator("#out")).toContainText("record Yılmaz");
     await inside.contentFrame().getByRole("button", { name: "Save from outside" }).click();
     await expect(window.getByText(/left its page/)).toBeVisible();
     expect(outside.asked).toEqual([]);
