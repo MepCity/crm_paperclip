@@ -13,6 +13,7 @@ import {
   MIN_RECORD_YEAR,
   numberExceedsLimits,
 } from "../../format";
+import { isCheckbox } from "../checkboxes";
 import { isValidPhone, isValidWebsite } from "../contact-values";
 import {
   type FieldDefinition,
@@ -139,6 +140,8 @@ export function validateInput(
       field.required &&
       field.dataType !== "address" &&
       (!partial || present) &&
+      // Left out it is unticked, which is an answer.
+      !isCheckbox(field) &&
       (value == null ||
         (typeof value === "string" && !value.trim()) ||
         ((["subform", "multiselectpicklist", "multiselectlookup", "ownerlookup"].includes(

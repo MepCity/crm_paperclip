@@ -451,6 +451,19 @@ describe("validateMapping", () => {
     );
   });
 
+  it("asks for no column of a required checkbox, which is unticked without one", () => {
+    const box = { ...lastName, apiName: "Agreed", label: "Agreed", dataType: "boolean" as const };
+    const settings = makeSettings({
+      mode: "add",
+      mapping: [
+        { column: 0, field: "Email" },
+        { column: 1, field: "Last_Name" },
+      ],
+    });
+    const metadata = makeMetadata("Leads", [email, lastName, company, box]);
+    expect(validateMapping(metadata, "Leads", defaultUpload, settings)).toBe("Email");
+  });
+
   it("allows missing required field when covered by a default in add and both modes", () => {
     const addSettings = makeSettings({
       mode: "add",

@@ -7,6 +7,7 @@ export {
   autoNumberText,
 } from "./auto-number-format";
 export { orderedFormulas, withFormulas } from "./calculated";
+export { isCheckbox } from "./checkboxes";
 export { commentsText, isCommentList, type RecordComment, recordComments } from "./comments";
 export { isValidPhone, isValidWebsite } from "./contact-values";
 export type * from "./contract";

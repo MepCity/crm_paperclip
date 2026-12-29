@@ -99,6 +99,7 @@ describe("record port type boundary", () => {
       "isAddress",
       "isBlankRow",
       "isCalculated",
+      "isCheckbox",
       "isCommentList",
       "isEmailAddress",
       "isFileField",

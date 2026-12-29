@@ -1,4 +1,4 @@
-import { storedValue } from "./checkboxes";
+import { checkboxNames, storedValue, withCheckboxes } from "./checkboxes";
 import type {
   FieldDataType,
   FieldDefinition,
@@ -159,6 +159,24 @@ export function shownRows(field: FieldDefinition, value: FieldValue | undefined)
   if (subform.type === "standard") return stored.map((row) => shown(row.id, row));
   const byId = new Map(stored.map((row) => [row.id, row]));
   return (subform.rows ?? []).map(({ id, values }) => shown(id, byId.get(id), values));
+}
+
+/** Stored values with the checkboxes of their rows; the same object when none was missing. */
+export function withRowCheckboxes(
+  values: Readonly<Record<string, FieldValue>>,
+  fields: readonly FieldDefinition[],
+): Readonly<Record<string, FieldValue>> {
+  let filled: Record<string, FieldValue> | undefined;
+  for (const field of fields.filter(isSubform)) {
+    const names = checkboxNames(subformColumns(field));
+    const rows = values[field.apiName];
+    if (!names.length || !Array.isArray(rows)) continue;
+    const next = rows.map((row) => (isJsonObject(row) ? withCheckboxes(row, names) : row));
+    if (next.every((row, index) => row === rows[index])) continue;
+    filled ??= { ...values };
+    filled[field.apiName] = next;
+  }
+  return filled ?? values;
 }
 
 /** What changed between two versions of the rows, told without the values of the cells. */

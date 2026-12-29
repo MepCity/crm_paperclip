@@ -209,7 +209,7 @@ import { sameValue } from "../same-value";
 import { SEGMENT_FIELDS } from "../segmentation";
 import { sharerAccess } from "../sharer-access";
 import { type SortedField, sortedField } from "../sortable";
-import { isSubform, subformColumns, subformRows } from "../subform";
+import { isSubform, subformColumns, subformRows, withRowCheckboxes } from "../subform";
 import {
   canSummarizeAmount,
   canSummarizeBy,
@@ -481,6 +481,7 @@ const normalizeInput = (
       .map((f) => f.apiName),
   );
   const links = new Set(fields.filter(isMultiLookup).map((field) => field.apiName));
+  const checkboxes = new Set(checkboxNames(fields));
   /** Something that is no reference stays in the list and is refused with it. */
   const areRefs = (value: unknown) =>
     Array.isArray(value) && linkedRefs(value).length === value.length;
@@ -496,17 +497,19 @@ const normalizeInput = (
         name,
         (value === "" && stringFields.has(name)) || (choices.has(name) && isEmptyList(value))
           ? null
-          : typeof value === "string" && instants.has(name)
-            ? (toRecordInstant(value) ?? value)
-            : links.has(name) && areRefs(value)
-              ? storedLinks(value)
-              : lists.has(name) && value != null
-                ? normalizedRows(lists.get(name) as FieldDefinition, value, (row, columns) =>
-                    normalizeInput(row, stringNames(columns), columns),
-                  )
-                : alarms.has(name)
-                  ? enteredAlarm(value, current?.[name])
-                  : value,
+          : value === null && checkboxes.has(name)
+            ? false
+            : typeof value === "string" && instants.has(name)
+              ? (toRecordInstant(value) ?? value)
+              : links.has(name) && areRefs(value)
+                ? storedLinks(value)
+                : lists.has(name) && value != null
+                  ? normalizedRows(lists.get(name) as FieldDefinition, value, (row, columns) =>
+                      normalizeInput(row, stringNames(columns), columns),
+                    )
+                  : alarms.has(name)
+                    ? enteredAlarm(value, current?.[name])
+                    : value,
       ]),
     ),
   );
@@ -2198,11 +2201,14 @@ export function createFixtureRecordService(
         "mandatory",
       );
   };
-  const recordFor = (module: string, id: string) => {
+  /** One stored record as it is meant: whatever copies, compares or changes it, no box is empty. */
+  const recordFor = (module: string, id: string): RecordData => {
     const record = moduleStore(module).records.get(id);
     if (!record) throw new NotFoundError(errorText("recordNotFound", "Record not found."));
     assertNoteParentVisible(module, record.fields);
-    return record;
+    const told = withStoredCheckboxes(module, record);
+    const fields = withRowCheckboxes(told.fields, bundleFor(module).metadata.fields);
+    return fields === told.fields ? told : { ...told, fields };
   };
   /**
    * The record without the server's own marks, with the sum of what the scoring rules gave it and
@@ -5001,10 +5007,9 @@ export function createFixtureRecordService(
         throw new ValidationError({
           sources: [errorText("chooseMergeSource", "Choose a field of one of the merged records.")],
         });
-      const value = field.subform
-        ? liveLinks(module, recordFor(module, sourceId).fields)[name]
-        : recordFor(module, sourceId).fields[name];
-      if (value !== undefined) sourced[name] = copy(value);
+      const { fields } = recordFor(module, sourceId);
+      // A field that was added after the chosen record is empty there, and chosen as that.
+      sourced[name] = copy((field.subform ? liveLinks(module, fields) : fields)[name] ?? null);
     }
     const values = restoreRefs(
       module,
@@ -7216,6 +7221,8 @@ export function createFixtureRecordService(
         Object.fromEntries(
           Object.entries(normalized).filter(([name]) => Object.hasOwn(given, name)),
         ),
+        // What the record gets anyway, so clearing a checkbox that is not preset changes nothing.
+        newCheckboxes(bundle.metadata.fields),
       );
       let replayed = false;
       const created = await observedAtomic(

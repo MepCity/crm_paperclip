@@ -25,6 +25,7 @@ import {
   zonedDay,
 } from "../format";
 import { enteredField, isClosed, looksMasked, type MaskedType } from "../masking/model";
+import { isCheckbox } from "../records/checkboxes";
 import {
   type FieldDefinition,
   type FieldValue,
@@ -611,6 +612,8 @@ export function validateMapping(
       (field) =>
         writable(field) &&
         field.required &&
+        // Without a column every record gets it unticked.
+        !isCheckbox(field) &&
         field.defaultValue == null &&
         !seen.has(field.apiName) &&
         !defaults.has(field.apiName),

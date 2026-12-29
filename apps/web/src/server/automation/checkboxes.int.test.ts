@@ -76,6 +76,39 @@ it("refuses a file attachment without its content", async () => {
   expect(loadedStore(ctx.orgId)?.modules.get("Attachments")?.records.size).toBe(0);
 });
 
+it("writes nothing when a rule or a function clears an unticked box", async () => {
+  const id = await old("Cleared");
+  const records = getRecordService(ctx);
+  const clear = { kind: "field_update", field: FIELD, value: null } as const;
+  const rule = (name: string, actions: object[]) =>
+    getAutomationRules().saveWorkflow(ctx, {
+      ...{ module: "Leads", name, description: "", active: true },
+      trigger: { kind: "record", on: "edit", repeat: true } as never,
+      branches: [
+        {
+          criteria: {
+            rows: [{ field: "Last_Name", comparator: "equal", value: "Cleared" }],
+            pattern: "1",
+          },
+          actions: actions as never,
+          scheduled: [],
+        },
+      ],
+    });
+  const alone = await rule("Alone", [clear]);
+  // Several updates at the start of a rule are written as one.
+  const together = await rule("Together", [clear, { ...clear, field: "Email_Opt_Out" }]);
+  const { Modified_Time } = (await records.update("Leads", id, { City: "Bursa" })).fields;
+  await getAutomation().idle();
+  for (const { id: ruleId } of [alone, together])
+    expect(await getAutomationRules().runs(ctx, ruleId)).toHaveLength(1);
+  expect((await getAutomationRules().runs(ctx, alone.id))[0]).toMatchObject({
+    actions: [{ state: "done", reason: "already_set" }],
+  });
+  // Nobody who read the record before the rules ran finds it changed.
+  expect((await records.get("Leads", id)).fields.Modified_Time).toBe(Modified_Time);
+});
+
 it("starts no rule by itself, and a rule about unticked with the next edit", async () => {
   const id = await old("Rule");
   const records = getRecordService(ctx);

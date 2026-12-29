@@ -49,6 +49,12 @@ test("required empty fields fail with empty message", () => {
   });
 });
 
+test("a required checkbox that nobody touched is unticked, not empty", () => {
+  const fields = [field("Agreed", "Agreed", "boolean", true)];
+  for (const values of [{}, { Agreed: null }, { Agreed: false }])
+    expect(validateRecordForm(fields, values, (f) => f.label)).toEqual({});
+});
+
 test("email and integer format failures use format message", () => {
   const fields = [
     field("Email", "Email", "email", false),

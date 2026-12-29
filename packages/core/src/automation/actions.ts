@@ -27,7 +27,7 @@ import {
   taskParentField,
 } from "./model";
 import { expandPeople, peopleNames } from "./people";
-import { mergeFields, type RuleRecordsFactory, sameFieldValue } from "./records";
+import { mergeFields, type RuleRecordsFactory, wouldChange } from "./records";
 import { requestOf, type StoredRun } from "./rows";
 import { shift } from "./time";
 import { BlockedAddressError, type WebhookSender } from "./webhook";
@@ -94,10 +94,7 @@ async function update(
   options?: RecordWriteOptions,
 ): Promise<StepResult> {
   const { records, run, record } = step;
-  const changes = Object.entries(input).some(
-    ([field, value]) => !sameFieldValue(record.fields[field], value),
-  );
-  if (!changes) return { state: "done", reason: "already_set" };
+  if (!wouldChange(record, input)) return { state: "done", reason: "already_set" };
   await records.update(run.module, record.id, input, options);
   return { state: "done" };
 }

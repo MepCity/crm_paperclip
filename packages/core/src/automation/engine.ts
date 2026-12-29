@@ -40,7 +40,7 @@ import {
   type ScheduledActions,
   type StoredWorkflowRule,
 } from "./model";
-import { changedFields, type RuleRecordsFactory, sameFieldValue } from "./records";
+import { changedFields, holdsValue, type RuleRecordsFactory, wouldChange } from "./records";
 import { askedSql, requestOf, runRow, type StoredRun, workflowRow } from "./rows";
 import { automationJobQueue, scheduleDate, scheduleRun } from "./schedule";
 import { fieldInstant, nextDateRun, shift, type WorkDays } from "./time";
@@ -1087,8 +1087,7 @@ export class AutomationEngine {
     );
     try {
       const record = await records.get(run.module, run.recordId);
-      if (Object.entries(input).some(([f, value]) => !sameFieldValue(record.fields[f], value)))
-        await records.update(run.module, run.recordId, input);
+      if (wouldChange(record, input)) await records.update(run.module, run.recordId, input);
       for (const step of leading) step.state = "done";
     } catch (error) {
       if (!isAppError(error)) throw error;
@@ -1164,7 +1163,7 @@ function triggerOf(rule: StoredWorkflowRule, occurrence: Occurrence): RunTrigger
   if (trigger.kind === "field") {
     if (event !== "edit") return null;
     const hit = ({ field, to }: (typeof trigger.fields)[number]) =>
-      changed.has(field) && (to === undefined || sameFieldValue(record.fields[field], to));
+      changed.has(field) && (to === undefined || holdsValue(record.fields[field], to));
     return (trigger.match === "all" ? trigger.fields.every(hit) : trigger.fields.some(hit))
       ? "field"
       : null;

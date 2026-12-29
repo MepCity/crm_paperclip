@@ -968,9 +968,12 @@ function sortKeys(
       return Date.parse(value);
     return value;
   };
+  // The value of a linked record is worked out already; nothing there means that no record is linked.
+  const linked = sort.field.includes(".");
+  const orderedValue = ({ fields: values }: RecordData): FieldValue =>
+    linked ? (values[sort.field] ?? null) : storedValue(field, values[sort.field]);
   return (record) =>
-    nameKey?.(sort.field, record) ||
-    normalize(plainText(field, storedValue(field, record.fields[sort.field])));
+    nameKey?.(sort.field, record) || normalize(plainText(field, orderedValue(record)));
 }
 /** Records without a value come last in both directions. */
 function compareKeys(left: SortKey, right: SortKey, direction: number): number {

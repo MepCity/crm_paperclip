@@ -283,6 +283,12 @@ not evidence of reference CRM behavior and must not determine screen parity.
   may still hold nothing there: they are read and compared as false without being
   rewritten, and the next save of the record stores it. That is no change for the
   history or the rules. Calculated checkboxes and history modules keep null.
+  Whatever copies, compares or changes one record reads it through `recordFor`, which
+  fills the boxes in, also those of subform rows; `normalizeInput` turns a null that is
+  sent into false. A required checkbox that is left out is unticked and no error, as the
+  box always has an answer; only a web form asks for the tick itself, because that is
+  how it asks for consent. In an order by a field of a linked record, a record without a
+  link has no value and comes last: no link is not an unticked box.
 - Search trims input; blank means no restriction. Otherwise it matches a
   substring without regard to case or accents (`searchKey`) in Full_Name, Company,
   Email or Phone. It combines with view criteria and filters using `and`.

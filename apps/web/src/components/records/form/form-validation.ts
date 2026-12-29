@@ -6,6 +6,7 @@ import {
   coordinateRange,
   type FieldDefinition,
   type FieldValue,
+  isCheckbox,
   isEmailAddress,
   isFileField,
   isSubform,
@@ -89,7 +90,8 @@ function validateField(
   if (skippedField(shown) || (shown.masked && isMaskText(value))) return undefined;
   const field = enteredField(shown);
   const normalized = normalizeFormValue(field, value);
-  if (field.required && (normalized === null || isZeroDuration(normalized)))
+  // A checkbox that nobody touched is unticked, which is an answer.
+  if (field.required && !isCheckbox(field) && (normalized === null || isZeroDuration(normalized)))
     return texts.empty(label);
   if (normalized === null) return undefined;
 

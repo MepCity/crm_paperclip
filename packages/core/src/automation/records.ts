@@ -78,6 +78,13 @@ export const sameFieldValue = (a: unknown, b: unknown): boolean => {
   return left === right || JSON.stringify(left) === JSON.stringify(right);
 };
 
+/** Whether a record that was read holds a value already; a checkbox that is cleared is unticked. */
+export const holdsValue = (held: unknown, wanted: unknown): boolean =>
+  sameFieldValue(held, wanted) || (held === false && wanted === null);
+/** Whether writing the values would change the record that was read. */
+export const wouldChange = (record: RecordData, values: RecordInput): boolean =>
+  Object.entries(values).some(([name, value]) => !holdsValue(record.fields[name], value));
+
 /** The fields a write changed; empty when somebody saved without changing anything. */
 export function changedFields(
   definitions: readonly FieldDefinition[],

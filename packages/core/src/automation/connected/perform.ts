@@ -8,7 +8,7 @@ import type { OrgContext } from "../../tenancy/types";
 import type { StepResult } from "../actions";
 import { criteriaTree } from "../model";
 import type { RuleCriteria } from "../pattern";
-import { type RuleRecordsFactory, sameFieldValue } from "../records";
+import { type RuleRecordsFactory, wouldChange } from "../records";
 import type { StoredRun } from "../rows";
 import { joinGroup, membersOf } from "./follow";
 import {
@@ -145,10 +145,7 @@ export async function updateConnected(
       const record = await records.get(action.module, id);
       if (tree && !matches(record, tree, runtime, fields)) continue;
       found++;
-      if (
-        Object.entries(values).some(([name, value]) => !sameFieldValue(record.fields[name], value))
-      )
-        await records.update(action.module, id, values);
+      if (wouldChange(record, values)) await records.update(action.module, id, values);
     } catch (error) {
       if (!isAppError(error)) throw error;
       if (error.code === "not_found") continue;

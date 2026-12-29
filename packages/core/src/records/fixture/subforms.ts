@@ -1,4 +1,5 @@
 import { errorText, type FieldErrorInput, ValidationError } from "../../errors";
+import { checkboxNames, withCheckboxes } from "../checkboxes";
 import type { FieldDefinition, FieldValue, JsonValue, RecordInput } from "../contract";
 import { isJsonObject } from "../json";
 import {
@@ -48,7 +49,7 @@ export function normalizedRows(
     // bring 130 KB of stand-ins along.
     const rowId = own ? id : crypto.randomUUID();
     ids.add(rowId);
-    return [{ id: rowId, ...kept }];
+    return [{ id: rowId, ...withCheckboxes(kept, checkboxNames(columns)) }];
   });
   if (!rows.length) return null;
   if (field.subform.type === "fixed") {

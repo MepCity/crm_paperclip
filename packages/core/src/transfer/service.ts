@@ -9,6 +9,7 @@ import {
   ValidationError,
 } from "../errors";
 import { DEFAULT_ORGANIZATION_TIME_ZONE, type FormatOptions, zonedDay } from "../format";
+import { isCheckbox } from "../records/checkboxes";
 import type { FieldDefinition, ModuleMetadata, RecordService } from "../records/contract";
 import { LOCK_FIELD } from "../records/locking";
 import { isPicklistHistoryModule } from "../records/picklist-history";
@@ -549,7 +550,7 @@ export function createTransferService(deps: TransferDependencies): TransferServi
           apiName: field.apiName,
           label,
           ...(synonyms.length ? { synonyms } : {}),
-          required: field.required,
+          required: field.required && !isCheckbox(field),
           type: field.dataType,
           ...(aliases.length ? { aliases } : {}),
           ...(field.picklist?.length && field.dataType === "picklist"
