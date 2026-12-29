@@ -10,6 +10,7 @@ import { zonedDay } from "../format";
 import type { FunctionArgument } from "../functions/model";
 import type { Functions } from "../functions/service";
 import { toArgument } from "../functions/values";
+import type { MailSendingRefusal } from "../mail/recipient-policy";
 import { getNotificationService } from "../notifications";
 import type { FieldValue, RecordData, RecordWriteOptions } from "../records/contract";
 import { isSandbox } from "../tenancy";
@@ -47,7 +48,9 @@ export type WorkflowMail = (
     body: string;
     templateId?: string;
   },
-) => Promise<"queued" | "no_mail_account" | "refused" | "default_sender_unavailable">;
+) => Promise<
+  "queued" | "no_mail_account" | "refused" | "default_sender_unavailable" | MailSendingRefusal
+>;
 
 interface Step {
   ctx: OrgContext;

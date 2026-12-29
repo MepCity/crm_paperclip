@@ -3,6 +3,7 @@ import { ConflictError, NotFoundError, ValidationError } from "../errors";
 import type { OrgContext } from "../tenancy/types";
 import {
   assertRecipientAllowed,
+  assertSendingAllowed,
   createInMemoryMailRepository,
   createMailService,
   type InMemoryMailRepository,
@@ -18,6 +19,7 @@ import {
   outboxItemSchema,
   type RecordAddressMatch,
 } from "./index";
+import { type MailSending, mailSending, mailSendingRefusal } from "./recipient-policy";
 
 function context(userId = "owner", orgId = "org-a"): OrgContext {
   return { orgId, userId, orgSlug: "test", orgName: "Test", role: "admin" };
@@ -476,6 +478,34 @@ describe("record linking", () => {
 });
 
 describe("development recipient lock and secret surface", () => {
+  const refused = expect.objectContaining({ code: "recipient_not_allowed" });
+  it("sends to nobody, to one address or to everybody, and a server limit only narrows it", () => {
+    const allows = (sending: MailSending, address: string, limit?: string | null) => {
+      try {
+        assertSendingAllowed(sending, [address], limit);
+        return true;
+      } catch (error) {
+        return mailSendingRefusal(error);
+      }
+    };
+    const closed = { mode: "closed", testAddress: "test@example.com" } as const;
+    const test = { mode: "test", testAddress: "test@example.com" } as const;
+    const open = { mode: "open", testAddress: null } as const;
+    expect(allows(closed, "test@example.com")).toBe("mail_sending_closed");
+    expect(allows(closed, "test@example.com", "test@example.com")).toBe("mail_sending_closed");
+    expect(allows({ mode: "unknown" } as never, "test@example.com")).toBe("mail_sending_closed");
+    expect(allows(test, "TEST@example.com")).toBe(true);
+    expect(allows(test, "other@example.com")).toBe("recipient_not_allowed");
+    expect(allows(test, "test@example.com", "other@example.com")).toBe("recipient_not_allowed");
+    expect(allows(open, "other@example.com", null)).toBe(true);
+    expect(allows(open, "other@example.com", "test@example.com")).toBe("recipient_not_allowed");
+    expect(allows(open, "test@example.com", "test@example.com")).toBe(true);
+    expect(allows(open, "test@example.com", "")).toBe("recipient_not_allowed");
+  });
+  it("takes a store that knows of no setting for closed", async () => {
+    expect((await mailSending({}, "org")).mode).toBe("closed");
+    expect((await mailSending({ mailSending: async () => undefined }, "org")).mode).toBe("closed");
+  });
   it("allows only one configured test address across the complete recipient list", () => {
     expect(() =>
       assertRecipientAllowed(
@@ -489,7 +519,7 @@ describe("development recipient lock and secret surface", () => {
       ["test@example.com", "test@example.com"],
       ["invalid"],
     ]) {
-      expect(() => assertRecipientAllowed(["test@example.com"], allowed)).toThrow(ValidationError);
+      expect(() => assertRecipientAllowed(["test@example.com"], allowed)).toThrow(refused);
     }
     for (const recipients of [
       [],
@@ -499,9 +529,7 @@ describe("development recipient lock and secret surface", () => {
       ["test@example.com, other@example.com"],
       new Array<string>(1),
     ]) {
-      expect(() => assertRecipientAllowed(recipients, ["test@example.com"])).toThrow(
-        ValidationError,
-      );
+      expect(() => assertRecipientAllowed(recipients, ["test@example.com"])).toThrow(refused);
     }
     try {
       assertRecipientAllowed(["denied@example.org"], ["test@example.com"]);

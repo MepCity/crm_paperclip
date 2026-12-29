@@ -15,7 +15,7 @@ import {
 import type { RecordData } from "@crm/core/records";
 import { getRecordService } from "@/lib/records";
 import { taskNoticeSubject } from "@/server/automation/task-notice-messages";
-import { sortOut } from "@/server/mass-mail/service";
+import { sendingSkip, sortOut } from "@/server/mass-mail/service";
 import { isRefusedMessage, openTemplateWriter } from "@/server/mass-mail/writer";
 import { isOpen, type MacroPlan, macros, planMacro } from "./service";
 
@@ -83,7 +83,7 @@ async function sendMail(
     const about = { position, index, address: verdict.address };
     return await macros.settleMail(ctx.orgId, run.id, about, write);
   } catch (error) {
-    if (isRefusedMessage(error)) return refused("refused");
+    if (isRefusedMessage(error)) return refused(sendingSkip(error) ?? "refused");
     throw error;
   }
 }

@@ -3,7 +3,7 @@ import { and, eq, lte, sql } from "drizzle-orm";
 import { can, canOnRecord, fieldAccess } from "../access/evaluate";
 import type { AccessSnapshot } from "../access/types";
 import { outgoingFields } from "../compliance/limits";
-import { ForbiddenError, isAppError, NotFoundError, ValidationError } from "../errors";
+import { ForbiddenError, isAppError, NotFoundError } from "../errors";
 import {
   type Job,
   JobCatalog,
@@ -15,6 +15,7 @@ import {
 } from "../jobs";
 import type { OutboxOptions } from "../mail/outbox";
 import { createMailOutbox } from "../mail/outbox";
+import { mailSendingRefusal } from "../mail/recipient-policy";
 import { automaticSender } from "../mail/sender-policy";
 import type { MailRepository } from "../mail/types";
 import type { RecordData, RecordService } from "../records";
@@ -415,6 +416,8 @@ export async function executeCadenceStep(
             outcomeReason = "no_mail_account";
           } else {
             const outbox = createMailOutbox(writer, params.deps.outboxOptions);
+            // Said before anything about the sender.
+            await params.deps.outboxOptions.recipientGuard?.([{ address: email }], ctx.orgId);
             const mailRepo = params.deps.mailRepository ?? params.deps.outboxOptions.repository;
             const sender = await automaticSender(
               mailRepo,
@@ -507,9 +510,9 @@ export async function executeCadenceStep(
         ) {
           outcome = "skipped";
           outcomeReason = err.code;
-        } else if (err instanceof ValidationError && err.fieldErrors.recipients) {
+        } else if (mailSendingRefusal(err)) {
           outcome = "skipped";
-          outcomeReason = "recipient_not_allowed";
+          outcomeReason = mailSendingRefusal(err) ?? null;
         } else if (
           err instanceof ForbiddenError ||
           (err as { name?: string }).name === "ForbiddenError"

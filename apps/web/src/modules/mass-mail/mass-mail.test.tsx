@@ -62,6 +62,14 @@ const choose = async (user: ReturnType<typeof userEvent.setup>) => {
   await user.click(await screen.findByRole("option", { name: "Newsletter" }));
 };
 
+it("tells at once that sending is closed", async () => {
+  await dialog({ sending: "closed", ready: 0, skipped: { mail_sending_closed: 1204 } });
+  expect((await screen.findByRole("alert")).textContent).toContain(
+    "Sending email is switched off. An administrator can switch it on",
+  );
+  expect(screen.getByRole("status").textContent).toContain("Sending email is switched off: 1,204");
+});
+
 it("tells beforehand who gets the message, and sends to the chosen records", async () => {
   const { port, onCreated, templateId, user } = await dialog();
   await screen.findByText(/records get the message/);

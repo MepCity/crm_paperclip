@@ -40,6 +40,7 @@ export const SETTINGS: readonly Setting[] = [
   { name: "GMAIL_OAUTH_CLIENT_ID", kind: "secret", note: "sign-in to mailboxes" },
   { name: "GMAIL_OAUTH_CLIENT_SECRET", kind: "secret", note: "sign-in to mailboxes" },
   { name: "GMAIL_OAUTH_SCOPES", kind: "option", note: "what the mailbox sign-in asks for" },
+  { name: "MAIL_TEST_RECIPIENT", kind: "option", note: "limits all mail to this one address" },
   { name: "DATABASE_URL", kind: "address", note: "identity connection; unset: embedded database" },
   { name: "CRM_DATABASE_URL", kind: "address", note: "restricted crm_app connection" },
   { name: "DATABASE_MIGRATION_URL", kind: "address", note: "crm_owner connection for migrations" },

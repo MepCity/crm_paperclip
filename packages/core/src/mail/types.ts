@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { MailSending } from "./recipient-policy";
 import type { MailSenderPolicy } from "./sender-policy";
 
 const id = z.string().min(1).max(256);
@@ -266,6 +267,8 @@ export interface OrganizationMailSender {
 }
 
 export interface MailRepository {
+  /** Whom the organization may write to; undefined when nothing is stored. */
+  mailSending?(organizationId: string): Promise<MailSending | undefined>;
   senderPolicy?(organizationId: string, userId: string): Promise<MailSenderPolicy | undefined>;
   replyOrganizationSender?(
     organizationId: string,

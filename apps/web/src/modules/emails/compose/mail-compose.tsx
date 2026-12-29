@@ -58,6 +58,7 @@ import {
   type ComposeMailbox,
   type ComposeMailInput,
   type ComposeSenderSelection,
+  type ComposeSendingLimit,
   type ComposeSignature,
   composeAttachmentByteLimit,
   fixtureComposePort,
@@ -68,10 +69,14 @@ import { useDraft } from "./use-draft";
 
 const recipientFields = ["To", "Cc", "Bcc"] as const;
 
+/** Refusals whose own sentence tells the writer what is wrong. */
+const SHOWN_REASONS = new Set(["record_locked", "mail_sending_closed", "recipient_not_allowed"]);
+
 export interface MailComposeProps {
   /** Null while they are being read. */
   mailboxes: readonly ComposeMailbox[] | null;
   senderSelection?: ComposeSenderSelection;
+  sending?: ComposeSendingLimit;
   port?: MailComposePort;
   drafts?: MailDraftsPort;
   templates?: EmailTemplatesPort;
@@ -139,6 +144,7 @@ export function MailCompose(props: MailComposeProps) {
 function ComposeWindow({
   mailboxes,
   senderSelection,
+  sending,
   port,
   drafts,
   templates,
@@ -373,7 +379,7 @@ function ComposeWindow({
       setConnectionNeeded(needsConnection);
       const reason = needsConnection
         ? t("modules.emails.notConnectedError")
-        : isAppError(failure) && failure.code === "record_locked"
+        : isAppError(failure) && SHOWN_REASONS.has(failure.code)
           ? failure.message
           : t("modules.emails.sendError");
       setError(`${reason} ${t(kept ? "modules.emails.keptInDrafts" : "modules.emails.notKept")}`);
@@ -534,6 +540,11 @@ function ComposeWindow({
                 </span>
               </Button>
             </div>
+            {sending === "closed" && (
+              <p role="alert" className="mail-compose-notice text-danger">
+                {t("serverErrors.messages.mailSendingClosed")}
+              </p>
+            )}
             {unavailable && (
               <p role="alert" className="mail-compose-notice">
                 {t("modules.emails.defaultSenderUnavailable")}
@@ -544,7 +555,7 @@ function ComposeWindow({
                 {t("modules.emails.notConnectedNotice")} <MailboxSettingsLink orgSlug={orgSlug} />
               </p>
             )}
-            {orgSlug && mailbox && (
+            {sending === "test" && (
               <p className="mail-compose-notice">{t("modules.emailSettings.googleTrial")}</p>
             )}
             {recipientFields.map((field) => {

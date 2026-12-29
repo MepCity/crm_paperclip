@@ -22,6 +22,7 @@ export type MassMailStop =
   | "not_a_member"
   | "not_allowed"
   | "no_mailbox"
+  | "mail_sending_closed"
   | "sender_choice_disabled"
   | "organization_sender_deleted"
   | "organization_sender_forbidden"
@@ -38,6 +39,7 @@ export type MassMailSkip =
   | "restricted"
   | "locked"
   | "test_only"
+  | "mail_sending_closed"
   /** An earlier record of the same mass e-mail has the address. */
   | "same_address"
   | "limit"

@@ -1,5 +1,6 @@
 import { composeMime, type MimeAttachment } from "../../mime";
 import type { MailRejected, MailSender, MailSendRequest } from "../../outbox";
+import { mailSendingRefusal } from "../../recipient-policy";
 import type { MailParticipant } from "../../types";
 import { withUnsubscribeLinks } from "../../unsubscribe";
 import type { createGmailConnector } from "./gmail-connector";
@@ -20,7 +21,10 @@ export interface GmailMailSenderOptions {
     providerThreadId?: string;
     providerAccount?: string;
   }>;
-  recipientGuard(recipients: readonly MailParticipant[]): void;
+  recipientGuard(
+    recipients: readonly MailParticipant[],
+    organizationId: string,
+  ): void | Promise<void>;
 }
 
 /** Provider submission only; composeMime and stored/rendered copies remain BCC-free. */
@@ -51,9 +55,10 @@ export function createGmailMailSender(options: GmailMailSenderOptions): Required
       if (signal?.aborted) return rejected("send_cancelled", true);
       const recipients = [...request.message.to, ...request.message.cc, ...request.message.bcc];
       try {
-        options.recipientGuard(recipients);
-      } catch {
-        return rejected("recipient_not_allowed");
+        await options.recipientGuard(recipients, request.organizationId);
+      } catch (error) {
+        const refusal = mailSendingRefusal(error);
+        return refusal ? rejected(refusal) : rejected("not_sent", true, error);
       }
       let mailbox: Awaited<ReturnType<GmailMailSenderOptions["resolveMailbox"]>>;
       let content: Awaited<ReturnType<GmailMailSenderOptions["loadContent"]>>;

@@ -8,7 +8,7 @@ import { createUnsubscribeToken } from "@crm/core/mail/unsubscribe";
 import { UnsubscribeLinkStore } from "@crm/core/mail/unsubscribe-links";
 import { createRecordPersistence, installRecordPersistence } from "@crm/core/records/persistence";
 import { createSandbox, deployChanges, sandboxChanges } from "@crm/core/sandbox";
-import { createTestOrganization, runDueJobs } from "@crm/core/testing";
+import { createTestOrganization, runDueJobs, setTestMailSending } from "@crm/core/testing";
 import { closeDb, createDb, type Database, sql } from "@crm/db";
 import { createRecordStoreRepository } from "@crm/db/record-store";
 import { createTenantDatabase } from "@crm/db/tenancy";
@@ -31,9 +31,9 @@ const folder = vi.hoisted(() => {
   return name;
 });
 const { left } = vi.hoisted(() => ({ left: [] as unknown[] }));
-vi.mock("@/server/mail/provider", () => ({
+vi.mock("@/server/mail/provider", async () => ({
   mailProvider: {
-    recipientGuard: () => {},
+    recipientGuard: (await import("@/server/mail/sending")).recipientGuard,
     sender: {
       send: async (request: unknown) => {
         left.push(request);
@@ -48,6 +48,7 @@ beforeAll(async () => {
   const url = new URL(process.env.DATABASE_URL ?? "");
   url.username = "crm_app";
   url.password = "test-runtime";
+  vi.stubEnv("GMAIL_TEST_ORIGIN", "http://127.0.0.1:8810");
   vi.stubEnv("CRM_DATABASE_URL", url.toString());
   db = createDb(url.toString());
   const repository = createRecordStoreRepository(await createTenantDatabase(db.$client, []));
@@ -69,6 +70,7 @@ afterAll(async () => {
 const EMAIL = "ayse@example.test";
 async function setup(prepare?: (ctx: OrgContext) => Promise<void>) {
   const { ctx, admin } = await createTestOrganization();
+  await setTestMailSending(ctx);
   await prepare?.(ctx);
   const sandbox = await createSandbox(ctx, {
     name: "Trial",
@@ -232,7 +234,9 @@ it("leaves the sender policy and address in production and rejects a foreign bin
         (organization_id, id, display_name, address_normalized, idempotency_key, created_by)
         VALUES (${production.orgId}, ${addressId}, 'Support', 'support@example.test', 'sender', ${production.userId})`);
       await tx.execute(sql`INSERT INTO mail_sender_settings (organization_id, default_address_id, can_choose)
-        VALUES (${production.orgId}, ${addressId}, false)`);
+        VALUES (${production.orgId}, ${addressId}, false)
+        ON CONFLICT (organization_id) DO UPDATE
+          SET default_address_id = excluded.default_address_id, can_choose = false`);
     });
   });
   expect(await count(ctx, "mail_sender_settings")).toBe(1);

@@ -2,6 +2,7 @@ import { getDb, type OrgContext } from "@crm/core";
 import { defaultLanguage } from "@crm/core/default-language";
 import { isAppError } from "@crm/core/errors";
 import { connectedMailbox, createMailOutbox } from "@crm/core/mail/outbox";
+import { type MailSendingRefusal, mailSendingRefusal } from "@crm/core/mail/recipient-policy";
 import { StickyNotes } from "@crm/core/sticky-notes";
 import { eq, schema } from "@crm/db";
 import { translator } from "@/i18n/catalogs";
@@ -14,7 +15,7 @@ import { readSavedLanguage } from "./personal-settings/language";
 async function sendMail(
   ctx: OrgContext,
   { text, idempotencyKey }: { text: string; idempotencyKey: string },
-): Promise<"queued" | "not_sent"> {
+): Promise<"queued" | "not_sent" | MailSendingRefusal> {
   const source = await mailWriteSource.create(ctx);
   const mailbox = await connectedMailbox(source.repository, ctx.orgId, ctx.userId);
   if (!mailbox) return "not_sent";
@@ -36,7 +37,7 @@ async function sendMail(
     return "queued";
   } catch (error) {
     // A refused address is no reason to try the reminder again.
-    if (isAppError(error)) return "not_sent";
+    if (isAppError(error)) return mailSendingRefusal(error) ?? "not_sent";
     throw error;
   }
 }

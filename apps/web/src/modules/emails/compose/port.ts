@@ -17,6 +17,8 @@ export interface MailComposePort {
     input: ComposeMailInput | UnconnectedMailInput,
   ): Promise<{ id: string; scheduledAt?: string | null }>;
 }
+/** Nobody, or only the test address, can be written to; absent when everybody can. */
+export type ComposeSendingLimit = "closed" | "test";
 export type ComposeSenderSelection = {
   canChoose: boolean;
   defaultId: string | null;

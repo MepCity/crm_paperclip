@@ -48,6 +48,18 @@ export async function createTestOrganization(user?: { user: SessionUser; headers
   return { org, ctx, admin };
 }
 
+/** Lets a test organization write to people; every organization starts closed. */
+export const setTestMailSending = (
+  { orgId }: Pick<OrgContext, "orgId">,
+  mode: "closed" | "test" | "open" = "open",
+  testAddress: string | null = null,
+) =>
+  getDb().execute(sql`
+    INSERT INTO mail_sender_settings (organization_id, sending, test_address)
+    VALUES (${orgId}, ${mode}, ${testAddress})
+    ON CONFLICT (organization_id) DO UPDATE
+      SET sending = excluded.sending, test_address = excluded.test_address`);
+
 export async function addTestMember(ctx: OrgContext, role: "admin" | "member") {
   const { user, headers } = await createTestUser();
   const { token } = await createInvitation(ctx, { email: user.email, role });

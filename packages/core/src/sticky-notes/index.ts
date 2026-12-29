@@ -8,6 +8,7 @@ import {
   type JobQueue,
   jobKey,
 } from "../jobs";
+import type { MailSendingRefusal } from "../mail/recipient-policy";
 import { NotificationService } from "../notifications";
 import { type OrgContext, systemOrgContext, withOrg } from "../tenancy";
 import {
@@ -39,7 +40,7 @@ export interface StickyNoteDeps {
   sendMail: (
     ctx: OrgContext,
     mail: { text: string; idempotencyKey: string },
-  ) => Promise<"queued" | "not_sent">;
+  ) => Promise<"queued" | "not_sent" | MailSendingRefusal>;
   now?: () => Date;
 }
 
@@ -213,7 +214,11 @@ export class StickyNotes {
         kind: "sticky_note",
         actorUserId: null,
         // Never the words: they would outlive the note.
-        subject: { noteId, ...(mail === "not_sent" ? { emailNotSent: true } : {}) },
+        subject: {
+          noteId,
+          ...(mail === "queued" ? {} : { emailNotSent: true }),
+          ...(mail === "queued" || mail === "not_sent" ? {} : { emailReason: mail }),
+        },
       });
       return true;
     });

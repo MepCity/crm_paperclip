@@ -2,6 +2,7 @@ import { schema } from "@crm/db";
 import { and, eq, inArray } from "drizzle-orm";
 import { outgoingFields } from "../compliance/limits";
 import { connectedMailbox, createMailOutbox, type OutboxOptions } from "../mail/outbox";
+import { mailSendingRefusal } from "../mail/recipient-policy";
 import { mailParticipantSchema } from "../mail/types";
 import { withOrg } from "../tenancy";
 import { type ActivityAutomationDeps, TITLE_FIELDS } from "./reminders";
@@ -59,16 +60,24 @@ export function outboxReminderMail(
     // The mail leaves the application: a title that may not is left out, the reminder still arrives.
     const outgoing = await outgoingFields(ctx, module, record, "external");
     const title = outgoing?.[TITLE_FIELDS[module] ?? ""];
-    await createMailOutbox({ ...ctx, userId: owner }, { ...options, internalSender: true }).compose(
-      {
+    try {
+      const outbox = createMailOutbox(
+        { ...ctx, userId: owner },
+        { ...options, internalSender: true },
+      );
+      await outbox.compose({
         idempotencyKey,
         mailboxId: mailbox.id,
         from: { address: from },
         to: recipients,
         subject: typeof title === "string" ? title : "",
         summary: "Activity reminder",
-      },
-    );
-    return "queued";
+      });
+      return "queued";
+    } catch (error) {
+      const refusal = mailSendingRefusal(error);
+      if (refusal) return refusal;
+      throw error;
+    }
   };
 }

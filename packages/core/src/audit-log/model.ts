@@ -40,6 +40,7 @@ export const AUDIT_AREAS = [
   "tags",
   "email_templates",
   "organization_mail_senders",
+  "mail_sending",
   "inventory_templates",
   "unsubscribe_links",
   "webforms",

@@ -1,6 +1,7 @@
 import { getSession, listMembers } from "@crm/core";
 import { apiRoute } from "@/lib/api/server";
 import { composeSenders } from "@/server/mail/mailboxes";
+import { mailSendingNow } from "@/server/mail/sending";
 
 export const dynamic = "force-dynamic";
 
@@ -24,8 +25,10 @@ export const GET = apiRoute(
     }
 
     const { data, policy, defaultId } = await composeSenders(ctx, { email, name });
+    const { state } = await mailSendingNow(ctx.orgId);
     return {
       data,
+      ...(state === "open" ? {} : { sending: state }),
       ...(!policy.canChoose || policy.defaultAddressId || (data.length > 0 && defaultId === null)
         ? {
             selection: {

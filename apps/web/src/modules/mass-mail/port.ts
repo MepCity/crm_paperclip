@@ -34,6 +34,8 @@ export interface AudiencePreview {
   sender: { mailboxId: string; address: string; name: string } | null;
   canChoose?: boolean;
   defaultUnavailable?: boolean;
+  /** Nobody can be written to while it is closed. */
+  sending?: "closed" | "test" | "open";
   senders?: NonNullable<AudiencePreview["sender"]>[];
 }
 export interface RecipientRow extends Pick<MassMailRecipient, "position" | "state" | "reason"> {
@@ -51,7 +53,12 @@ export function createMassMailPort(
   const ofModule = `?module=${encodeURIComponent(module)}`;
   const one = (id: string) => `${BASE}/${encodeURIComponent(id)}`;
   return {
-    list: () => call(`${BASE}${ofModule}`) as Promise<{ data: MassMailItem[]; left: number }>,
+    list: () =>
+      call(`${BASE}${ofModule}`) as Promise<{
+        data: MassMailItem[];
+        left: number;
+        sending?: AudiencePreview["sending"];
+      }>,
     async preview(audience: Audience) {
       const body = await call(`${BASE}/audience${ofModule}`, { method: "POST", body: audience });
       return (body as { data: AudiencePreview }).data;

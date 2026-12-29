@@ -18,6 +18,7 @@ import { withOrg } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
 import { buildImportNotifyEmail } from "../transfer/notify-email";
 import type { ImportJob } from "../transfer/types";
+import { mailSendingRefusal } from "./recipient-policy";
 import { replyHeaders } from "./reply";
 import { mailSenderName, organizationAddressId } from "./sender-name";
 import {
@@ -151,8 +152,14 @@ export interface OutboxOptions extends MailServiceOptions {
     message: MailMessage,
     links: readonly { module: string; recordId: string }[],
   ) => Promise<void>;
-  /** Development guard; invoked at compose and again at execution with every envelope recipient. */
-  recipientGuard?: (recipients: readonly MailParticipant[]) => void;
+  /**
+   * Throws a `mailSendingError` when the organization may not write to these people. Asked with
+   * every envelope recipient when a message is written and again when it is sent.
+   */
+  recipientGuard?: (
+    recipients: readonly MailParticipant[],
+    organizationId: string,
+  ) => void | Promise<void>;
 }
 
 const opaque = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/);
@@ -501,7 +508,7 @@ export function createMailOutbox(
       ) {
         throw invalid("attachments", "Attachments exceed the 20 MB limit.", "limit");
       }
-      options.recipientGuard?.(recipients);
+      await options.recipientGuard?.(recipients, ctx.orgId);
       await assertMayReceive(ctx, body);
       return repo.transaction(ctx.orgId, mailboxOwnerKey(ctx.userId), async () => {
         const policy = options.internalSender
@@ -603,7 +610,8 @@ export function createMailOutbox(
         throw new ValidationError({
           scheduledAt: [errorText("mailTimePassed", "Choose a time in the future.")],
         });
-      return own(messageId, async (item) => {
+      return own(messageId, async (item, message) => {
+        await options.recipientGuard?.([...message.to, ...message.cc, ...message.bcc], ctx.orgId);
         const moved = await repo.moveOutboxItem(
           ctx.orgId,
           item.id,
@@ -817,9 +825,12 @@ export function createMailSendHandler(options: OutboxOptions) {
       }
       const recipients = [...draft.to, ...draft.cc, ...draft.bcc];
       try {
-        options.recipientGuard?.(recipients);
-      } catch {
-        await move(c, item.id, ["queued"], "failed", "recipient_not_allowed");
+        await options.recipientGuard?.(recipients, c.organizationId);
+      } catch (error) {
+        const refusal = mailSendingRefusal(error);
+        // The setting could not be read: nothing leaves, and the message waits for another try.
+        if (!refusal) throw new JobExecutionError({ code: "transient", retryable: true }, error);
+        await move(c, item.id, ["queued"], "failed", refusal);
         throw new JobExecutionError({ code: "permanent", retryable: false });
       }
       // The consent of a person can end between writing and sending.

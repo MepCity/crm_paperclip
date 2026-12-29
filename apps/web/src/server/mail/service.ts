@@ -90,6 +90,8 @@ const sendFailures = {
   [PROCESSING_STOPPED]: "stopped",
   [OPTED_OUT]: "opted_out",
   [MAILBOX_DISCONNECTED]: "mailbox_disconnected",
+  mail_sending_closed: "mail_sending_closed",
+  recipient_not_allowed: "recipient_not_allowed",
   sender_address_changed: "sender_address_changed",
   sender_choice_disabled: "sender_choice_disabled",
   organization_sender_deleted: "organization_sender_deleted",

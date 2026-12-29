@@ -27,6 +27,7 @@ import { getRecordService } from "@/lib/records";
 import { getDraftStore } from "./drafts";
 import { composeSenders } from "./mailboxes";
 import { mailProvider } from "./provider";
+import { assertMailSendingOpen } from "./sending";
 import { isMailRecordName, mailReadSource, recordModules } from "./service";
 import { mailStates } from "./state";
 
@@ -102,6 +103,8 @@ export async function composeMail(ctx: OrgContext, request: unknown) {
     );
   // Nothing leaves a sandbox, whatever mailbox somebody has in it.
   if (ctx.sandboxOf) await assertNotSandbox(ctx.orgId);
+  // Said before anything about the account or the fields.
+  await assertMailSendingOpen(ctx.orgId);
   const source = await mailWriteSource.create(ctx);
   const target = record &&
     isMailRecordName(record.module) && {

@@ -49,6 +49,8 @@
   "bellReminderNoTitle": "Reminder",
   "bellStickyNote": "Reminder: a sticky note",
   "bellEmailNotSent": "The email was not sent: no mail account is connected",
+  "bellEmailClosed": "The email was not sent: sending email is switched off",
+  "bellEmailTestOnly": "The email was not sent: only the test address can be written to",
   "bellJourney": "Journey: {title}",
   "bellJourneyNoTitle": "A journey sent you a notification",
   "bellApprovalAssigned": "{actor} sent a record for your approval",

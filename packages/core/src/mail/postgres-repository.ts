@@ -5,6 +5,7 @@ import type { Transaction } from "../tenancy/types";
 import { emailImageIds } from "./email-html";
 import { failOrganizationMailboxSends } from "./organization-delivery";
 import { placeToken, readPlace } from "./paging";
+import type { MailSending } from "./recipient-policy";
 import { normalizeMailAddress } from "./service";
 import {
   DELIVERY_UNKNOWN,
@@ -204,6 +205,14 @@ export function createPostgresMailRepository(): MailRepository {
         WHERE m.organization_id = ${organizationId} AND m.user_id::text = ${userId}`,
       );
       return row ? { email: String(row.email).trim(), name: String(row.name) } : null;
+    },
+    async mailSending(organizationId) {
+      const [row] = await rowsOf(
+        organizationId,
+        sql`SELECT sending, test_address FROM mail_sender_settings
+          WHERE organization_id = ${organizationId}`,
+      );
+      return row && ({ mode: row.sending, testAddress: orNull(row.test_address) } as MailSending);
     },
     async senderPolicy(organizationId, userId) {
       const [row] = await rowsOf(

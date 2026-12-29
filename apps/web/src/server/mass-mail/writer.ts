@@ -5,6 +5,7 @@ import type { EmailTemplateContent } from "@crm/core/mail";
 import { htmlToPlainText } from "@crm/core/mail/html-text";
 import { escapeHtml, hasUnsubscribeLink, unsubscribeToken } from "@crm/core/mail/merge";
 import { createMailOutbox } from "@crm/core/mail/outbox";
+import { mailSendingRefusal } from "@crm/core/mail/recipient-policy";
 import { translator } from "@/i18n/catalogs";
 import { mailProvider } from "@/server/mail/provider";
 import { isMailRecordName, recordModules } from "@/server/mail/service";
@@ -21,7 +22,9 @@ export const isRefusal = (error: unknown) =>
   );
 /** Whether the outbox refused a message, so that trying again would not help. */
 export const isRefusedMessage = (error: unknown) =>
-  isRefusal(error) || (isAppError(error) && error.code === "record_locked");
+  isRefusal(error) ||
+  mailSendingRefusal(error) !== undefined ||
+  (isAppError(error) && error.code === "record_locked");
 
 /** The body as it leaves: with a way out of the mailings, whatever the template says. */
 async function withWayOut(ctx: OrgContext, bodyHtml: string): Promise<string> {

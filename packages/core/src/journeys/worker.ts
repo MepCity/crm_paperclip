@@ -5,7 +5,7 @@ import type { AccessSnapshot } from "../access/types";
 import { matchesCriteria } from "../approvals/criteria";
 import { callToMake, dueDateAfter } from "../cadences/delays";
 import { outgoingFields } from "../compliance/limits";
-import { ForbiddenError, isAppError, NotFoundError, ValidationError } from "../errors";
+import { ForbiddenError, isAppError, NotFoundError } from "../errors";
 import {
   type Job,
   JobCatalog,
@@ -16,6 +16,7 @@ import {
   jobKey,
 } from "../jobs";
 import { createMailOutbox, type OutboxOptions } from "../mail/outbox";
+import { mailSendingRefusal } from "../mail/recipient-policy";
 import { automaticSender } from "../mail/sender-policy";
 import type { MailRepository } from "../mail/types";
 import type { RecordData, RecordService } from "../records";
@@ -410,6 +411,8 @@ export async function executeActionEffect(
       const options = deps?.outboxOptions ?? (await deps?.outboxOptionsFor?.());
       if (!options) return { outcome: "skipped", outcomeReason: "no_mail_account" };
       const outbox = createMailOutbox(writer, options);
+      // Said before anything about the sender.
+      await options.recipientGuard?.([{ address: email }], ctx.orgId);
       const mailRepo = deps?.mailRepository ?? options.repository;
       const sender = await automaticSender(mailRepo, ctx.orgId, ownerId, async () => {
         const [user] = await tx
@@ -506,8 +509,8 @@ export async function executeActionEffect(
       (err.code === "default_sender_unavailable" || err.code === "record_locked")
     )
       return { outcome: "skipped", outcomeReason: err.code };
-    if (err instanceof ValidationError && err.fieldErrors.recipients)
-      return { outcome: "skipped", outcomeReason: "recipient_not_allowed" };
+    const refusal = mailSendingRefusal(err);
+    if (refusal) return { outcome: "skipped", outcomeReason: refusal };
     if (err instanceof ForbiddenError || (err as { name?: string }).name === "ForbiddenError") {
       return { outcome: "skipped", outcomeReason: "actor_lost_access" };
     }

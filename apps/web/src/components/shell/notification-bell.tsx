@@ -311,7 +311,13 @@ export function NotificationBell({ orgSlug }: { orgSlug: string }) {
                     ) : null}
                     {item.subject.emailNotSent === true ? (
                       <span className="block text-sm font-normal text-text-muted">
-                        {t("feeds.bellEmailNotSent")}
+                        {t(
+                          item.subject.emailReason === "mail_sending_closed"
+                            ? "feeds.bellEmailClosed"
+                            : item.subject.emailReason === "recipient_not_allowed"
+                              ? "feeds.bellEmailTestOnly"
+                              : "feeds.bellEmailNotSent",
+                        )}
                       </span>
                     ) : null}
                     {href || item.kind === "sticky_note" ? null : (

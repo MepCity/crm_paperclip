@@ -23,6 +23,7 @@ function setup(
     draftId?: string;
     initialMessage?: MailComposeProps["initialMessage"];
     senderSelection?: MailComposeProps["senderSelection"];
+    sending?: MailComposeProps["sending"];
     record?: { module: string; id: string };
     templates?: ReturnType<typeof createFixtureTemplatesPort>;
     signatures?: () => Promise<ComposeSignature[]>;
@@ -742,3 +743,29 @@ test("requires an explicit organization sender when there is no usable personal 
   expect(screen.getByRole("button", { name: /Choose a sender.*From/ })).toBeTruthy();
   expect(screen.getByRole("button", { name: "Send" })).toHaveProperty("disabled", true);
 });
+
+test("says on opening that sending is closed or in trial", () => {
+  setup(undefined, { sending: "closed" });
+  expect(screen.getByRole("alert").textContent).toContain("Sending email is switched off.");
+  cleanup();
+  setup(undefined, { sending: "test" });
+  expect(screen.getByText(/^Trial stage: mail can be sent only/)).toBeTruthy();
+  cleanup();
+  setup();
+  expect(screen.queryByText(/Trial stage|switched off/)).toBeNull();
+});
+
+test.each(["mail_sending_closed", "recipient_not_allowed"] as const)(
+  "shows the sentence of the server for %s and keeps the draft",
+  async (code) => {
+    const { drafts, onClose } = setup({
+      send: vi.fn().mockRejectedValue(new AppError(code, `Reason ${code}.`)),
+    });
+    fill("To", "person@example.test");
+    fillSubjectAndText();
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect((await screen.findByRole("alert")).textContent).toContain(`Reason ${code}.`);
+    expect(await drafts.list()).toHaveLength(1);
+    expect(onClose).not.toHaveBeenCalled();
+  },
+);

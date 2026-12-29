@@ -486,6 +486,12 @@ const halt = (tx: Transaction, orgId: string, id: string, reason: MassMailStop) 
       generation = generation + 1
     WHERE organization_id = ${orgId} AND id::text = ${id}`);
 
+/** Every mass e-mail that is planned or on its way; each goes on only when its creator starts it. */
+export const stopMassMails = (tx: Transaction, orgId: string, reason: MassMailStop) =>
+  tx.execute(sql`UPDATE mass_mails SET status = 'stopped', stop_reason = ${reason},
+      generation = generation + 1
+    WHERE organization_id = ${orgId} AND status IN ('scheduled', 'sending')`);
+
 const addRecipients = (tx: Transaction, orgId: string, id: string, records: readonly string[]) =>
   tx.execute(sql`INSERT INTO mass_mail_recipients
       (organization_id, mass_mail_id, position, record_id, state)

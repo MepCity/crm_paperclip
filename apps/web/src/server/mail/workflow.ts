@@ -5,6 +5,7 @@ import { outgoingFields } from "@crm/core/compliance";
 import { isAppError } from "@crm/core/errors";
 import { htmlToPlainText } from "@crm/core/mail/html-text";
 import { createMailOutbox } from "@crm/core/mail/outbox";
+import { mailSendingRefusal } from "@crm/core/mail/recipient-policy";
 import { automaticSender } from "@crm/core/mail/sender-policy";
 import type { ModuleApiName } from "@crm/core/records";
 import { getRecordService } from "@/lib/records";
@@ -32,6 +33,7 @@ export const sendWorkflowMail: NonNullable<AutomationEngineOptions["sendMail"]> 
     const to = members.flatMap(({ userId, email }) =>
       recipients.has(userId) ? [{ address: email }] : [],
     );
+    await mailProvider.recipientGuard(to, actor.orgId);
     // Without a sender nothing can be sent, whoever the recipients are.
     const { reason } = await automaticSender(
       source.repository,
@@ -40,7 +42,6 @@ export const sendWorkflowMail: NonNullable<AutomationEngineOptions["sendMail"]> 
       async () => owner.email,
     );
     if (reason === "no_mail_account" || reason === "default_sender_unavailable") return reason;
-    mailProvider.recipientGuard(to);
     const outbox = createMailOutbox(ctx, { ...source, ...mailProvider });
     const records = getRecordService(ctx);
     const module = input.module as ModuleApiName;
@@ -82,6 +83,8 @@ export const sendWorkflowMail: NonNullable<AutomationEngineOptions["sendMail"]> 
     );
     return "queued";
   } catch (error) {
+    const refusal = mailSendingRefusal(error);
+    if (refusal) return refusal;
     if (isAppError(error)) {
       if (error.code === "mail_not_connected") return "no_mail_account";
       if (error.code === "default_sender_unavailable") return "default_sender_unavailable";

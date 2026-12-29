@@ -315,6 +315,24 @@ describe("activity automation", () => {
       expect(row).toMatchObject({ emailOutcome: "not_sent", reason: "no_mail_account" });
     });
 
+    it("keeps why the permission to send held a reminder back", async () => {
+      deps.sendMail = async () => "mail_sending_closed";
+      await task({ Remind_At: { ALARM: "FREQ=NONE;ACTION=EMAIL;TRIGGER=-P1D;TIME=09:00" } });
+      at("2026-12-09T06:00:00.000Z");
+      await run();
+      expect((await inbox())[0]?.subject).toMatchObject({
+        emailNotSent: true,
+        emailReason: "mail_sending_closed",
+      });
+      const [row] = await withOrg(systemOrgContext(ctx.orgId), (tx) =>
+        tx
+          .select()
+          .from(schema.activityReminders)
+          .where(eq(schema.activityReminders.organizationId, ctx.orgId)),
+      );
+      expect(row).toMatchObject({ emailOutcome: "not_sent", reason: "mail_sending_closed" });
+    });
+
     it("puts an email reminder in the outbox of an owner with a mailbox, without a pop-up", async () => {
       const repository = createInMemoryMailRepository();
       await repository.createMailbox({

@@ -79,6 +79,7 @@ function ConnectedCompose(props: Omit<MailComposeProps, "mailboxes">) {
     <MailCompose
       mailboxes={senders?.data ?? null}
       senderSelection={senders?.selection}
+      sending={senders?.sending}
       {...props}
     />
   );

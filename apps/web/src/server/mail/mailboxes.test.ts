@@ -98,7 +98,8 @@ beforeEach(async () => {
   vi.stubEnv("APP_URL", "http://localhost:3000");
   vi.stubEnv("DATABASE_URL", "postgres://localhost/example");
   vi.stubEnv("APP_SECRET", "x".repeat(40));
-  vi.stubEnv("MAIL_TEST_RECIPIENT", "recipient@example.test");
+  vi.stubEnv("MAIL_TEST_RECIPIENT", "");
+  vi.stubEnv("GMAIL_TEST_ORIGIN", "http://127.0.0.1:8810");
   mockSessionUser = {
     id: ctx.userId,
     email: "user@example.test",
@@ -107,6 +108,7 @@ beforeEach(async () => {
   mockMembers = [];
   // No account exists until somebody connects one.
   const { repository } = await getMailState(ctx);
+  repository.mailSending = async () => ({ mode: "open", testAddress: null });
   if ((await repository.read(ctx.orgId)).mailboxes.length === 0) {
     await repository.createMailbox(makeBox({ id: "mailbox-demo" }));
   }

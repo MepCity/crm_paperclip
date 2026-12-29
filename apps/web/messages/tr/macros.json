@@ -137,6 +137,7 @@
     "restricted": "Uyumluluk ayarları izin vermiyor",
     "locked": "Kayıt kilitli",
     "test_only": "Şimdilik yalnızca deneme adresine e-posta gönderilebilir",
+    "mail_sending_closed": "E-posta gönderme izni kapalı. Yönetici, Ayarlar > Kanallar > E-posta > Organizasyon E-postaları bölümünden açabilir.",
     "same_address": "Bu çalıştırmada başka bir kayıtla aynı adres",
     "limit": "Bugünkü toplu e-posta sınırı doldu",
     "no_edit": "Bu kaydı değiştirme yetkiniz yok",

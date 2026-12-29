@@ -33,6 +33,7 @@ import { loadCurrencyFormats, loadOrganizationFormat } from "@/lib/format-settin
 import { getRecordService } from "@/lib/records";
 import { jobQueue } from "@/server/automation/queue";
 import { automationRecords } from "@/server/automation/records";
+import { mailSendingNow } from "@/server/mail/sending";
 import { getTemplateStore, recordTexts } from "@/server/mail/templates";
 import { senderOf } from "@/server/mass-mail/service";
 import { recordName } from "@/server/record-name";
@@ -151,13 +152,16 @@ export async function planMacro(
         const template =
           mine ?? (lender ? await templateFor(lender, module, action.templateId) : null);
         if (!template) return "template_gone";
+        const isClosedNow = (await mailSendingNow(ctx.orgId)).state === "closed";
         const sender = await senderOf(ctx).catch((error: unknown) => {
           if (isAppError(error) && error.code === "default_sender_unavailable") return error.code;
           throw error;
         });
-        if (sender === "default_sender_unavailable") return sender;
+        if (sender === "default_sender_unavailable")
+          return isClosedNow ? "mail_sending_closed" : sender;
         email = { template, owner: mine || !lender ? ctx : lender, sender };
         if (ctx.sandboxOf) return "sandbox";
+        if (isClosedNow) return "mail_sending_closed";
         return sender ? null : "no_mailbox";
       }
     }

@@ -206,6 +206,8 @@
   },
   "reason": {
     "default_sender_unavailable": "Varsayılan organizasyon göndereni kullanılamıyor. Yöneticinizden kontrol etmesini isteyin.",
+    "mail_sending_closed": "e-posta gönderme izni kapalı",
+    "recipient_not_allowed": "yalnızca deneme adresine e-posta gönderilebilir",
     "no_mail_account": "bağlı e-posta hesabı yok",
     "delivery_off": "webhook gönderimi kapalı",
     "processing_stopped": "kaydın işlenmesi uyumluluk ayarlarıyla durduruldu",

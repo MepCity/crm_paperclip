@@ -49,6 +49,8 @@
   "bellReminderNoTitle": "Hatırlatma",
   "bellStickyNote": "Hatırlatma: bir yapışkan not",
   "bellEmailNotSent": "E-posta gönderilmedi: bağlı bir posta hesabı yok",
+  "bellEmailClosed": "E-posta gönderilmedi: e-posta gönderme izni kapalı",
+  "bellEmailTestOnly": "E-posta gönderilmedi: yalnızca deneme adresine gönderilebilir",
   "bellJourney": "Yolculuk: {title}",
   "bellJourneyNoTitle": "Bir journey size bildirim gönderdi",
   "bellApprovalAssigned": "{actor} onayınız için bir kayıt gönderdi",
