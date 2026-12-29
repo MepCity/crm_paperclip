@@ -202,13 +202,16 @@ export async function chargeMailboxReceive(box: ConnectorMailbox, cost: number) 
   if (rows[0]?.charged !== true) throw new ConnectorError("retryable", 5);
 }
 
+/** A message that is here, or that must not come (back): also by the address, which the mailbox
+ *  can leave and return to with another account. */
 export async function knownGmailMessage(box: ReceivingMailbox, id: string) {
   const { rows } = await db(box.organizationId, (tx) =>
     tx.execute(sql`
     SELECT id FROM mail_messages WHERE organization_id = ${box.organizationId}
       AND mailbox_id = ${box.id} AND gmail_account = ${box.account} AND gmail_message_id = ${id}
     UNION ALL SELECT message_key FROM mail_receive_skips WHERE organization_id = ${box.organizationId}
-      AND mailbox_id = ${box.id} AND account = ${box.account} AND message_key = ${id}`),
+      AND mailbox_id = ${box.id} AND message_key = ${id}
+      AND (account = ${box.account} OR mailbox_address = lower(btrim(${box.address})))`),
   );
   return rows.length > 0;
 }
@@ -306,8 +309,8 @@ async function storeMessage(
   if (copy?.folder === "draft") throw new ConnectorError("retryable", 5);
   if (copy && copy.mailbox_id !== box.id) {
     await tx.execute(sql`INSERT INTO mail_receive_skips
-      (organization_id, mailbox_id, account, message_key)
-      VALUES (${box.organizationId}, ${box.id}, ${box.account}, ${providerId})
+      (organization_id, mailbox_id, account, message_key, mailbox_address)
+      VALUES (${box.organizationId}, ${box.id}, ${box.account}, ${providerId}, lower(btrim(${box.address})))
       ON CONFLICT DO NOTHING`);
     return;
   }
@@ -408,8 +411,8 @@ export async function commitReceivedMessage(
     let newlySkipped = false;
     if (skipped) {
       const inserted = await tx.execute(sql`INSERT INTO mail_receive_skips
-        (organization_id, mailbox_id, account, message_key)
-        VALUES (${box.organizationId}, ${box.id}, ${box.account}, ${providerId})
+        (organization_id, mailbox_id, account, message_key, mailbox_address)
+        VALUES (${box.organizationId}, ${box.id}, ${box.account}, ${providerId}, lower(btrim(${box.address})))
         ON CONFLICT DO NOTHING RETURNING message_key`);
       newlySkipped = inserted.rows.length > 0;
     } else {
