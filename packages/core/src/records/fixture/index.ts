@@ -4574,6 +4574,7 @@ export function createFixtureRecordService(
       { ...values, ...sourced },
       stringFieldNames(bundle),
       bundle.metadata.fields,
+      { ...recordFor(module, input.masterId).fields, ...sourced },
     );
     await loadUploads(module, entered);
     const normalized = withFiles(

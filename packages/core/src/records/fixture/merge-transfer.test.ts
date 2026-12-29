@@ -4,6 +4,7 @@ import { buildAccessSnapshot, standardPermissions } from "../../access";
 import type { RecordInput } from "../contract";
 import { createFixtureRecordService, createFixtureTagService } from "./index";
 import { mergedGuests, mergedRows } from "./merge-transfer";
+import { loadedStore } from "./open-store";
 
 let org = "";
 beforeEach(() => {
@@ -50,6 +51,26 @@ describe("merging records", () => {
     await system().update("Leads", one, { Owner: "admin" });
     await refused;
     expect((await system().get("Leads", one)).fields.Owner).toBe("admin");
+  });
+
+  it("keeps the time of an earlier reminder that is taken over", async () => {
+    const [master, one] = [
+      await add("Tasks", { Subject: "Call", Due_Date: "2027-01-26" }),
+      await add("Tasks", { Subject: "Call", Due_Date: "2027-01-26" }),
+    ];
+    // Stored before the hour got its zero; it goes off at the default time.
+    const stored = { ALARM: "FREQ=NONE;ACTION=POPUP;TRIGGER=-P1D;TIME=7:45" };
+    const rows = loadedStore(ctx().orgId)?.modules.get("Tasks")?.records;
+    const row = rows?.get(one);
+    if (!rows || !row) throw new Error("no task");
+    rows.set(one, { ...row, fields: { ...row.fields, Remind_At: stored } });
+    const merged = await system().merge("Tasks", {
+      masterId: master,
+      values: {},
+      duplicateIds: [one],
+      sources: { Remind_At: one },
+    });
+    expect(merged.fields.Remind_At).toEqual(stored);
   });
 
   it.each([
