@@ -2,7 +2,7 @@
 
 import type { DashboardComponent } from "@crm/core/dashboards/types";
 import { formatNumber } from "@crm/core/format";
-import { sumAmounts } from "@crm/core/records/decimal";
+import { AmountSum, SUM_PLACES, sumAmounts } from "@crm/core/records/decimal";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useFormat } from "@/lib/format-context";
@@ -82,12 +82,14 @@ function AxisChart({
   type: "column" | "line" | "waterfall";
   tickText(value: number): string;
 }) {
-  let running = 0;
+  const running = new AmountSum();
+  let end = 0;
   const bars = items.map((item) => {
     if (type !== "waterfall") return { from: 0, to: item.amount };
-    const from = running;
-    running = sumAmounts([running, item.amount ?? 0]);
-    return { from, to: item.amount === null ? null : running };
+    const from = end;
+    running.add(item.amount ?? 0);
+    end = running.total().round(SUM_PLACES);
+    return { from, to: item.amount === null ? null : end };
   });
   const ticks = axisTicks([
     ...(series ?? []).flatMap((line) => line.items.flatMap(({ amount }) => amount ?? [])),

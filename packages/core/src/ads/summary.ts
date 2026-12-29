@@ -1,4 +1,4 @@
-import { sumAmounts } from "../records/decimal";
+import { AmountSum, SUM_PLACES } from "../records/decimal";
 
 /** Pure aggregation for the ads summary report (ADR 0019 §7, spec §5 A2). */
 
@@ -55,8 +55,10 @@ export function aggregateAdsSummary(
   names: SummaryNames,
   dealAmounts: ReadonlyMap<string, number> = new Map(),
 ): AdsSummary {
-  const buckets = new Map<string, AdsSummaryRow>();
+  // The exact sums are kept to the end and rounded once.
+  const buckets = new Map<string, { row: AdsSummaryRow; amount: AmountSum }>();
   const seen = new Set<string>();
+  const all = new AmountSum();
   const totals = { leads: 0, contacts: 0, deals: 0, dealAmount: 0 };
 
   for (const row of attributions) {
@@ -80,39 +82,45 @@ export function aggregateAdsSummary(
     let bucket = buckets.get(key);
     if (!bucket) {
       bucket = {
-        campaignId,
-        campaignName,
-        adGroupId,
-        adGroupName,
-        keywordId,
-        keywordName,
-        leads: 0,
-        contacts: 0,
-        deals: 0,
-        dealAmount: 0,
+        amount: new AmountSum(),
+        row: {
+          campaignId,
+          campaignName,
+          adGroupId,
+          adGroupName,
+          keywordId,
+          keywordName,
+          leads: 0,
+          contacts: 0,
+          deals: 0,
+          dealAmount: 0,
+        },
       };
       buckets.set(key, bucket);
     }
     if (row.recordModule === "Leads") {
-      bucket.leads += 1;
+      bucket.row.leads += 1;
       totals.leads += 1;
     } else if (row.recordModule === "Contacts") {
-      bucket.contacts += 1;
+      bucket.row.contacts += 1;
       totals.contacts += 1;
     } else {
       const amount = dealAmounts.get(row.recordId) ?? 0;
-      bucket.deals += 1;
-      bucket.dealAmount = sumAmounts([bucket.dealAmount, amount]);
+      bucket.row.deals += 1;
+      bucket.amount.add(amount);
       totals.deals += 1;
-      totals.dealAmount = sumAmounts([totals.dealAmount, amount]);
+      all.add(amount);
     }
   }
 
-  const rows = [...buckets.values()].sort(
-    (a, b) =>
-      compareNames(a.campaignName, b.campaignName) ||
-      compareNames(a.adGroupName, b.adGroupName) ||
-      compareNames(a.keywordName, b.keywordName),
-  );
+  totals.dealAmount = all.total().round(SUM_PLACES);
+  const rows = [...buckets.values()]
+    .map(({ row, amount }) => ({ ...row, dealAmount: amount.total().round(SUM_PLACES) }))
+    .sort(
+      (a, b) =>
+        compareNames(a.campaignName, b.campaignName) ||
+        compareNames(a.adGroupName, b.adGroupName) ||
+        compareNames(a.keywordName, b.keywordName),
+    );
   return { rows, totals };
 }

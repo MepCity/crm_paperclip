@@ -236,7 +236,7 @@ export class AmountSum {
 }
 
 /** Finer than any amount that is entered; only what a sum of odd values has beyond it goes. */
-const SUM_PLACES = 10;
+export const SUM_PLACES = 10;
 const sumOf = (values: Iterable<number | Decimal>) => {
   const sum = new AmountSum();
   for (const value of values) sum.add(value);
