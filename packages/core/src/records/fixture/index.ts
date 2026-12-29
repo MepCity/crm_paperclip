@@ -1808,16 +1808,18 @@ export function createFixtureRecordService(
    * The calculated columns of a history with their present definitions, where this reader may not
    * have every value. What another definition came to is kept from them, row by row.
    */
-  const definitionsBinding = new Map<string, readonly (readonly [string, string])[]>();
+  const definitionsBinding = new WeakMap<object, readonly (readonly [string, string])[]>();
   const definitionsBindingIn = (module: string) => {
-    if (!reader || !isPicklistHistoryModule(module)) return [];
-    const known = definitionsBinding.get(module);
+    const history = reader && isPicklistHistoryModule(module) ? followedHistory(module) : undefined;
+    if (!reader || !history) return [];
+    // The same object for as long as nobody changes a definition.
+    const { definitions } = workedOutOf(history, fieldsForAccess);
+    const known = definitionsBinding.get(definitions);
     if (known) return known;
-    const history = followedHistory(module);
-    const now = history ? Object.entries(workedOutOf(history, fieldsForAccess).definitions) : [];
+    const now = Object.entries(definitions);
     const binding =
       now.length && !reader.seesEverything(moduleNamesOf(state.made).filter(canRollUp)) ? now : [];
-    definitionsBinding.set(module, binding);
+    definitionsBinding.set(definitions, binding);
     return binding;
   };
   const legibleIn = (module: string) => {

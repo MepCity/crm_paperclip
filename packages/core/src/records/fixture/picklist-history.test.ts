@@ -444,6 +444,14 @@ describe("picklist history", () => {
     );
     expect(all?.fields).toMatchObject(old);
     expect(JSON.stringify(all)).not.toContain("workedOut");
+    // A reader who was here before a change gets the values of the new definition too.
+    const lasting = reader("private");
+    const changed = async () =>
+      (await lasting.list(name, query)).records.map(({ fields }) => fields.Changed ?? null).sort();
+    expect(await changed()).toEqual([2, null]);
+    await patch("Changed", { formula: { expression: "1 + 2", blank: "empty" } });
+    await owner.update("Accounts", account.id, { Resolution: "open" });
+    expect(await changed()).toEqual([3, null, null]);
   });
 
   it("follows the fields of the deal in the fixed columns of the stage history", async () => {
