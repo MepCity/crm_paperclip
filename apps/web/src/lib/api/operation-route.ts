@@ -22,7 +22,7 @@ export const operationDeps = (
   unit?: ReturnType<typeof getPageRecords>,
 ): OperationDeps => ({
   // A page offers to lift the masks its reader may lift; a program gets those values at once.
-  records: getPageRecords(ctx, unit),
+  records: unit ? getPageRecords(ctx, unit) : getPageRecords(ctx),
   members: () => listMembers(ctx),
   formerMembers: () => listFormerMembers(ctx),
   pickableUserIds: () => pickableUserIds(ctx),
