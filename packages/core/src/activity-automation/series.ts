@@ -688,6 +688,9 @@ export async function applyToUpcoming(
   // meanwhile, all of it starts again from what is stored then.
   const work = async () => {
     const record = await records.get(module, recordId);
+    // The person may see less of it: what is made of the template later needs the values themselves.
+    const system = deps.recordServiceFor(await organizationSystemContext(orgId));
+    const stored = await system.get(module, recordId);
     const metadata = await records.getModule(module);
     const writable = new Set(
       metadata.fields
@@ -703,20 +706,23 @@ export async function applyToUpcoming(
           ["Start_DateTime", "End_DateTime", "All_day"].includes(name) && writable.has(name),
       );
     const timeZone = await getOrganizationTimeZone(orgId);
-    const changes: Fields = Object.fromEntries(
-      names.map((name) => [
-        name,
-        name === "Remind_At" && module === "Tasks"
-          ? relativeReminder(record.fields, timeZone)
-          : (record.fields[name] ?? null),
-      ]),
-    );
-    const time = activityWallStart(module, record.fields, timeZone)?.slice(10) ?? "T00:00";
+    const copied = (fields: Readonly<Fields>): Fields =>
+      Object.fromEntries(
+        names.map((name) => [
+          name,
+          name === "Remind_At" && module === "Tasks"
+            ? relativeReminder(fields, timeZone)
+            : (fields[name] ?? null),
+        ]),
+      );
+    // Written as the person, who gives back what they were shown of a value.
+    const changes = copied(record.fields);
+    const time = activityWallStart(module, stored.fields, timeZone)?.slice(10) ?? "T00:00";
     const times: Fields = moved
       ? Object.fromEntries(
           ["Start_DateTime", "End_DateTime", "All_day"].map((name) => [
             name,
-            record.fields[name] ?? null,
+            stored.fields[name] ?? null,
           ]),
         )
       : {};
@@ -729,7 +735,11 @@ export async function applyToUpcoming(
         later: await openLater(deps, tx, orgId, series.id, occurrence.occursAtWall),
       };
     });
-    const template: Fields = { ...(series.template as Fields), ...changes, ...times };
+    const template: Fields = {
+      ...(series.template as Fields),
+      ...copied(stored.fields),
+      ...times,
+    };
     const change = async (item: RecordData) => {
       const wall = activityWallStart(module, item.fields, timeZone);
       const own =

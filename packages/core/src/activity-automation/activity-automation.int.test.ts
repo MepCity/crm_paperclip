@@ -19,7 +19,7 @@ import { runDueJobs } from "../jobs/testing";
 import { createMailJobCatalog } from "../mail/outbox";
 import { createInMemoryMailRepository } from "../mail/repository";
 import { NotificationService } from "../notifications";
-import { type FieldValue, type RecordService, TODAY_DEFAULT } from "../records";
+import { type FieldValue, type RecordInput, type RecordService, TODAY_DEFAULT } from "../records";
 import { createFixtureRecordHistoryService, createFixtureRecordService } from "../records/fixture";
 import { forgetRecordStoresForTests } from "../records/fixture/open-store";
 import { createRecordPersistence, installRecordPersistence } from "../records/persistence";
@@ -844,6 +844,61 @@ describe("activity automation", () => {
       return { userId: user.id, records: service };
     };
     const refused = { code: "permission_denied", messageKey: "seriesNotAllowed" };
+
+    it.each([
+      ["Events", "Event_Title"],
+      ["Tasks", "Subject"],
+    ] as const)("keeps what a person may not open in a series of %s", async (module, title) => {
+      await storeRecords();
+      await putModuleDefaults(ctx, { defaults: [{ module: "Contacts", level: "private" }] });
+      const { userId, records: own } = await member(["view", "create", "edit"]);
+      const contact = async (Last_Name: string, Owner: string) => {
+        const { id } = await records.create("Contacts", { Last_Name, Owner });
+        return { module: "Contacts", id };
+      };
+      const [closed, open] = [await contact("Closed", ctx.userId), await contact("Open", userId)];
+      const invited = ({ id }: { id: string }) => ({
+        type: "contact",
+        id,
+        name: "Guest",
+        email: null,
+      });
+      const rule = { RRULE: "FREQ=DAILY;INTERVAL=1;COUNT=8" };
+      const first = await records.create(module, {
+        ...{ [title]: "Demo", Owner: userId, Recurring_Activity: rule },
+        ...(module === "Events"
+          ? {
+              ...{ Meeting_Venue__s: "Client location", Participants: [invited(closed)] },
+              Start_DateTime: "2026-12-10T10:00:00.000Z",
+              End_DateTime: "2026-12-10T11:00:00.000Z",
+            }
+          : { Due_Date: "2026-12-10", Who_Id: closed }),
+      } as RecordInput);
+      await run();
+      const field = module === "Events" ? "Participants" : "Who_Id";
+      const shown = (await own.get(module, first.id)).fields[field];
+      expect(JSON.stringify(shown)).not.toContain(closed.id);
+      const change = {
+        Description: "Bring the plans",
+        [field]: module === "Events" ? [...(shown as object[]), invited(open)] : shown,
+      } as RecordInput;
+      await own.update(module, first.id, change);
+      const fields = Object.keys(change);
+      await applyToUpcoming(deps, ctx.orgId, own, module, first.id, fields);
+      for (const day of ["2026-12-13", "2026-12-16", "2026-12-18"]) {
+        at(`${day}T12:00:00.000Z`);
+        await run();
+      }
+      const made = await titled(module, "Demo");
+      expect(made).toHaveLength(8);
+      for (const { id, fields } of made) {
+        expect(fields.Description).toBe("Bring the plans");
+        const held = JSON.stringify(fields[field]);
+        expect(held).toContain(closed.id);
+        if (module === "Events") expect(held).toContain(open.id);
+        expect(JSON.stringify((await own.get(module, id)).fields)).not.toContain(closed.id);
+      }
+    });
     const WEEKLY = { RRULE: "FREQ=WEEKLY;INTERVAL=1;COUNT=2" };
 
     it("refuses a changed rule to somebody who may not delete the later ones", async () => {
