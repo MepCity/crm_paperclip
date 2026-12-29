@@ -1,5 +1,6 @@
 import { type SQL, sql } from "drizzle-orm";
 import { closedSetups } from "../access/team-setup";
+import { append } from "../append";
 import { rowsOf } from "../approvals/shared";
 import type { BlobStore } from "../attachments/blob-store";
 import { releaseContentBlobs } from "../attachments/content-blobs";
@@ -343,12 +344,13 @@ async function eraseEverywhere(
         OR EXISTS (SELECT 1 FROM jsonb_array_elements(${parents}::jsonb) AS p
           WHERE (b.parent_module, b.parent_id) = (p->>'module', p->>'id')))`),
     );
-    bookingRecords.push(
-      ...booked.map((row) => ({ module: String(row.record_module), id: String(row.record_id) })),
+    append(
+      bookingRecords,
+      booked.map((row) => ({ module: String(row.record_module), id: String(row.record_id) })),
     );
     for (const email of texts) {
       await forget(tx, ctx.orgId, [...people, ...bookingRecords], email);
-      mailFiles.push(...(await forgetInMail(tx, ctx.orgId, people, email)));
+      append(mailFiles, await forgetInMail(tx, ctx.orgId, people, email));
     }
     await forgetInTransfers(tx, ctx.orgId, people, words);
     await forgetInStickyNotes(tx, ctx.orgId, words);
@@ -397,7 +399,7 @@ async function eraseEverywhere(
     for (const email of texts) {
       await forget(tx, ctx.orgId, result.gone, email);
       await forgetBookings(tx, ctx.orgId, result.gone, email);
-      mailFiles.push(...(await forgetInMail(tx, ctx.orgId, result.gone, email)));
+      append(mailFiles, await forgetInMail(tx, ctx.orgId, result.gone, email));
     }
     await forgetInTransfers(tx, ctx.orgId, result.gone, words);
     await forgetInStickyNotes(tx, ctx.orgId, words);
