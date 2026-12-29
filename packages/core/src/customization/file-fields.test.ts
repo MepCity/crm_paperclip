@@ -5,8 +5,10 @@ import type { RecordInput } from "../records/contract";
 import { conversionFits } from "../records/conversion-fit";
 import type { RecordFile } from "../records/files";
 import { createFixtureRecordService } from "../records/fixture";
+import { fixtureCustomizationPort } from "../records/fixture/metadata-projection";
 import type { SubformRow } from "../records/subform";
 import type { OrgContext } from "../tenancy/types";
+import { CustomizationService } from "./service";
 import { addTestFields, fieldBase, type NewField, retireTestField } from "./test-fields";
 
 const org = (orgId: string, userId = "rep", role: OrgContext["role"] = "admin"): OrgContext => ({
@@ -121,6 +123,31 @@ describe("image and file fields", () => {
     expect((await service.get("Accounts", id)).fields.Costs).toMatchObject([
       { Item: "Bus", Receipt: [paper("p3")] },
     ]);
+  });
+
+  it("take no new file while they hold the lowered number or more", async () => {
+    const { ctx, service } = await setup("files-lowered");
+    const id = await account(service, "One", { Papers: ids("p1", "p2") });
+    const { fields, revision } = await service.getModuleProjection("Accounts");
+    const fieldId = fields.find((field) => field.apiName === "Papers")?.id ?? "";
+    await new CustomizationService(ctx, fixtureCustomizationPort(), true).execute(
+      "Accounts",
+      {
+        expectedRevision: revision,
+        command: { type: "field.patch", fieldId, properties: { upload: { maxFiles: 1 } } },
+      },
+      ["field.patch"],
+    );
+    const save = (...names: string[]) =>
+      errorsOf(service.update("Accounts", id, { Papers: ids(...names) }));
+    const full = { Papers: ["At most 1 files are possible."] };
+    expect(await save("p1", "p3")).toEqual(full);
+    expect(await save("p1", "p2", "p3")).toEqual(full);
+    expect(await save("p2", "p1")).toEqual({});
+    expect(await save("p2")).toEqual({});
+    expect(await save("p2", "p3")).toEqual(full);
+    expect(await save("p3")).toEqual({});
+    expect((await service.get("Accounts", id)).fields.Papers).toEqual([paper("p3")]);
   });
 
   it("go along with a clone, a merge and a record that comes back from the bin", async () => {
