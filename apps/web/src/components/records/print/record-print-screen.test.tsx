@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
+import { ConflictError } from "@crm/core/errors";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
-import { cleanup, screen, within } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { translator } from "@/i18n/catalogs";
@@ -102,6 +103,86 @@ test("prints the visible fields, blank values and audit dates with a separate pa
   expect(within(paper).queryByRole("button", { name: "Yazdır" })).toBeNull();
   await userEvent.click(screen.getByRole("button", { name: "İptal" }));
   expect(close).toHaveBeenCalledOnce();
+});
+
+test("prints once every related list is there, and says so when one cannot be loaded", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () =>
+      Response.json({
+        connected: true,
+        records: [],
+        total: 0,
+        moreRecords: false,
+        data: [],
+        widgets: [],
+        templates: [],
+        enrollments: [],
+        submissions: [],
+      }),
+    ),
+  );
+  const print = vi.fn();
+  vi.stubGlobal("print", print);
+  window.history.replaceState(null, "", "/crm/preview/tab/Accounts/1/print?pdf=1");
+  const definition = getModuleScreens().find(({ apiName }) => apiName === "Accounts");
+  if (!definition) throw new Error("Missing Accounts screen");
+  const fixture = createFixtureRecordService({
+    ...{ orgId: randomUUID(), orgSlug: "preview", orgName: "Preview" },
+    ...{ userId: "member", role: "admin" as const },
+  });
+  const account = await fixture.create("Accounts", { Account_Name: "Print sample" });
+  const service = createClientRecordService(fixture, { listUsers: async () => [] });
+  let answer = (_failure?: Error) => {};
+  const slow = new Promise<void>((resolve, reject) => {
+    answer = (failure) => (failure ? reject(failure) : resolve());
+  });
+  const show = () =>
+    render(
+      <LanguageProvider language="en">
+        <ApiProvider
+          orgSlug="preview"
+          service={{
+            ...service,
+            list: async (module, query) => {
+              if (module === "Contacts") await slow;
+              return service.list(module, query);
+            },
+          }}
+        >
+          <RecordPrintScreen orgSlug="preview" recordId={account.id} definition={definition} pdf />
+        </ApiProvider>
+      </LanguageProvider>,
+    );
+  try {
+    show();
+    const button = async () =>
+      (await screen.findByRole("button", { name: "Print" })) as HTMLButtonElement;
+    expect((await button()).disabled).toBe(true);
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    expect(print).not.toHaveBeenCalled();
+    answer(new ConflictError("Changed."));
+    await waitFor(() =>
+      expect(screen.getByRole("alert").textContent).toBe("Unable to load records."),
+    );
+    expect((await button()).disabled).toBe(true);
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    expect(print).not.toHaveBeenCalled();
+    cleanup();
+    service.list = fixture.list;
+    slow.catch(() => {});
+    render(
+      <LanguageProvider language="en">
+        <ApiProvider orgSlug="preview" service={service}>
+          <RecordPrintScreen orgSlug="preview" recordId={account.id} definition={definition} pdf />
+        </ApiProvider>
+      </LanguageProvider>,
+    );
+    await waitFor(() => expect(print).toHaveBeenCalledOnce(), { timeout: 5000 });
+    expect(screen.queryByRole("alert")).toBeNull();
+  } finally {
+    window.history.replaceState(null, "", "/");
+  }
 });
 
 test.each(getModuleScreens())("translates the print headings in $apiName", async (definition) => {

@@ -17,6 +17,7 @@ import {
   useUpdateRecord,
   useViews,
 } from "@/lib/api/client/hooks";
+import { anyOfIds } from "@/lib/records/any-of";
 import type { RelatedListBodyContext, RelatedListDefinition } from "../types";
 
 function reference(value: unknown): ModuleRecordReference | null {
@@ -87,15 +88,7 @@ export function ContactRolesDialog({
       filters:
         mode === "add"
           ? { field: "Account_Name", comparator: "equal", value: account?.id ?? "" }
-          : {
-              groupOperator: "or",
-              group: (roles.data ?? []).flatMap((row) => {
-                const contact = reference(row.fields.Contact);
-                return contact
-                  ? [{ field: "id", comparator: "equal" as const, value: contact.id }]
-                  : [];
-              }),
-            },
+          : anyOfIds((roles.data ?? []).flatMap((row) => reference(row.fields.Contact)?.id ?? [])),
     },
     { enabled: !!viewId && (mode === "add" ? !!account : (roles.data?.length ?? 0) > 0) },
   );

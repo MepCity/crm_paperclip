@@ -67,7 +67,8 @@ test("prints all pages of the connected records, each once", async () => {
       total: rows.length,
       moreRecords: from + records.length < rows.length,
     };
-    rows = [row(`new-${rows.length}`, "Deals", null), ...rows];
+    // Somebody connects another record between two parts: the rows move down.
+    if (rows.length === 120) rows = [row("new", "Deals", null), ...rows];
     return result;
   });
   render(
@@ -88,7 +89,8 @@ test("prints all pages of the connected records, each once", async () => {
   );
   await screen.findByText("Record d-119");
   expect(screen.getAllByText(/^Record d-/)).toHaveLength(120);
-  expect(api).toHaveBeenCalledTimes(2);
+  expect(screen.getByText("Record new")).toBeTruthy();
+  expect(api).toHaveBeenCalledTimes(4);
 });
 
 const show = (access?: "read") =>

@@ -21,6 +21,7 @@ import type {
   RecordData,
   RecordId,
   RecordInput,
+  RecordService,
   SavedListFilter,
   SearchQuery,
   SettingsChange,
@@ -34,7 +35,9 @@ import { useMemo } from "react";
 import { useNameTranslations, useUiLanguage } from "@/i18n/client-provider";
 import { withTranslatedModule } from "@/i18n/name-translations";
 import { useModulePermission } from "@/lib/access";
+import { anyOfIds } from "@/lib/records/any-of";
 import { usePrintContent } from "@/lib/records/print-content";
+import { readAllPages } from "./all-pages";
 import { readDefaultViewId } from "./default-view";
 import type { ModuleSettings, OrgMember, ViewSummary } from "./http-record-service";
 import { createHttpTransferClient, type TransferClient } from "./http-transfer-service";
@@ -355,28 +358,20 @@ const ofModuleOnly = ({ presentation, filterOpen, perPage }: ListSettings = {}):
 });
 
 async function readListPages(
+  service: Pick<RecordService, "list" | "count">,
+  module: ModuleApiName,
   query: ListQuery,
-  fetchPage: (query: ListQuery) => Promise<ListResult>,
-) {
-  const first = await fetchPage(query);
-  if (!first.moreRecords || !first.records.length) return first;
-  // A record that is added meanwhile pushes others onto the next page; none stands there twice.
-  const records = new Map(first.records.map((record) => [record.id, record]));
-  const shared = { ...first.shared };
-  const activitySummaries = { ...first.activitySummaries };
-  let current = first;
-  for (let page = query.page + 1; current.moreRecords && current.records.length; page += 1) {
-    current = await fetchPage({ ...query, page });
-    for (const record of current.records)
-      if (!records.has(record.id)) records.set(record.id, record);
-    Object.assign(shared, current.shared);
-    Object.assign(activitySummaries, current.activitySummaries);
-  }
+): Promise<ListResult> {
+  const { pages, records } = await readAllPages(
+    (page) => service.list(module, { ...query, page }),
+    (record) => record.id,
+    () => service.count(module, query),
+  );
   return {
-    ...first,
-    records: [...records.values()],
-    shared,
-    activitySummaries,
+    ...(pages[0] as ListResult),
+    records,
+    shared: Object.assign({}, ...pages.map(({ shared }) => shared)),
+    activitySummaries: Object.assign({}, ...pages.map((page) => page.activitySummaries)),
     moreRecords: false,
   };
 }
@@ -394,7 +389,7 @@ export function useRecordList(
     queryKey: printing ? [...key, "print"] : key,
     queryFn: () =>
       printing
-        ? readListPages(query, (page) => service.list(module, page))
+        ? readListPages(service, module, { ...query, page: 1 })
         : service.list(module, query),
     refetchOnMount: usePageRefetchOnMount(),
     placeholderData: (previousData, previousQuery) => {
@@ -415,10 +410,45 @@ export function useAllRecordPages(
   const service = useClientRecordService();
   return useQuery({
     queryKey: [...apiKeys.list(orgSlug, module, { ...query, page: 1 }), "all-pages"],
-    queryFn: async () =>
-      (await readListPages({ ...query, page: 1 }, (page) => service.list(module, page))).records,
+    queryFn: async () => (await readListPages(service, module, { ...query, page: 1 })).records,
     enabled: options?.enabled ?? Boolean(query.viewId),
   });
+}
+
+const NAMED_PART_SIZE = 100;
+
+/** The records that the rows of another list name, however many; read in parts. */
+export function useRecordsByIds(module: ModuleApiName, named: readonly RecordId[]) {
+  const orgSlug = useOrgSlug();
+  const service = useClientRecordService();
+  const views = useViews(module);
+  const viewId = views.data?.find((view) => view.isDefault)?.id;
+  const ids = [...new Set(named)];
+  const wanted = ids.length > 0;
+  const records = useQuery({
+    queryKey: [...listQueriesPrefix(orgSlug, module), "by-ids", viewId, ids],
+    queryFn: async () => {
+      const found: RecordData[] = [];
+      for (let from = 0; from < ids.length; from += NAMED_PART_SIZE) {
+        const filters = anyOfIds(ids.slice(from, from + NAMED_PART_SIZE));
+        const query = { viewId: viewId ?? "", page: 1, perPage: NAMED_PART_SIZE, filters };
+        found.push(...(await service.list(module, query)).records);
+      }
+      return found;
+    },
+    refetchOnMount: usePageRefetchOnMount(),
+    placeholderData: (previous, query) => (query?.queryKey[1] === orgSlug ? previous : undefined),
+    enabled: wanted && viewId !== undefined,
+  });
+  const byId = useMemo(
+    () => new Map(records.data?.map((record) => [record.id, record])),
+    [records.data],
+  );
+  return {
+    byId,
+    isLoading: wanted && (views.isLoading || records.isLoading),
+    isError: wanted && (views.isError || records.isError),
+  };
 }
 
 /** The contract caps a criteria value list at this many entries. */

@@ -149,6 +149,7 @@ describe("record hooks", () => {
       ),
       moreRecords: request.page === 1,
     }));
+    vi.spyOn(service, "count").mockResolvedValue(101);
     const { result } = renderHook(
       () => ({
         list: useAllRecordPages("Leads", query),
@@ -157,12 +158,12 @@ describe("record hooks", () => {
       { wrapper: wrapper(service) },
     );
     await waitFor(() => expect(result.current.list.data).toHaveLength(101));
-    expect(listSpy.mock.calls.map(([, request]) => request.page)).toEqual([1, 2]);
+    expect(listSpy.mock.calls.map(([, request]) => request.page)).toEqual([1, 1, 2]);
     version = 2;
     act(() => result.current.refresh());
     await waitFor(() => expect(result.current.list.data?.[0]?.id).toBe("2-1-0"));
     expect(result.current.list.data?.[100]?.id).toBe("2-2-0");
-    expect(listSpy.mock.calls.map(([, request]) => request.page)).toEqual([1, 2, 1, 2]);
+    expect(listSpy.mock.calls.map(([, request]) => request.page)).toEqual([1, 1, 2, 1, 1, 2]);
   });
 
   it("returns the home currency", async () => {

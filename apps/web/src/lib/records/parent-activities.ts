@@ -7,6 +7,7 @@ import type {
 } from "@crm/core/records";
 import { APPOINTMENT_PARENTS, APPOINTMENTS } from "@crm/core/records/booking";
 import { isMadeModule } from "@crm/core/records/made-modules";
+import { anyOf } from "./any-of";
 
 export type ActivityKind = "task" | "meeting" | "call" | "appointment";
 export interface ParentActivityRow {
@@ -61,9 +62,7 @@ export function referenceCriteria(
   const conditions = references.map(
     ({ module, id }): Criteria => ({ field, comparator: "equal", value: { module, id } }),
   );
-  return conditions.length === 1 && conditions[0]
-    ? conditions[0]
-    : { groupOperator: "or", group: conditions };
+  return conditions.length === 1 && conditions[0] ? conditions[0] : anyOf(conditions);
 }
 
 /** Modules an activity can be related to, with the field that names their records. */

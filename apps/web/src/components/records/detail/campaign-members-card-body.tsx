@@ -21,15 +21,14 @@ import { Icons } from "@/components/ui/icon";
 import { Link } from "@/components/ui/link";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useRecordLabel } from "@/i18n/record-labels";
-import { useRecordList, useViews } from "@/lib/api/client/hooks";
+import { useRecordList, useRecordsByIds } from "@/lib/api/client/hooks";
 import { useValueText } from "@/lib/api/client/value-text";
 import { UiText } from "@/lib/records/ui-text";
 import { openActivityCreate } from "@/modules/activity-add-new";
 
 import { PrintedRelatedHeading } from "./printed-related-heading";
-
-/** For the records that one page names. */
-const LIST_PAGE_SIZE = 100;
+import { RelatedSortProblem, useRelatedListSort } from "./related-list-sort";
+import { RelatedPathHeader } from "./related-path-header";
 
 export interface CampaignMembersCardBodyProps {
   campaignRecord: RecordData;
@@ -72,11 +71,16 @@ export function CampaignMembersCardBody({
     [campaignRecord.id, memberKind],
   );
 
+  const order = useRelatedListSort("Campaign_Members", () => setPage(1));
   const membersQuery = useRecordList(
     "Campaign_Members",
-    { viewId: "all-campaign-members", page, perPage, filters: filter },
+    {
+      ...{ viewId: "all-campaign-members", page, perPage, filters: filter },
+      ...(order.sort ? { sort: order.sort } : {}),
+    },
     { enabled: Boolean(campaignRecord.id) },
   );
+  order.check(membersQuery.error);
 
   const targetField = memberKind;
   const targetModule: ModuleApiName = memberKind === "Lead" ? "Leads" : "Contacts";
@@ -88,53 +92,12 @@ export function CampaignMembersCardBody({
     });
   }, [membersQuery.data?.records, targetField]);
 
-  const targetIds = useMemo(() => {
-    return [
-      ...new Set(
-        matchingMemberRows
-          .map((row) => {
-            const refVal = reference(row.fields[targetField]);
-            return refVal ? String(refVal.id) : null;
-          })
-          .filter((id): id is string => Boolean(id)),
-      ),
-    ];
-  }, [matchingMemberRows, targetField]);
-
-  const targetViews = useViews(targetModule);
-  const targetViewId = useMemo(
-    () =>
-      targetViews.data?.find((v) => v.isDefault)?.id ??
-      (targetModule === "Leads" ? "all-leads" : "all-contacts"),
-    [targetViews.data, targetModule],
-  );
-
-  const targetFilter = useMemo<Criteria>(
-    () => ({
-      groupOperator: "or",
-      group: targetIds.map((id) => ({ field: "id", comparator: "equal", value: id })),
-    }),
-    [targetIds],
-  );
-
-  const hasTargets = targetIds.length > 0;
-  const targetsQuery = useRecordList(
+  const targets = useRecordsByIds(
     targetModule,
-    {
-      viewId: targetViewId ?? "pending",
-      page: 1,
-      perPage: LIST_PAGE_SIZE,
-      filters: targetFilter,
-    },
-    { enabled: targetViewId !== null && hasTargets },
+    matchingMemberRows.flatMap((row) => reference(row.fields[targetField])?.id ?? []),
   );
 
-  const targetsById = useMemo(
-    () => new Map((targetsQuery.data?.records ?? []).map((rec) => [rec.id, rec])),
-    [targetsQuery.data?.records],
-  );
-
-  if (membersQuery.isLoading || (hasTargets && (targetViews.isLoading || targetsQuery.isLoading))) {
+  if (membersQuery.isLoading || targets.isLoading) {
     return (
       <div data-part="empty" className="py-8 text-center text-md text-text-empty">
         <UiText k="records.utilities.loading" />
@@ -142,7 +105,7 @@ export function CampaignMembersCardBody({
     );
   }
 
-  if (membersQuery.isError || (hasTargets && (targetViews.isError || targetsQuery.isError))) {
+  if (membersQuery.isError || targets.isError) {
     return <RelatedRecordsListError />;
   }
 
@@ -154,8 +117,12 @@ export function CampaignMembersCardBody({
     );
   }
 
-  const nameColumnHeader =
-    memberKind === "Lead" ? t("recordUi.detail.leadName") : t("records.print.contactName");
+  const columns = [
+    [memberKind === "Lead" ? "recordUi.detail.leadName" : "records.print.contactName", memberKind],
+    ["records.utilities.memberStatus", "Member_Status"],
+    ["recordUi.common.email", `${memberKind}.Email`],
+    ["recordUi.common.phone", `${memberKind}.Phone`],
+  ] as const;
 
   return (
     <div className="overflow-x-auto">
@@ -163,17 +130,23 @@ export function CampaignMembersCardBody({
         <thead>
           <PrintedRelatedHeading columns={4} />
           <tr className="border-b border-panel-border text-left text-text-muted">
-            <th className="px-2 py-2 font-semibold">{nameColumnHeader}</th>
-            <th className="px-2 py-2 font-semibold">{t("records.utilities.memberStatus")}</th>
-            <th className="px-2 py-2 font-semibold">{t("recordUi.common.email")}</th>
-            <th className="px-2 py-2 font-semibold">{t("recordUi.common.phone")}</th>
+            {columns.map(([key, path]) => (
+              <RelatedPathHeader
+                key={path}
+                module="Campaign_Members"
+                path={path}
+                label={t(key)}
+                order={order}
+                className="px-2 py-2 font-semibold"
+              />
+            ))}
           </tr>
         </thead>
         <tbody>
           {matchingMemberRows.map((row) => {
             const memberRef = reference(row.fields[targetField]);
             if (!memberRef) return null;
-            const targetRecord = targetsById.get(memberRef.id);
+            const targetRecord = targets.byId.get(memberRef.id);
             const memberName =
               text(targetRecord?.fields.Full_Name) ||
               [text(targetRecord?.fields.First_Name), text(targetRecord?.fields.Last_Name)]
@@ -242,6 +215,7 @@ export function CampaignMembersCardBody({
           })}
         </tbody>
       </table>
+      <RelatedSortProblem order={order} />
       <RelatedListPager
         page={page}
         loading={membersQuery.isPlaceholderData}

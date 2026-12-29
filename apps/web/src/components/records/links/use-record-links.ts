@@ -13,6 +13,7 @@ import {
   PRINTED_PART_SIZE,
   RELATED_LIST_PAGE_SIZE,
 } from "@/components/records/detail/related-list-pager";
+import { readAllPages } from "@/lib/api/client/all-pages";
 import { apiFetch } from "@/lib/api/client/fetch";
 import { useOrgSlug } from "@/lib/api/client/provider";
 import { apiKeys } from "@/lib/api/client/query-keys";
@@ -28,21 +29,15 @@ function linksPath(module: string, recordId: string, related: string) {
 async function everyPage<Row extends { id: string; module?: string }, Page extends LinkPage<Row>>(
   read: (page: number, perPage: number) => Promise<Page>,
 ): Promise<Page> {
-  const first = await read(1, PRINTED_PART_SIZE);
-  const rows = new Map<string, Row>();
-  let current = first;
-  for (let page = 1; ; current = await read(++page, PRINTED_PART_SIZE)) {
-    // A row that somebody adds meanwhile pushes others onto the next page; none stands there twice.
-    for (const row of current.records) {
-      const key = `${row.module ?? ""} ${row.id}`;
-      if (!rows.has(key)) rows.set(key, row);
-    }
-    if (!current.moreRecords || !current.records.length) break;
-  }
-  return { ...first, records: [...rows.values()], moreRecords: false };
+  const { pages, records } = await readAllPages(
+    (page) => read(page, PRINTED_PART_SIZE),
+    (row) => `${row.module ?? ""} ${row.id}`,
+  );
+  return { ...(pages[0] as Page), records, total: records.length, moreRecords: false };
 }
 interface LinkPage<Row> {
   records: readonly Row[];
+  total: number;
   moreRecords: boolean;
 }
 

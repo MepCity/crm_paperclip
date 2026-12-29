@@ -21,7 +21,7 @@ vi.mock("@/lib/api/client/hooks", () => ({
     data: {
       fields: (module === "Contact_Roles"
         ? [
-            ["Contact", "lookup"],
+            ["Contact", "lookup", { module: "Contacts" }],
             ["Contact_Role", "text"],
           ]
         : [
@@ -29,14 +29,21 @@ vi.mock("@/lib/api/client/hooks", () => ({
             ["Phone", "phone"],
             ["Email", "email"],
           ]
-      ).map(([apiName, dataType]) => ({ apiName, label: apiName, dataType })),
+      ).map(([apiName, dataType, lookup]) => ({ apiName, label: apiName, dataType, lookup })),
     },
   }),
-  useViews: () => ({ data: [{ id: "all", isDefault: true }], isLoading: false, isError: false }),
+  useRecordsByIds: (module: string, ids: readonly string[]) => {
+    state.calls.push({ module, query: ids, options: undefined });
+    return {
+      byId: new Map(state.contacts.map((record) => [record.id, record])),
+      isLoading: false,
+      isError: false,
+    };
+  },
   useRecordList: (module: string, query: unknown, options: unknown) => {
     state.calls.push({ module, query, options });
     return {
-      data: { records: module === "Contact_Roles" ? state.roles : state.contacts },
+      data: { records: state.roles },
       isLoading: state.loading,
       isError: state.error,
     };
@@ -111,14 +118,7 @@ test("batches only the linked contact IDs and scopes roles to the deal", () => {
       }),
       expect.objectContaining({
         module: "Contacts",
-        query: expect.objectContaining({
-          perPage: 100,
-          filters: {
-            groupOperator: "or",
-            group: [{ field: "id", comparator: "equal", value: "c1" }],
-          },
-        }),
-        options: { enabled: true },
+        query: ["c1"],
       }),
     ]),
   );
@@ -127,9 +127,7 @@ test("batches only the linked contact IDs and scopes roles to the deal", () => {
 test("does not read contacts for an empty deal", () => {
   state.roles = [];
   render(<ContactRolesCardBody {...props} />);
-  expect(state.calls.find((call) => call.module === "Contacts")?.options).toEqual({
-    enabled: false,
-  });
+  expect(state.calls.find((call) => call.module === "Contacts")?.query).toEqual([]);
 });
 
 test("shows loading before rendering rows", () => {

@@ -95,6 +95,7 @@ export function PicklistHistoryCardBody({
   const list = useRecordList(module, listQuery, {
     enabled: viewsQuery.isSuccess || viewsQuery.isError,
   });
+  order.check(list.error);
   const fieldsByName = useMemo(
     () => new Map((moduleQuery.data?.fields ?? []).map((field) => [field.apiName, field])),
     [moduleQuery.data?.fields],

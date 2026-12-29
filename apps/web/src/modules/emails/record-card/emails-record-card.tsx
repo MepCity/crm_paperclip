@@ -1,7 +1,7 @@
 "use client";
 
 import { formatDateTime } from "@crm/core/format";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Icons } from "@/components/ui/icon";
@@ -11,6 +11,7 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { useRecordLabel } from "@/i18n/record-labels";
 import { useModulePermission } from "@/lib/access/permissions";
 import { useFormat } from "@/lib/format-context";
+import { usePrintContent, usePrintLoad } from "@/lib/records/print-content";
 import type { RelatedListControlDefinition } from "@/modules/types";
 import { DraftList, useDrafts } from "../compose/draft-list";
 import { RecordCompose } from "../compose/record-compose";
@@ -91,7 +92,14 @@ export function EmailsRecordCard({
     recordId,
     activeTab === "drafts" ? null : activeTab,
   );
-  const { status, conversations } = emails;
+  const { status, conversations, next, more, loadMore } = emails;
+  const printing = usePrintContent();
+  // On paper there is no button for the older messages.
+  const following = printing && status === "ready" && Boolean(next) && more === undefined;
+  useEffect(() => {
+    if (following) void loadMore();
+  });
+  usePrintLoad(more === "error" ? "error" : following || more === "loading" ? "loading" : status);
   const [openId, setOpenId] = useState<string | null>(null);
   const opened = conversations.find((conversation) => conversation.id === openId);
   const titleId = useId();
@@ -298,7 +306,7 @@ export function EmailsRecordCard({
                 );
               })}
             </ul>
-            {emails.next ? (
+            {emails.next && !printing ? (
               <div className="p-3 text-center">
                 {emails.more === "error" ? (
                   <p role="alert" className="mb-2 text-sm text-danger">

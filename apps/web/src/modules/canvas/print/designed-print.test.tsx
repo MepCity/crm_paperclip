@@ -65,6 +65,7 @@ test("prints all pages of a related table with a repeatable heading", async () =
     moreRecords: query.page === 1,
     sort: { field: "Subject", order: "asc" },
   }));
+  vi.spyOn(service, "count").mockResolvedValue(2);
   const { container } = render(
     <ApiProvider orgSlug={ctx.orgSlug} service={service}>
       <PrintContent.Provider value>
@@ -81,7 +82,7 @@ test("prints all pages of a related table with a repeatable heading", async () =
   expect(await screen.findByText("Request 2")).toBeDefined();
   expect(screen.getByText("Request 1")).toBeDefined();
   expect(container.querySelector("thead")?.textContent).toContain("Cases for this account");
-  expect(list.mock.calls.map(([, query]) => query.page)).toEqual([1, 2]);
+  expect(list.mock.calls.map(([, query]) => query.page)).toEqual([1, 1, 2]);
   expect(screen.queryByRole("button", { name: "Next" })).toBeNull();
 });
 

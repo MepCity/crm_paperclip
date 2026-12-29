@@ -17,6 +17,11 @@ import {
   RelatedListPager,
   useRelatedListPageSize,
 } from "@/components/records/detail/related-list-pager";
+import {
+  RelatedSortProblem,
+  useRelatedListSort,
+} from "@/components/records/detail/related-list-sort";
+import { RelatedPathHeader } from "@/components/records/detail/related-path-header";
 import { RelatedRecordsListError } from "@/components/records/detail/related-records-list-error";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -27,12 +32,15 @@ import { english } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useUtilityLabel } from "@/i18n/utility-labels";
-import { useDeleteRecords, useRecordList, useUpdateRecord, useViews } from "@/lib/api/client/hooks";
+import {
+  useDeleteRecords,
+  useRecordList,
+  useRecordsByIds,
+  useUpdateRecord,
+} from "@/lib/api/client/hooks";
 import { useValueText } from "@/lib/api/client/value-text";
 import { useFormat } from "@/lib/format-context";
 
-/** For the records that one page names. */
-const LIST_PAGE_SIZE = 100;
 const DATE_FIELDS = {
   Start_Date: {
     apiName: "Start_Date",
@@ -41,14 +49,14 @@ const DATE_FIELDS = {
   },
   End_Date: { apiName: "End_Date", label: english.metadata.fields.End_Date, dataType: "date" },
 } as unknown as Record<"Start_Date" | "End_Date", FieldDefinition>;
+/** The headings, and what each is sorted by: a field of the membership or one of its campaign. */
 const COLUMNS = [
-  "Campaign Name",
-  "Status",
-  "Type",
-  "Start Date",
-  "End Date",
-  "Member Status",
-  "",
+  ["Campaign Name", "Campaign"],
+  ["Status", "Campaign.Status"],
+  ["Type", "Campaign.Type"],
+  ["Start Date", "Campaign.Start_Date"],
+  ["End Date", "Campaign.End_Date"],
+  ["Member Status", "Member_Status"],
 ] as const;
 
 export interface CampaignMembershipsCardBodyProps {
@@ -161,45 +169,20 @@ export function CampaignMembershipsCardBody({
   const [page, setPage] = useState(1);
   const perPage = useRelatedListPageSize();
   const filter = useMemo(() => membershipsOfRecord(module, recordId), [module, recordId]);
+  const order = useRelatedListSort("Campaign_Members", () => setPage(1));
   const members = useRecordList(
     "Campaign_Members",
-    { viewId: "all-campaign-members", page, perPage, filters: filter },
+    {
+      ...{ viewId: "all-campaign-members", page, perPage, filters: filter },
+      ...(order.sort ? { sort: order.sort } : {}),
+    },
     { enabled: true },
   );
-  const campaignViews = useViews("Campaigns");
-  const campaignsViewId = useMemo(
-    () => campaignViews.data?.find((view) => view.isDefault)?.id ?? null,
-    [campaignViews.data],
-  );
+  order.check(members.error);
   const rows = members.data?.records ?? [];
-  const campaignFilter = useMemo<Criteria>(
-    () => ({
-      groupOperator: "or",
-      group: [
-        ...new Set(
-          rows.flatMap((row) => {
-            const campaign = reference(row.fields.Campaign);
-            return campaign ? [campaign.id] : [];
-          }),
-        ),
-      ].map((id) => ({ field: "id", comparator: "equal", value: id })),
-    }),
-    [rows],
-  );
-  const hasCampaigns = "group" in campaignFilter && campaignFilter.group.length > 0;
-  const campaigns = useRecordList(
+  const campaigns = useRecordsByIds(
     "Campaigns",
-    {
-      viewId: campaignsViewId ?? "pending",
-      page: 1,
-      perPage: LIST_PAGE_SIZE,
-      filters: campaignFilter,
-    },
-    { enabled: campaignsViewId !== null && hasCampaigns },
-  );
-  const campaignsById = useMemo(
-    () => new Map<string, RecordData>((campaigns.data?.records ?? []).map((r) => [r.id, r])),
-    [campaigns.data],
+    rows.flatMap((row) => reference(row.fields.Campaign)?.id ?? []),
   );
   const update = useUpdateRecord("Campaign_Members");
   const remove = useDeleteRecords("Campaign_Members");
@@ -207,10 +190,10 @@ export function CampaignMembershipsCardBody({
   const [removing, setRemoving] = useState<RecordData | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  if (members.isLoading || (hasCampaigns && (campaignViews.isLoading || campaigns.isLoading))) {
+  if (members.isLoading || campaigns.isLoading) {
     return <EmptyState>{copy("Loading...")}</EmptyState>;
   }
-  if (members.isError || (hasCampaigns && (campaignViews.isError || campaigns.isError))) {
+  if (members.isError || campaigns.isError) {
     return <RelatedRecordsListError />;
   }
   if (rows.length === 0 && page === 1) return <EmptyState>{copy("No records found")}</EmptyState>;
@@ -233,20 +216,23 @@ export function CampaignMembershipsCardBody({
       <table className="w-full text-left text-md">
         <thead>
           <tr className="border-b border-panel-border text-text-muted">
-            {COLUMNS.map((label, index) => (
-              <th
-                key={label || `actions-${index}`}
+            {COLUMNS.map(([label, path]) => (
+              <RelatedPathHeader
+                key={path}
+                module="Campaign_Members"
+                path={path}
+                label={display.getNamedLabel(label)}
+                order={order}
                 className="px-2 py-2 font-semibold text-text-strong"
-              >
-                {display.getNamedLabel(label)}
-              </th>
+              />
             ))}
+            <th className="px-2 py-2" />
           </tr>
         </thead>
         <tbody>
           {rows.map((row) => {
             const ref = reference(row.fields.Campaign);
-            const campaign = ref ? campaignsById.get(ref.id) : undefined;
+            const campaign = ref ? campaigns.byId.get(ref.id) : undefined;
             const name = text(campaign?.fields.Campaign_Name) || ref?.name || "";
             return (
               <tr key={row.id} className="border-b border-panel-border last:border-b-0">
@@ -319,6 +305,7 @@ export function CampaignMembershipsCardBody({
           })}
         </tbody>
       </table>
+      <RelatedSortProblem order={order} />
       <RelatedListPager
         page={page}
         loading={members.isPlaceholderData}

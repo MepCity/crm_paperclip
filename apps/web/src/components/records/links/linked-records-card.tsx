@@ -83,6 +83,7 @@ export function LinkedRecordsCard({
     ...new Set([nameField, ...(metadata.data?.businessCardFields.slice(0, 4) ?? []), "Owner"]),
   ];
   const links = useRecordLinks(module, record.id, list, page, search.trim(), order.sort);
+  order.check(links.error);
   const change = useChangeRecordLinks(module, record.id, list);
 
   // A product's lists belong to the other record, whose edit right the server checks per row; so

@@ -17,6 +17,7 @@ export function PrintToolbar({
   preview = false,
   children,
   disabled = false,
+  problem,
 }: {
   title: string;
   moduleLabel: string;
@@ -28,6 +29,8 @@ export function PrintToolbar({
   /** More actions, before Print. */
   children?: ReactNode;
   disabled?: boolean;
+  /** Why there is nothing whole to print. */
+  problem?: string;
 }) {
   const router = useRouter();
   const t = useUiTranslations();
@@ -56,6 +59,11 @@ export function PrintToolbar({
             <h1 className="print-page__title">{title}</h1>
           </>
         )}
+        {problem ? (
+          <p role="alert" className="print-page__error text-danger">
+            {problem}
+          </p>
+        ) : null}
         {pdf ? <p className="print-page__pdf-hint">{t("records.print.pdfHint")}</p> : null}
       </div>
       <div className="print-page__actions">

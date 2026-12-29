@@ -25,7 +25,7 @@ import { useModule, useRecord, useUserNames, useUsers } from "@/lib/api/client/h
 import { moduleRecordPath, moduleTab } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
 import { useCurrentUserId } from "@/lib/preferences";
-import { PrintContent } from "@/lib/records/print-content";
+import { PrintContent, PrintLoads } from "@/lib/records/print-content";
 import { recordFormat } from "@/lib/records/record-format";
 import { recordLayoutState } from "@/lib/records/record-rules";
 import { listModule } from "@/modules/canvas/list-modules";
@@ -37,6 +37,7 @@ import { shownName } from "@/modules/inventory-templates/shown-name";
 import { standardLists } from "@/modules/standard-lists";
 import type { ModuleScreenDefinition } from "@/modules/types";
 import { InventoryRecordPrint, isPrintedDocument } from "./inventory-record-print";
+import { usePrintReadiness } from "./print-readiness";
 import { PrintToolbar } from "./print-toolbar";
 import "@/components/parts.css";
 
@@ -92,6 +93,7 @@ function RecordPreview({
 }: Omit<RecordPrintProps, "recordId"> & { module: ModuleMetadata; record: RecordData }) {
   const t = useUiTranslations();
   const metadata = useMetadataDisplayAdapter();
+  const readiness = usePrintReadiness();
   const [inventoryId, setInventoryId] = useState("");
   const restoreChooserFocus = useRef(false);
   const chooserRef = useCallback((element: HTMLSelectElement | null) => {
@@ -113,6 +115,8 @@ function RecordPreview({
         : null,
     enabled: Boolean(documentModule && !pdf),
     retry: false,
+    // Without them the page is printed as ever.
+    meta: { onPaper: false },
     select: (result) => result?.templates,
   });
   const { title } = definition.detail.header(record, { orgSlug });
@@ -195,6 +199,7 @@ function RecordPreview({
           moduleLabel={moduleLabel}
           onClose={onClose}
           preview={Boolean(onClose)}
+          {...readiness.toolbar}
         >
           {chooser}
         </PrintToolbar>
@@ -202,20 +207,22 @@ function RecordPreview({
           <article className="print-preview__paper">
             {onClose && <h2 className="print-page__title">{title}</h2>}
             <PrintContent.Provider value>
-              <AllDayProvider value={record.fields.All_day === true}>
-                <RecordPrintSections
-                  orgSlug={orgSlug}
-                  module={module}
-                  record={record}
-                  definition={definition}
-                />
-                <RecordPrintRelatedLists
-                  orgSlug={orgSlug}
-                  module={module}
-                  record={record}
-                  definition={definition}
-                />
-              </AllDayProvider>
+              <PrintLoads.Provider value={readiness.report}>
+                <AllDayProvider value={record.fields.All_day === true}>
+                  <RecordPrintSections
+                    orgSlug={orgSlug}
+                    module={module}
+                    record={record}
+                    definition={definition}
+                  />
+                  <RecordPrintRelatedLists
+                    orgSlug={orgSlug}
+                    module={module}
+                    record={record}
+                    definition={definition}
+                  />
+                </AllDayProvider>
+              </PrintLoads.Provider>
             </PrintContent.Provider>
           </article>
         </div>

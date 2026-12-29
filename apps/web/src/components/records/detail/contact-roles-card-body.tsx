@@ -10,15 +10,14 @@ import {
 import { RelatedRecordsListError } from "@/components/records/detail/related-records-list-error";
 import { Link } from "@/components/ui/link";
 import { useUiTranslations } from "@/i18n/client-provider";
-import { useModule, useRecordList, useViews } from "@/lib/api/client/hooks";
+import { useRecordList, useRecordsByIds } from "@/lib/api/client/hooks";
 import { useValueText } from "@/lib/api/client/value-text";
 import { UiText } from "@/lib/records/ui-text";
 
 import { PrintedRelatedHeading } from "./printed-related-heading";
-import { RelatedColumnHeader, RelatedSortProblem, useRelatedListSort } from "./related-list-sort";
+import { RelatedSortProblem, useRelatedListSort } from "./related-list-sort";
+import { RelatedPathHeader } from "./related-path-header";
 
-/** For the records that one page names. */
-const LIST_PAGE_SIZE = 100;
 /** The headings, and what each is sorted by: a field of the role or one of its contact. */
 const COLUMNS = [
   ["records.print.contactName", "Contact"],
@@ -67,8 +66,6 @@ export function ContactRolesCardBody({
   const perPage = useRelatedListPageSize();
   const order = useRelatedListSort("Contact_Roles", () => setPage(1));
   const { field: sortField, order: sortOrder } = order.sort ?? {};
-  const roleFields = useModule("Contact_Roles").data?.fields;
-  const contactFields = useModule("Contacts").data?.fields;
   const filter = useMemo(() => contactRolesOfDeal(dealId), [dealId]);
   const roles = useRecordList(
     "Contact_Roles",
@@ -78,51 +75,22 @@ export function ContactRolesCardBody({
     },
     { enabled: true },
   );
-  const contactViews = useViews("Contacts");
-  const contactsViewId = useMemo(
-    () => contactViews.data?.find((view) => view.isDefault)?.id ?? null,
-    [contactViews.data],
-  );
+  order.check(roles.error);
   const roleRows = roles.data?.records ?? [];
-  const contactFilter = useMemo<Criteria>(
-    () => ({
-      groupOperator: "or",
-      group: [
-        ...new Set(
-          (roles.data?.records ?? []).flatMap((row) => {
-            const contact = reference(row.fields.Contact);
-            return contact ? [contact.id] : [];
-          }),
-        ),
-      ].map((id) => ({ field: "id", comparator: "equal", value: id })),
-    }),
-    [roles.data],
-  );
-  const hasContacts = "group" in contactFilter && contactFilter.group.length > 0;
   // One batched read for the people on this deal; no per-row requests.
-  const contacts = useRecordList(
+  const contacts = useRecordsByIds(
     "Contacts",
-    {
-      viewId: contactsViewId ?? "pending",
-      page: 1,
-      perPage: LIST_PAGE_SIZE,
-      filters: contactFilter,
-    },
-    { enabled: contactsViewId !== null && hasContacts },
-  );
-  const contactsById = useMemo(
-    () => new Map((contacts.data?.records ?? []).map((record) => [record.id, record])),
-    [contacts.data],
+    roleRows.flatMap((row) => reference(row.fields.Contact)?.id ?? []),
   );
 
-  if (roles.isLoading || (hasContacts && (contactViews.isLoading || contacts.isLoading))) {
+  if (roles.isLoading || contacts.isLoading) {
     return (
       <EmptyState>
         <UiText k="records.utilities.loading" />
       </EmptyState>
     );
   }
-  if (roles.isError || (hasContacts && (contactViews.isError || contacts.isError))) {
+  if (roles.isError || contacts.isError) {
     return <RelatedRecordsListError />;
   }
   if (roleRows.length === 0 && page === 1)
@@ -138,31 +106,22 @@ export function ContactRolesCardBody({
         <thead>
           <PrintedRelatedHeading columns={5} />
           <tr className="border-b border-panel-border text-text-muted">
-            {COLUMNS.map(([key, path]) => {
-              const [name, joined] = path.split(".");
-              const field = (joined ? contactFields : roleFields)?.find(
-                ({ apiName }) => apiName === (joined ?? name),
-              );
-              return field ? (
-                <RelatedColumnHeader
-                  key={key}
-                  field={{ ...field, apiName: path }}
-                  label={t(key)}
-                  order={order}
-                  className="px-2 py-2 font-semibold text-text-strong"
-                />
-              ) : (
-                <th key={key} className="px-2 py-2 font-semibold text-text-strong">
-                  {t(key)}
-                </th>
-              );
-            })}
+            {COLUMNS.map(([key, path]) => (
+              <RelatedPathHeader
+                key={key}
+                module="Contact_Roles"
+                path={path}
+                label={t(key)}
+                order={order}
+                className="px-2 py-2 font-semibold text-text-strong"
+              />
+            ))}
           </tr>
         </thead>
         <tbody>
           {roleRows.map((row) => {
             const contactRef = reference(row.fields.Contact);
-            const contact = contactRef ? contactsById.get(contactRef.id) : undefined;
+            const contact = contactRef ? contacts.byId.get(contactRef.id) : undefined;
             const account = reference(contact?.fields.Account_Name);
             const contactName = text(contact?.fields.Full_Name) || contactRef?.name || "";
             return (

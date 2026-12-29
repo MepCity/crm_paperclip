@@ -460,6 +460,27 @@ it("sorts all rows of a list by a column, not only the page, and saves that for 
   await waitFor(async () => expect(await saved()).toBeUndefined());
 });
 
+it("shows the list and its headings when its saved order can no longer be used", async () => {
+  const { records, execute, refresh } = await show({ more: ["B", "A"] });
+  await execute("Accounts", {
+    type: "relatedList.sort",
+    listId: "contacts",
+    module: "Contacts",
+    sort: { field: "Projected_Total", order: "asc" },
+  });
+  await refresh();
+  const { fields } = await records.getModuleProjection("Contacts");
+  const fieldId = fields.find(({ apiName }) => apiName === "Projected_Total")?.id ?? "";
+  await execute("Contacts", { type: "field.retire", fieldId });
+  // Only the rows are read again: the page still has the settings from before.
+  await act(async () =>
+    queryClient?.invalidateQueries({ predicate: ({ queryKey }) => queryKey.includes("list") }),
+  );
+  await waitFor(() => expect(shown().toSorted()).toEqual(["A", "B", "Sample"]));
+  await chooseOrder("Contact Name", "Asc");
+  await waitFor(() => expect(shown()).toEqual(["A", "B", "Sample"]));
+});
+
 it("sorts for the moment only without the layout right", async () => {
   const { fetch, records } = await show({ canCustomize: false, more: LETTERS });
   await chooseOrder("Contact Name", "Asc");

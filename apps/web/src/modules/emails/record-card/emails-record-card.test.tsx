@@ -3,6 +3,7 @@ import { userEvent } from "@testing-library/user-event";
 import { isValidElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type ClientPermissions, PermissionsProvider } from "@/lib/access/permissions";
+import { PrintContent, PrintLoads } from "@/lib/records/print-content";
 import { accountsRelatedLists } from "@/modules/accounts/accounts-related-lists";
 import { contactsRelatedLists } from "@/modules/contacts/contacts-related-lists";
 import { dealsRelatedLists } from "@/modules/deals/deals-related-lists";
@@ -65,6 +66,26 @@ const sampleConversations: EmailConversation[] = [
 ];
 
 afterEach(cleanup);
+
+it("shows all messages on paper, where nobody can ask for more", async () => {
+  const [first, second] = sampleConversations;
+  if (!first || !second) throw new Error("Missing messages");
+  const loader: EmailRecordCardLoader = async (_module, _id, { after }) =>
+    after ? { conversations: [second] } : { conversations: [first], next: "older" };
+  const load = vi.fn();
+  render(
+    <PrintContent.Provider value={true}>
+      <PrintLoads.Provider value={load}>
+        <EmailsRecordCard parentModule="Leads" recordId="lead-1" loader={loader} />
+      </PrintLoads.Provider>
+    </PrintContent.Provider>,
+  );
+  expect(await screen.findByText(second.subject)).toBeTruthy();
+  expect(screen.getByText(first.subject)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
+  expect(load.mock.calls.at(0)?.[1]).toBe("loading");
+  expect(load.mock.calls.at(-1)?.[1]).toBe("ready");
+});
 
 describe("EmailsRecordCard component", () => {
   it("opens compose with the record email prefilled", async () => {

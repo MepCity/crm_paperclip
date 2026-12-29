@@ -17,11 +17,16 @@ vi.mock("@/lib/api/client/value-text", () => ({
   useValueText: () => (_field: string, value: unknown) => (typeof value === "string" ? value : ""),
 }));
 vi.mock("@/lib/api/client/hooks", () => ({
-  useViews: () => ({ data: [{ id: "all", isDefault: true }], isLoading: false, isError: false }),
+  useModule: () => ({}),
+  useRecordsByIds: () => ({
+    byId: new Map(state.campaigns.map((record) => [record.id, record])),
+    isLoading: false,
+    isError: false,
+  }),
   useRecordList: (module: string, query: unknown) => {
     state.calls.push({ module, query });
     return {
-      data: { records: module === "Campaign_Members" ? state.members : state.campaigns },
+      data: { records: state.members },
       isLoading: false,
       isError: false,
     };

@@ -118,15 +118,19 @@ test("prints every linked record once, in large parts", async () => {
   api.mockImplementation(async (...args) => {
     const result = await answer?.(...args);
     // Somebody links another record between two parts: the rows move down.
-    linked = [{ id: `new-${linked.length}`, fields: { Product_Name: "New" } }, ...linked];
+    if (linked.length === 205) linked = [{ id: "new", fields: { Product_Name: "New" } }, ...linked];
     return result;
   });
   show({ id: "c-1", fields: {} }, true);
   await screen.findByText("Pump 204");
   const names = screen.getAllByText(/^Pump /).map((cell) => cell.textContent);
   expect(names).toEqual(Array.from({ length: 205 }, (_, index) => `Pump ${index}`));
+  expect(screen.getByText("New")).toBeTruthy();
+  // The number no longer fits, so all parts are read again.
   expect(api.mock.calls.map(([, path]) => path)).toEqual(
-    [1, 2, 3].map((page) => `/crm/v2.2/Contacts/c-1/links/Products?page=${page}&per_page=100`),
+    [1, 2, 3, 1, 2, 3].map(
+      (page) => `/crm/v2.2/Contacts/c-1/links/Products?page=${page}&per_page=100`,
+    ),
   );
 });
 

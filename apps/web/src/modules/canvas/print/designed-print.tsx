@@ -5,7 +5,7 @@ import type { CanvasDefinition, CanvasView } from "@crm/core/canvas/model";
 import { DEFAULT_PRINT, printGeometry } from "@crm/core/canvas/print";
 import { canvasState, shownByRule } from "@crm/core/canvas/rules";
 import type { ModuleMetadata, RecordData } from "@crm/core/records";
-import { useIsFetching, useQueries } from "@tanstack/react-query";
+import { useQueries } from "@tanstack/react-query";
 import { type ReactNode, useMemo } from "react";
 import { AllDayProvider } from "@/components/records/detail/all-day-context";
 import { useCustomRelatedLists } from "@/components/records/detail/custom-related-lists";
@@ -16,6 +16,7 @@ import { RuleScores } from "@/components/records/detail/rule-scores";
 import { RecordTimelineHistory } from "@/components/records/detail/timeline/record-timeline-history";
 import { useUsedLists } from "@/components/records/detail/use-used-lists";
 import { RecordFilesProvider } from "@/components/records/files/record-files-context";
+import { usePrintReadiness } from "@/components/records/print/print-readiness";
 import { PrintToolbar } from "@/components/records/print/print-toolbar";
 import { SubformTable } from "@/components/records/subform/subform-table";
 import { useUiLanguage, useUiTranslations } from "@/i18n/client-provider";
@@ -28,7 +29,7 @@ import { apiKeys } from "@/lib/api/client/query-keys";
 import { moduleRecordPath, moduleTab } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
 import { useCurrentUserId } from "@/lib/preferences";
-import { PrintContent } from "@/lib/records/print-content";
+import { PrintContent, PrintLoads } from "@/lib/records/print-content";
 import { recordFormat } from "@/lib/records/record-format";
 import { recordLayoutState } from "@/lib/records/record-rules";
 import { moduleEntry } from "@/modules/directory";
@@ -140,22 +141,24 @@ export function DesignedPrint({
   loading,
   onClose,
 }: PrintProps & { records: readonly RecordData[]; loading?: boolean; onClose?: () => void }) {
-  const fetching = useIsFetching();
+  const readiness = usePrintReadiness();
   const sheets = (
     <PrintContent.Provider value>
-      <PrintSheets
-        definition={design.definition}
-        records={records}
-        render={(record) => (
-          <PrintedRecord
-            orgSlug={orgSlug}
-            module={module}
-            screen={definition}
-            record={record}
-            definition={design.definition}
-          />
-        )}
-      />
+      <PrintLoads.Provider value={readiness.report}>
+        <PrintSheets
+          definition={design.definition}
+          records={records}
+          render={(record) => (
+            <PrintedRecord
+              orgSlug={orgSlug}
+              module={module}
+              screen={definition}
+              record={record}
+              definition={design.definition}
+            />
+          )}
+        />
+      </PrintLoads.Provider>
     </PrintContent.Provider>
   );
   return (
@@ -166,7 +169,8 @@ export function DesignedPrint({
       <PrintToolbar
         title={title}
         moduleLabel={moduleLabel}
-        disabled={loading || fetching > 0}
+        {...readiness.toolbar}
+        disabled={loading || readiness.toolbar.disabled}
         onClose={onClose}
         preview={Boolean(onClose)}
       >

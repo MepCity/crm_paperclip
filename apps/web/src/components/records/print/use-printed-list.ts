@@ -7,6 +7,7 @@ import {
   useView,
   useViews,
 } from "@/lib/api/client/hooks";
+import { anyOfIds } from "@/lib/records/any-of";
 import type { ModuleScreenDefinition } from "@/modules/types";
 import { readPrintListQuery } from "./print-list-handoff";
 
@@ -53,10 +54,7 @@ export function usePrintedList(
       perPage: CHOSEN_PER_PAGE,
       fields: query?.fields ?? [],
       ...(query?.sort ? { sort: query.sort } : {}),
-      filters: {
-        groupOperator: "or",
-        group: (chosen ?? []).map((id) => ({ field: "id", comparator: "equal", value: id })),
-      },
+      filters: anyOfIds(chosen ?? []),
     },
     { enabled: query !== null && Boolean(chosen?.length) },
   );

@@ -46,8 +46,11 @@ vi.mock("@/lib/api/client/hooks", () => ({
   useAllRecordPages: (module: string) => ({
     data: module === "Contact_Roles" ? dialogState.roles : dialogState.contacts,
   }),
-  useRecordList: (module: string) => ({
-    data: { records: module === "Contact_Roles" ? dialogState.roles : dialogState.contacts },
+  useRecordList: () => ({ data: { records: dialogState.roles } }),
+  useRecordsByIds: () => ({
+    byId: new Map(dialogState.contacts.map((contact) => [contact.id, contact])),
+    isLoading: false,
+    isError: false,
   }),
   useCreateRecord: () => ({ mutateAsync: dialogState.create }),
   useUpdateRecord: () => ({ mutateAsync: dialogState.update }),

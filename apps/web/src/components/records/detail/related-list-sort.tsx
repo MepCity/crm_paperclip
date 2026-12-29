@@ -1,10 +1,11 @@
 "use client";
 
+import { isAppError } from "@crm/core/errors";
 import { isClosed } from "@crm/core/masking/model";
 import type { FieldDefinition, SortSpec } from "@crm/core/records";
 import { isSortable } from "@crm/core/records/sortable";
 import { type QueryClient, QueryClientContext } from "@tanstack/react-query";
-import { useContext, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { Menu, MenuItem, MenuTrigger } from "@/components/ui/menu";
@@ -21,6 +22,11 @@ export interface RelatedListOrder {
   /** What the rows are in: the choice, or the list's own order where the card tells it. */
   shown: SortSpec | undefined;
   choose: (sort: SortSpec | null) => void;
+  /**
+   * For the card, with what its list answered: an order that the server refuses falls away, so
+   * the list is there with its headings.
+   */
+  check: (error: unknown) => void;
   /** Why the last choice was not saved; the list has the saved order again. */
   problem: "stale" | "failed" | undefined;
 }
@@ -48,6 +54,13 @@ interface Choice {
   over: readonly string[];
   saving: boolean;
 }
+/** What the server answers to an order by a field that is gone or that the reader may not see. */
+const REFUSALS: ReadonlySet<string> = new Set([
+  "validation",
+  "forbidden",
+  "permission_denied",
+  "field_forbidden",
+]);
 const NONE = "";
 const keyOf = (sort: SortSpec | null | undefined) => (sort ? `${sort.order} ${sort.field}` : NONE);
 
@@ -66,6 +79,7 @@ export function useRelatedListSort(
   const records = useOptionalClientRecordService();
   const [choice, setChoice] = useState<Choice>();
   const [problem, setProblem] = useState<RelatedListOrder["problem"]>();
+  const [refused, setRefused] = useState<string>();
   const latest = useRef(0);
   const setting = scope?.metadata.relatedListSorts?.[scope.listId];
   const saved = setting?.module === module ? setting : undefined;
@@ -75,7 +89,18 @@ export function useRelatedListSort(
     choice &&
     (!choice.over.includes(savedKey) || (!choice.saving && savedKey === keyOf(choice.sort)));
   if (over) setChoice(undefined);
-  const current = choice && !over ? choice.sort : saved;
+  const wanted = choice && !over ? choice.sort : saved;
+  const current = refused !== undefined && keyOf(wanted) === refused ? undefined : wanted;
+  const parentModule = scope?.metadata.apiName;
+  const orgSlug = scope?.orgSlug;
+  // The page still had an order or a heading of settings that have changed.
+  useEffect(() => {
+    if (refused === undefined || !queryClient || !orgSlug || !parentModule) return;
+    for (const name of new Set([parentModule, module])) {
+      records?.invalidate?.(name);
+      void queryClient.invalidateQueries({ queryKey: apiKeys.module(orgSlug, name), exact: true });
+    }
+  }, [refused, queryClient, orgSlug, parentModule, module, records]);
 
   async function save(sort: SortSpec | null, turn: number, saves: Saves) {
     if (!queryClient || !scope?.metadata.revision || turn !== latest.current) return;
@@ -117,6 +142,9 @@ export function useRelatedListSort(
     sort,
     shown: sort ?? usual ?? undefined,
     problem,
+    check(error) {
+      if (current && isAppError(error) && REFUSALS.has(error.code)) setRefused(keyOf(current));
+    },
     choose(sort) {
       const turn = ++latest.current;
       const saves =
@@ -129,6 +157,7 @@ export function useRelatedListSort(
         saving: Boolean(saves),
       }));
       setProblem(undefined);
+      setRefused(undefined);
       onChange();
       if (saves) saves.last = saves.last.then(() => save(sort, turn, saves));
     },
