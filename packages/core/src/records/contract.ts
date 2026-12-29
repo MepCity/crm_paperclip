@@ -635,7 +635,7 @@ export interface ListResult {
 
 /** Required by schema-coordinated adapters; conversion supplies every target module token. */
 export interface RecordWriteOptions {
-  /** The projected values the editor saw, for exactly the fields it sends. */
+  /** The projected values the editor saw of the fields it sends; one without is not compared. */
   seen?: RecordInput;
   /** API update precondition, retaining the original precision of the header. */
   unmodifiedSince?: { seconds: number; fraction: string };

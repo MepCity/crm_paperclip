@@ -123,7 +123,7 @@ twenty requests may wait at once; breaking the rules closes the channel and the 
 | --- | --- |
 | `await crm.page` | what the widget is shown on |
 | `crm.get`, `crm.search`, `crm.create`, `crm.update` | records, as above |
-| `crm.update(module, id, values, record)` | the same, refused with `record_changed` when somebody changed one of these fields since `record` was read |
+| `crm.update(module, id, values, record)`, `crm.update(module, id, values, null)` | the same, measured by `record` instead of what was read last; written over whatever is there (see "Two people at once") |
 | `crm.attachFile(module, id, file)` | adds a file to the attachments of a record; gives `{ id, name, size }` |
 | `crm.uploadFile(module, field, file)` | uploads a file for a file or image field; gives what `create` and `update` take in its list |
 | `crm.getFile(module, id, fileId)` | a `File`: one that a field of the record holds, or one of its attachments |
@@ -134,18 +134,31 @@ What is refused rejects with a `CrmError`: a sentence in the language of the per
 where there are any, `fields`. A wrong argument, such as a missing id or a name that is too long,
 refuses that one call; the channel stays open.
 
+**Two people at once.** The page remembers for each widget and each script what it read last of a
+record, with `get`, `search` or as the answer of its own `create` and `update`, and sends the values
+of the fields that change along as what was seen. The server compares as for our own forms: rows of
+line items and subforms that others changed or added stay, and a field or row both changed is refused
+with `record_changed`. So:
+
+- A field the code never read is written as it is. So is one of a record read long ago: 1,000 records
+  or about 4 million characters are remembered, and the oldest go first.
+- Who reads a record again and then writes an older copy passes the record of that copy as the last
+  argument.
+- Who means to write over passes `null` there.
+- After an update of other fields the code is taken to know the new single values, which it got back,
+  but not the new rows and files, as it may go on with its own list.
+
 **Files.** `update` replaces the value of a field, so a widget that adds a file names the ones that
-are there as well, and hands over the record it read them from:
+are there as well:
 
 ```js
 const record = await crm.get("Leads", id);
 const added = await crm.uploadFile("Leads", "Papers", file);
-await crm.update("Leads", id, { Papers: [...record.Papers ?? [], added] }, record);
+await crm.update("Leads", id, { Papers: [...record.Papers ?? [], added] });
 ```
 
-Without the last argument the value is written as it is, and a file somebody else added in between
-falls out of the field. With it the call is refused as in our own forms, and the widget reads the
-record and tries again. The interface sends of the record only the fields that change.
+If somebody else changed the field in between, the call is refused, and the widget reads the record
+and tries again.
 
 More files than the field takes are refused, and the field stays as it was. When the limit of a
 field is lowered below what it holds, the files may stay or go, but no new one joins them. An

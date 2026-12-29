@@ -1,4 +1,5 @@
 import { CLIENT_CODE_LIMITS, type ScriptFailure } from "@crm/core/client-code/model";
+import { LastRead } from "@crm/core/records/last-read";
 import { z } from "zod";
 import { FRAME_SOURCE, WORKER_SOURCE } from "./worker-source";
 
@@ -28,7 +29,7 @@ const messageSchema = z.discriminatedUnion("type", [
     type: z.literal("call"),
     run,
     id: name,
-    request: z.array(z.unknown()).min(1).max(4),
+    request: z.array(z.unknown()).min(1).max(5),
   }),
   z.strictObject({ type: z.literal("ask"), run, id: name, text }),
   z.strictObject({
@@ -129,6 +130,7 @@ export class ScriptFrame {
   private left = 0;
   private since = 0;
   private asking = 0;
+  private readonly lastRead = new LastRead();
   /** Why it will not run any more. */
   private dead: ScriptFailure | null = null;
 
@@ -231,7 +233,11 @@ export class ScriptFrame {
         if (message.log.length) handlers.log(message.log);
         return;
       case "call":
-        return void this.answer(message.run, message.id, handlers.call(message.request));
+        return void this.answer(
+          message.run,
+          message.id,
+          this.lastRead.ask(message.request, handlers.call),
+        );
       case "ask": {
         if (this.asking++ === 0) this.pause();
         const answer = handlers.ask(message.text).then((value) => ({ value }));

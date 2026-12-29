@@ -182,7 +182,6 @@
     "concurrentRowIdRepeated": "Her satır kimliğini bir kez gönderin.",
     "concurrentRowIdUnknown": "Satır kimliği bulunamadı.",
     "concurrentRowDeleteInvalid": "Bir satırı silmek için kimliğini gönderin ve _delete değerini null olarak belirtin.",
-    "concurrentSeenFields": "Güncellenen her alan için düzenleme öncesinde görülen değeri gönderin.",
     "unauthenticated": "Devam etmek için oturum açın.",
     "forbidden": "Bu işlem için yetkiniz yok.",
     "notFound": "Bulunamadı.",

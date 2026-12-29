@@ -96,6 +96,10 @@ is no delete: a loop with a mistake would empty a module.
   `crm.create(module, fields, options)` and `crm.update(module, id, fields, options)` start none of
   them; `{ trigger: ["workflow"] }` is the same as no option. Everything else, such as history,
   validation and rights, stays as it is. Client scripts and widgets cannot use the option.
+- `crm.update` keeps what others changed since the run read the record, as for a widget ("Two people
+  at once" in ADR 0034); a field both changed is refused with `record_changed`. `{ seen: record }` as
+  the last argument names another reading, `{ seen: null }` writes over. What an event handed to the
+  function as an argument was not read by it and is not compared.
 - `crm.users()` returns `{ id, name, email, active }` for each person in the user's directory.
   People limited to picking subordinates see themselves and their subordinates. An unrestricted
   directory also shows former members as inactive, using the users API's name and email rules.

@@ -2,6 +2,7 @@
 
 import { CLIENT_CODE_LIMITS } from "@crm/core/client-code/model";
 import type { FieldValue } from "@crm/core/records";
+import { LastRead } from "@crm/core/records/last-read";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { z } from "zod";
@@ -167,6 +168,7 @@ export function WidgetFrame({
     const { port1, port2 } = new MessageChannel();
     port.current = port1;
     const read = widgetReader();
+    const lastRead = new LastRead();
     let open = 0;
     /** Bytes of files that were read and not handed over yet. */
     let reading = 0;
@@ -199,9 +201,11 @@ export function WidgetFrame({
               const request = callSchema.safeParse(message.request).data;
               return (
                 request &&
-                callAsPerson(orgSlug, { kind: "widget", id: widgetId }, request).then(
-                  (result) => [result] as const,
-                )
+                lastRead
+                  .ask(request, (asked) =>
+                    callAsPerson(orgSlug, { kind: "widget", id: widgetId }, asked),
+                  )
+                  .then((result) => [result] as const)
               );
             }
             const request = fileSchema.safeParse(message.request).data;

@@ -78,10 +78,11 @@ export const WIDGET_SDK = `(() => {
     get: (module, id) => call("get", module, id),
     search: (module, query) => call("search", module, query ?? {}),
     create: (module, values) => call("create", module, values),
-    // With the record as it was read, the server refuses to write over what others changed since.
-    update: async (module, id, values, seen) => call("update", module, id, values, ...(seen
-      ? [{ seen: Object.fromEntries(Object.keys(values).map((name) => [name, seen[name] ?? null])) }]
-      : [])),
+    // The page tells the server what was read last of the record; seen names another reading,
+    // and null says that the values are to be written over whatever is there.
+    update: async (module, id, values, seen) => call("update", module, id, values, ...(seen === undefined
+      ? []
+      : [{ seen: seen && Object.fromEntries(Object.keys(values).map((name) => [name, seen[name] ?? null])) }])),
     attachFile: (module, id, file) => give("attach", module, id, file),
     uploadFile: (module, field, file) => give("upload", module, field, file),
     getFile: (module, id, fileId) => ask("file", ["get", module, id, fileId]),

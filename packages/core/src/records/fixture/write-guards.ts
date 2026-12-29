@@ -104,18 +104,12 @@ export function guardedWrite(
   options: RecordWriteOptions,
 ): RecordInput {
   const { seen, patchRows } = options;
-  if (
-    seen &&
-    (Object.keys(seen).length !== Object.keys(input).length ||
-      Object.keys(input).some((name) => !Object.hasOwn(seen, name)))
-  )
-    throw new ValidationError({
-      seen: [errorText("concurrentSeenFields", "Send a seen value for every field being updated.")],
-    });
   const proposed: Record<string, FieldValue> = { ...input };
   const conflicts: Record<string, FieldValue> = Object.create(null);
   const document = definitions.some((field) => PRODUCT_LINE_FIELDS.has(field.apiName));
-  const discount = document && seen && DISCOUNT_FIELDS.every((name) => Object.hasOwn(input, name));
+  const saw = (name: string) => seen !== undefined && Object.hasOwn(seen, name);
+  const discount =
+    document && seen && DISCOUNT_FIELDS.every((name) => Object.hasOwn(input, name) && saw(name));
   if (discount && !sameDiscount(current, seen) && !sameDiscount(current, input))
     for (const name of DISCOUNT_FIELDS)
       if (Object.hasOwn(current, name)) conflicts[name] = current[name] ?? null;
@@ -125,12 +119,12 @@ export function guardedWrite(
     if (value === undefined) continue;
     if (field.subform || PRODUCT_LINE_FIELDS.has(name)) {
       if (patchRows) proposed[name] = patchWriteRows(name, value, current[name]);
-      if (!seen) continue;
+      if (!seen || !saw(name)) continue;
       checkedRows(name, value);
       const merged = mergeWriteRows(field, seen[name], value, current[name]);
       if (merged.conflicts.length) conflicts[name] = current[name] ?? null;
       else proposed[name] = merged.rows;
-    } else if (seen && !(discount && DISCOUNT_FIELDS.some((key) => key === name))) {
+    } else if (seen && saw(name) && !(discount && DISCOUNT_FIELDS.some((key) => key === name))) {
       const latest = current[name] ?? null;
       if (!sameWriteValue(field, latest, seen[name]) && !sameWriteValue(field, latest, value))
         conflicts[name] = latest;

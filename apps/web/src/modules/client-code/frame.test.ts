@@ -56,6 +56,25 @@ describe("the page's side of a script", () => {
     expect(handlers.log).toHaveBeenCalledWith(["a"]);
   });
 
+  it("tells the server what the script read, also in an earlier event", async () => {
+    const { frame, handlers, say, sent } = sandbox();
+    const call = vi.fn(async (_request: readonly unknown[]) => ({ value: { id: "1", City: "a" } }));
+    say({ type: "ready" });
+    for (const [index, request] of [
+      ["get", "Leads", "1"],
+      ["update", "Leads", "1", { City: "b" }],
+    ].entries()) {
+      const outcome = frame.fire(sight, { name: "save" }, { ...handlers, call });
+      const run = index + 1;
+      await vi.waitFor(() => expect(sent).toHaveLength(2 * index + 1));
+      say({ type: "call", run, id: "a", request });
+      await vi.waitFor(() => expect(sent).toHaveLength(2 * index + 2));
+      say({ ...done, run });
+      await outcome;
+    }
+    expect(call.mock.calls[1]?.[0][4]).toEqual({ seen: { City: "a" } });
+  });
+
   it.each([
     ["not a text", { type: "ready" }],
     ["not JSON", "{"],

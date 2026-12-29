@@ -90,6 +90,7 @@
     "./signals": "./src/signals/index.ts",
     "./signals/model": "./src/signals/model.ts",
     "./records": "./src/records/index.ts",
+    "./records/last-read": "./src/records/last-read.ts",
     "./records/write-conflict": "./src/records/write-conflict.ts",
     "./records/criteria-fit": "./src/records/criteria-fit.ts",
     "./records/global-set-service": "./src/records/fixture/global-set-service.ts",

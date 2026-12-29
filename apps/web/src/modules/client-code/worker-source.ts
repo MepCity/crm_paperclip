@@ -153,7 +153,10 @@ export const WORKER_SOURCE = String.raw`(() => {
         get: (module, id) => call("get", module, id),
         search: (module, query) => call("search", module, query ?? {}),
         create: (module, values) => call("create", module, values),
-        update: (module, id, values) => call("update", module, id, values),
+        // What was read last of the record goes along; see the interface of a widget.
+        update: async (module, id, values, seen) => call("update", module, id, values, ...(seen === undefined
+          ? []
+          : [{ seen: seen && Object.fromEntries(Object.keys(values).map((name) => [name, seen[name] ?? null])) }])),
         request: (options) => call("invokeUrl", options),
       });
       own.console = freeze({ log, info: log, warn: log, error: log, debug: log });

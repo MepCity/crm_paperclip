@@ -59,7 +59,6 @@ it("lets code of the browser say what it saw, and nothing else beside the values
   expect((await change("Three", { seen: { Account_Name: "One" } })).error).toMatchObject({
     code: "record_changed",
   });
-  expect((await change("Three", { seen: { Phone: "1" } })).error.code).toBe("validation");
   expect((await change("Three", { trigger: [] })).error.code).toBe("invalid_request");
   expect((await records.get("Accounts", id)).fields.Account_Name).toBe("Two");
   expect(await change("Three")).toHaveProperty("value.Account_Name", "Three");

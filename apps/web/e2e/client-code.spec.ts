@@ -283,7 +283,7 @@ document.getElementById("add").onclick = async () => {
   const field = said((async () => {
     const record = await crm.get(module, recordId);
     const added = await crm.uploadFile(module, "Papers", file);
-    const { Papers } = await crm.update(module, recordId, { Papers: [...record.Papers ?? [], added] }, record);
+    const { Papers } = await crm.update(module, recordId, { Papers: [...record.Papers ?? [], added] });
     const late = await said(crm.update(module, recordId, { Papers: [added] }, record));
     if (!late.startsWith?.("CrmError: This record changed")) throw new Error("written over");
     return (await Promise.all(Papers.map(({ id }) => text(id)))).join(" ");

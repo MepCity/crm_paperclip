@@ -13,6 +13,7 @@ import {
   type RecordService,
 } from "../records/contract";
 import { isJsonObject } from "../records/json";
+import { LastRead } from "../records/last-read";
 import { isMultiLookup, singleLookup } from "../records/multi-lookup";
 import { subformColumns } from "../records/subform";
 import type { OrgContext } from "../tenancy/types";
@@ -62,8 +63,8 @@ const query = z.strictObject({
 /** What a write starts afterwards. An empty list keeps workflow rules from running. */
 const writeOptions = z.strictObject({ trigger: z.array(z.literal("workflow")).max(1).optional() });
 const updateOptions = writeOptions.extend({
-  /** The values the code read, for exactly the fields it sends: others' changes are kept. */
-  seen: fields.optional(),
+  /** The values the code read of the fields it sends: others' changes are kept. Null writes over. */
+  seen: fields.nullish(),
 });
 const plainValue = z.union([z.string(), z.number(), z.boolean(), z.null()]);
 type PlainValue = z.infer<typeof plainValue>;
@@ -267,7 +268,7 @@ async function perform(
         ? lookupFields((await records.getModule(module, { forLookupWrite: true })).fields, input)
         : (input as RecordInput);
       const seen =
-        operation === "update" ? (request[4]?.seen as RecordInput | undefined) : undefined;
+        operation === "update" ? (request[4]?.seen as RecordInput | null | undefined) : undefined;
       signal?.throwIfAborted();
       return plain(
         operation === "create"
@@ -320,6 +321,9 @@ export function recordGate(deps: {
   const used = { calls: 0, writes: 0 };
   const functions = deps.functions;
   let requests = 0;
+  // One gate serves one run. The page keeps its own for a script or widget, which gets a new gate
+  // for every request.
+  const lastRead = new LastRead();
   const refusal = (code: string, message: string) => JSON.stringify({ error: { code, message } });
   const broke = (error: unknown): never => {
     if (isDatabaseFailure(error)) {
@@ -388,17 +392,19 @@ export function recordGate(deps: {
               { depth: limits.callDepth },
             ),
           );
-        const value = await perform(
-          ctx,
-          () =>
-            request[0] === "search" && deps.searchRecords
-              ? deps.searchRecords(ctx)
-              : deps.records(ctx, quiet),
-          deps.tools,
-          request,
-          functions,
-          signal,
-        );
+        const { value } = await lastRead.ask(request, async (asked) => ({
+          value: await perform(
+            ctx,
+            () =>
+              request[0] === "search" && deps.searchRecords
+                ? deps.searchRecords(ctx)
+                : deps.records(ctx, quiet),
+            deps.tools,
+            asked as Request,
+            functions,
+            signal,
+          ),
+        }));
         // Every value it ever had in this run: a replaced key may still open the other service.
         if (request[0] === "getVariable" || request[0] === "setVariable")
           functions?.remember({ [request[1]]: value });

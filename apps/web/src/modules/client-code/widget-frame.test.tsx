@@ -124,7 +124,8 @@ describe("the interface of a widget", () => {
     const record = { id: "5", Papers: null, Company: "Example" };
     void sdk.crm.update?.("Leads", "5", { Papers: [], Note: "x" }, record);
     void sdk.crm.update?.("Leads", "5", { Note: "x" });
-    await waitFor(() => expect(sdk.got).toHaveLength(2));
+    void sdk.crm.update?.("Leads", "5", { Note: "x" }, null);
+    await waitFor(() => expect(sdk.got).toHaveLength(3));
     expect(sdk.got).toEqual([
       expect.objectContaining({
         request: [
@@ -133,6 +134,8 @@ describe("the interface of a widget", () => {
         ],
       }),
       expect.objectContaining({ request: ["update", "Leads", "5", { Note: "x" }] }),
+      // It means to write over whatever is there.
+      expect.objectContaining({ request: ["update", "Leads", "5", { Note: "x" }, { seen: null }] }),
     ]);
   });
 
@@ -243,6 +246,25 @@ describe("the frame of a widget", () => {
     expect(await screen.findByText("<img src=x>")).toBeTruthy();
     await send({ type: "close", changed: false });
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+  });
+
+  it("tells the server what the widget read of the fields it changes", async () => {
+    callAsPerson.mockResolvedValue({ value: { id: "5", Note: "a", Phone: "1" } });
+    await send({ type: "call", id: "1", request: ["get", "Leads", "5"] });
+    await waitFor(() => expect(received).toHaveLength(2));
+    const values = { Note: "b", City: "c" };
+    await send({ type: "call", id: "2", request: ["update", "Leads", "5", values] });
+    await waitFor(() => expect(received).toHaveLength(3));
+    await send({
+      type: "call",
+      id: "3",
+      request: ["update", "Leads", "5", values, { seen: null }],
+    });
+    await waitFor(() => expect(received).toHaveLength(4));
+    expect(callAsPerson.mock.calls.slice(1).map(([, , request]) => request[4])).toEqual([
+      { seen: { Note: "a" } },
+      { seen: null },
+    ]);
   });
 
   it("answers a call it cannot read and stays open", async () => {
