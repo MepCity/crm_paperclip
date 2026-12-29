@@ -3,11 +3,12 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { callAsPerson, fetchWidgetFrame } = vi.hoisted(() => ({
+const { callAsPerson, fetchWidgetFrame, fileAsPerson } = vi.hoisted(() => ({
   callAsPerson: vi.fn(),
   fetchWidgetFrame: vi.fn(),
+  fileAsPerson: vi.fn(),
 }));
-vi.mock("./api", () => ({ callAsPerson, fetchWidgetFrame }));
+vi.mock("./api", () => ({ callAsPerson, fetchWidgetFrame, fileAsPerson }));
 
 import { WidgetFrame, widgetReader } from "./widget-frame";
 
@@ -44,6 +45,38 @@ describe("what a widget sends", () => {
   });
 });
 
+describe("a file a widget sends", () => {
+  const upload = ["upload", "Leads", "Papers", { name: "a.pdf", type: "application/pdf" }];
+  const text = (request: unknown[], id = "1") => JSON.stringify({ type: "file", id, request });
+
+  it("comes beside the message that speaks of it, and nowhere else", () => {
+    const read = widgetReader();
+    const bytes = new ArrayBuffer(3);
+    expect(read([text(upload), bytes])).toMatchObject({ request: upload, bytes });
+    // One over the limit stays where it is; the page answers why.
+    expect(read(text(upload))).toEqual({ type: "file", id: "1", request: upload });
+    for (const bad of [
+      [text(["get", "Leads", "5", "f"]), bytes],
+      [JSON.stringify({ type: "resize", height: 200 }), bytes],
+      [text(upload), "bytes"],
+      [text(upload), bytes, bytes],
+      [text(["remove", "Leads", "5", "f"])],
+    ])
+      expect(read(bad)).toBeNull();
+  });
+
+  it("is weighed over ten seconds", () => {
+    let now = 0;
+    const read = widgetReader(() => now);
+    const half = () => [text(upload), new ArrayBuffer(CLIENT_CODE_LIMITS.fileBytesAtOnce / 2)];
+    expect(read(half())).not.toBeNull();
+    expect(read(half())).not.toBeNull();
+    expect(read([text(upload), new ArrayBuffer(1)])).toBeNull();
+    now = 10_001;
+    expect(read(half())).not.toBeNull();
+  });
+});
+
 describe("the frame of a widget", () => {
   let port: MessagePort | undefined;
   let inside: HTMLIFrameElement;
@@ -63,7 +96,9 @@ describe("the frame of a widget", () => {
     callAsPerson.mockResolvedValue({ value: 7 });
     const post = vi.fn((_text: string, _origin: string, ports: MessagePort[]) => {
       port = ports[0];
-      port?.addEventListener("message", ({ data }) => received.push(JSON.parse(data)));
+      port?.addEventListener("message", ({ data }) =>
+        received.push(JSON.parse(Array.isArray(data) ? data[0] : data)),
+      );
       port?.start();
     });
     vi.spyOn(HTMLIFrameElement.prototype, "contentWindow", "get").mockReturnValue({
@@ -128,6 +163,34 @@ describe("the frame of a widget", () => {
     expect(await screen.findByText("<img src=x>")).toBeTruthy();
     await send({ type: "close", changed: false });
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+  });
+
+  it("hands files over with the rights of the person and the answer back", async () => {
+    const request = ["attach", "Leads", "5", { name: "a.pdf", type: "application/pdf" }];
+    const answers: unknown[] = [];
+    port?.addEventListener("message", ({ data }) => answers.push(data));
+    fileAsPerson.mockResolvedValueOnce([{ value: { id: "9" } }]);
+    await act(async () =>
+      port?.postMessage([JSON.stringify({ type: "file", id: "1", request }), new ArrayBuffer(3)]),
+    );
+    await waitFor(() => expect(answers).toEqual([JSON.stringify({ id: "1", value: { id: "9" } })]));
+    const [org, widget, asked, bytes, texts] = fileAsPerson.mock.calls[0] ?? [];
+    expect([org, widget, asked, bytes.byteLength]).toEqual(["acme", "w1", request, 3]);
+    expect(texts.size).toContain("20 MB");
+    // A file that is read comes back beside its name.
+    fileAsPerson.mockResolvedValueOnce([{ value: { name: "a.pdf" } }, new ArrayBuffer(5)]);
+    await send({ type: "file", id: "2", request: ["get", "Leads", "5", "9"] });
+    await waitFor(() => expect(answers).toHaveLength(2));
+    expect(answers[1]).toEqual([
+      JSON.stringify({ id: "2", value: { name: "a.pdf" } }),
+      expect.objectContaining({ byteLength: 5 }),
+    ]);
+  });
+
+  it("stays open when it says that records have changed", async () => {
+    await send({ type: "close", changed: true });
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    expect(fetchWidgetFrame).toHaveBeenCalledOnce();
   });
 
   it("closes the channel when the rules are broken", async () => {

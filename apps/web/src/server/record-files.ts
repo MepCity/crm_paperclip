@@ -4,7 +4,7 @@ import {
   uploadedRecordFiles,
   uploadRecordFile,
 } from "@crm/core/attachments";
-import { NotFoundError, ValidationError } from "@crm/core/errors";
+import { errorText, NotFoundError, ValidationError } from "@crm/core/errors";
 import {
   type FieldDefinition,
   isFileField,
@@ -49,7 +49,10 @@ export async function uploadForField(
 ): Promise<RecordFile> {
   const { fields } = await getRecordService(ctx).getModule(module);
   const field = fileField(fields, path);
-  if (!field) throw new ValidationError({ field: ["Name an image or file field."] });
+  if (!field) {
+    const message = errorText("uploadField", "Name an image or file field.");
+    throw new ValidationError({ field: [message] }, message);
+  }
   const { size, ...upload } = readUpload(request);
   return acceptUpload(MAX_FIELD_FILE_BYTES, () =>
     uploadRecordFile(ctx, blobs(), { ...upload, expectedBytes: size }, isImageField(field)),

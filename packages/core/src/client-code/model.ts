@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_FIELD_FILE_BYTES } from "../records/files";
 
 /** Shared with the browser (ADR 0034). */
 export const CLIENT_CODE_LIMITS = {
@@ -18,6 +19,11 @@ export const CLIENT_CODE_LIMITS = {
   questions: 5,
   /** Record requests of one person in a minute, checked by the server. */
   callsPerMinute: 120,
+  /** One file a widget sends or reads, and all it sends in ten seconds. */
+  fileBytes: MAX_FIELD_FILE_BYTES,
+  fileBytesAtOnce: 100_000_000,
+  /** Files the widgets of one person send or read in a minute, checked by the server. */
+  filesPerMinute: 30,
   textLength: 1_000,
   resources: 200,
   resourceBytes: 5 * 1024 ** 2,

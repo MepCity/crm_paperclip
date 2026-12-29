@@ -1,6 +1,7 @@
 import {
   getSession,
   listMembers,
+  type OrgContext,
   parseEnv,
   requireOrgContext,
   storedNames,
@@ -30,6 +31,46 @@ import { type AttachmentParams, handleAttachmentRequest } from "./http";
 const blobs = new LocalDiskBlobStore();
 const batches = createUploadBatchRegistry();
 
+/** One attachment request of a person whose organization is known: their profile, then the work. */
+export async function answerAttachment(
+  ctx: OrgContext,
+  params: AttachmentParams,
+  request: Request,
+): Promise<Response> {
+  const method = request.method.toUpperCase();
+  assertRoutePermission(
+    await getAccessSnapshot(ctx),
+    {
+      allOf: [
+        {
+          feature: "attachments",
+          action: method === "GET" ? "view" : method === "DELETE" ? "delete" : "create",
+        },
+        { module: "$module", action: "view" },
+      ],
+    },
+    { params: params as unknown as Record<string, string>, method },
+  );
+  // The lifecycle answers synchronously, so the store must be open before it is built.
+  await openRecordStore(ctx);
+  return handleAttachmentRequest(
+    {
+      ctx,
+      records: getRecordService(ctx),
+      lifecycle: createFixtureAttachmentLifecycle(ctx),
+      blobs,
+      batches,
+      memberNames: () => userNameMap(fromProgram(request) ? storedNames(ctx) : ctx),
+      sourceMemberIds: async () => new Set((await listMembers(ctx)).map(({ userId }) => userId)),
+      sourceRecords: () => getRecordService(ctx, { source: "import", automation: false }),
+      readDocument: (id) => getDocumentStore(ctx).readContent(id),
+      errorLocalizer: async () => errorLocalizer(await errorLanguage(ctx.userId)),
+    },
+    params,
+    request,
+  );
+}
+
 /** Same gate order as `apiRoute` (origin, session, organization header), but the handler owns the Response. */
 export function attachmentRoute() {
   return async (
@@ -52,40 +93,7 @@ export function attachmentRoute() {
           organization: [errorText("organizationHeader", "An organization header is required.")],
         });
       const ctx = await requireOrgContext(request.headers, orgSlug);
-      const params = (await context.params) as AttachmentParams;
-      const method = request.method.toUpperCase();
-      assertRoutePermission(
-        await getAccessSnapshot(ctx),
-        {
-          allOf: [
-            {
-              feature: "attachments",
-              action: method === "GET" ? "view" : method === "DELETE" ? "delete" : "create",
-            },
-            { module: "$module", action: "view" },
-          ],
-        },
-        { params: params as unknown as Record<string, string>, method },
-      );
-      // The lifecycle answers synchronously, so the store must be open before it is built.
-      await openRecordStore(ctx);
-      return await handleAttachmentRequest(
-        {
-          ctx,
-          records: getRecordService(ctx),
-          lifecycle: createFixtureAttachmentLifecycle(ctx),
-          blobs,
-          batches,
-          memberNames: () => userNameMap(fromProgram(request) ? storedNames(ctx) : ctx),
-          sourceMemberIds: async () =>
-            new Set((await listMembers(ctx)).map(({ userId }) => userId)),
-          sourceRecords: () => getRecordService(ctx, { source: "import", automation: false }),
-          readDocument: (id) => getDocumentStore(ctx).readContent(id),
-          errorLocalizer: async () => errorLocalizer(await errorLanguage(userId)),
-        },
-        params,
-        request,
-      );
+      return await answerAttachment(ctx, (await context.params) as AttachmentParams, request);
     } catch (error) {
       if (!isAppError(error)) console.error("Unexpected API error", error);
       const encoded = encodeError(error, errorLocalizer(await errorLanguage(userId)));

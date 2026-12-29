@@ -57,6 +57,7 @@ export {
   IMAGE_TYPES,
   isFileField,
   isImageField,
+  isRecordFileId,
   MAX_FIELD_FILE_BYTES,
   MAX_FIELD_IMAGES,
   maxFilesOf,

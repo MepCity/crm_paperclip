@@ -10,6 +10,8 @@ import {
   uploadedRecordFiles,
   uploadRecordFile,
 } from "@crm/core/attachments";
+import { setClientCodeEnabled } from "@crm/core/client-code";
+import { CLIENT_CODE_LIMITS } from "@crm/core/client-code/model";
 import { addTestFields, everyField, fieldBase } from "@crm/core/customization/test-fields";
 import type { RecordFile } from "@crm/core/records";
 import { createFixtureRecycleBinService } from "@crm/core/records/fixture";
@@ -20,15 +22,17 @@ import { newButton, newScreen, newSection } from "@crm/core/wizards";
 import { closeDb, createDb, type Database, sql } from "@crm/db";
 import { createRecordStoreRepository } from "@crm/db/record-store";
 import { createTenantDatabase } from "@crm/db/tenancy";
-import { afterAll, beforeAll, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   POST as ADD_ATTACHMENT,
   GET as LIST_ATTACHMENTS,
 } from "@/app/crm/v2.2/[module]/[recordId]/Attachments/route";
 import { GET } from "@/app/crm/v2.2/[module]/[recordId]/files/[fileId]/route";
 import { POST } from "@/app/crm/v2.2/[module]/actions/upload_file/route";
+import { GET as WIDGET_READS, POST as WIDGET_SENDS } from "@/app/crm/v2.2/client_code/files/route";
 import { GET as GET_OF_DRAFT } from "@/app/crm/v2.2/wizards/drafts/[draftId]/files/[fileId]/route";
 import { assertTransferPermission } from "@/lib/api/transfer-permission";
+import { answerCall, getWidgets } from "@/lib/client-code";
 import { getRecordHistoryService, getRecordService } from "@/lib/records";
 import { getWizards, saveWizardDraft, submitWizard } from "./wizards";
 
@@ -407,4 +411,123 @@ it("validates attachment source members in the route's organization", async () =
     perPage: 20,
   });
   expect(events.find(({ kind }) => kind === "attachment_added")?.actor.id).toBe(org.ctx.userId);
+});
+
+describe("a file of a widget", () => {
+  let widget: string;
+  let own: Awaited<ReturnType<typeof createTestOrganization>>;
+  let guest: Awaited<ReturnType<typeof addAccessTestMember>>;
+  beforeAll(async () => {
+    own = await createTestOrganization();
+    guest = await addAccessTestMember(own.ctx, { profile: "standard" });
+    await addTestFields(
+      own.ctx,
+      "Leads",
+      everyField.filter((field) => field.upload),
+    );
+    await setClientCodeEnabled(own.ctx, true);
+    ({ id: widget } = await getWidgets().create(own.ctx, {
+      ...{ name: "Papers", description: "", type: "web_tab", module: null },
+      ...{ hosting: "external", page: "https://example.com/papers", hosts: [] },
+    }));
+  });
+
+  const address = (more: Record<string, string>) =>
+    `${origin}/crm/v2.2/client_code/files?${new URLSearchParams({ widget, module: "Leads", ...more })}`;
+  const signedIn = (as: As) => {
+    const headers = headersOf(as);
+    headers.set("X-CRM-ORG", own.ctx.orgSlug);
+    return headers;
+  };
+  const put = async (as: As, name: string, body: string, field = "Papers") => {
+    const headers = signedIn(as);
+    headers.set("X-File-Name", encodeURIComponent(name));
+    const response = await WIDGET_SENDS(
+      new Request(address({ field }), { method: "POST", headers, body: new Blob([body]) }),
+      {},
+    );
+    const answer = await response.json();
+    return { status: response.status, body: answer, file: answer.data?.[0] as RecordFile };
+  };
+  const attach = async (as: As, record: string, name: string, body: string) => {
+    const form = new FormData();
+    form.set("file", new File([body], name));
+    const response = await WIDGET_SENDS(
+      new Request(address({ record }), { method: "POST", headers: signedIn(as), body: form }),
+      {},
+    );
+    return { status: response.status, body: await response.json() };
+  };
+  const get = (as: As, record: string, file: string) =>
+    WIDGET_READS(new Request(address({ record, file }), { headers: signedIn(as) }), {});
+  const call = (...request: unknown[]) =>
+    answerCall(own.ctx, { source: { kind: "widget", id: widget }, request }) as Promise<{
+      value?: { Papers?: RecordFile[] };
+      error?: { message: string; fields?: Record<string, string[]> };
+    }>;
+
+  it("joins the files a field holds already, up to the number the field takes", async () => {
+    const max = everyField.find(({ apiName }) => apiName === "Papers")?.upload?.maxFiles ?? 0;
+    expect(max).toBeGreaterThan(1);
+    const first = (await put(own.admin, "first.pdf", PDF)).file;
+    const { id } = await getRecordService(own.ctx).create("Leads", lead({ Papers: [first] }));
+    for (let count = 2; count <= max; count++) {
+      const held = (await call("get", "Leads", id)).value?.Papers ?? [];
+      const { file } = await put(own.admin, `${count}.pdf`, PDF);
+      const saved = await call("update", "Leads", id, { Papers: [...held, file] });
+      expect(saved.value?.Papers).toEqual([...held, file]);
+    }
+    const held = (await call("get", "Leads", id)).value?.Papers ?? [];
+    expect(held).toHaveLength(max);
+    expect(held[0]).toEqual(first);
+    const { file } = await put(own.admin, "over.pdf", PDF);
+    const refused = await call("update", "Leads", id, { Papers: [...held, file] });
+    expect(refused.error?.fields?.Papers).toEqual([`At most ${max} files are possible.`]);
+    expect((await call("get", "Leads", id)).value?.Papers).toEqual(held);
+    const response = await get(own.admin, id, first.id);
+    expect(await response.text()).toBe(PDF);
+  });
+
+  it("goes to the attachments and is read from there", async () => {
+    const { id } = await getRecordService(own.ctx).create("Leads", lead({}));
+    const { status, body } = await attach(own.admin, id, "Şartname.pdf", PDF);
+    expect(status).toBe(201);
+    const response = await get(own.admin, id, body.data[0].details.id);
+    expect(response.headers.get("Content-Disposition")).toContain("%C5%9Eartname.pdf");
+    expect(await response.text()).toBe(PDF);
+    expect((await attach(own.admin, id, "page.html", "<script>")).status).toBe(415);
+  });
+
+  it("is refused where the person or the rules of files refuse it", async () => {
+    expect((await put(own.admin, "a.exe", "MZ")).body.message).toBe(
+      "This file type is not allowed.",
+    );
+    expect((await put(own.admin, "a.pdf", "text")).status).toBe(400);
+    expect((await put(own.admin, "a.pdf", PDF, "Company")).status).toBe(400);
+    const { file } = await put(own.admin, "secret.pdf", PDF);
+    const { id } = await getRecordService(own.ctx).create("Leads", lead({ Papers: [file] }));
+    await putModuleDefaults(own.ctx, { defaults: [{ module: "Leads", level: "private" }] });
+    expect((await get(guest, id, file.id)).status).toBe(404);
+    expect((await attach(guest, id, "a.pdf", PDF)).status).toBe(404);
+    await putModuleDefaults(own.ctx, { defaults: [{ module: "Leads", level: "public_read" }] });
+    expect((await get(guest, id, file.id)).status).toBe(200);
+    const standard = (await listProfiles(own.ctx)).find((profile) => profile.kind === "standard");
+    await putFieldPermissions(own.ctx, {
+      ...{ profileId: standard?.id ?? "", module: "Leads" },
+      fields: [{ field: "Papers", access: "hidden" }],
+    });
+    expect((await get(guest, id, file.id)).status).toBe(404);
+    expect((await put(guest, "a.pdf", PDF)).status).toBe(400);
+  });
+
+  it("is counted, and ends with the switch", async () => {
+    const other = await addAccessTestMember(own.ctx, { profile: "administrator" });
+    for (let count = 0; count < CLIENT_CODE_LIMITS.filesPerMinute; count++)
+      expect((await get(other, "1", "none")).status).toBe(404);
+    expect((await get(other, "1", "none")).status).toBe(403);
+    await setClientCodeEnabled(own.ctx, false);
+    expect((await put(guest, "a.pdf", PDF)).body.message).toBe(
+      "This script or widget has been switched off.",
+    );
+  });
 });

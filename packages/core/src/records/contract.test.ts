@@ -107,6 +107,7 @@ describe("record port type boundary", () => {
       "isJsonObject",
       "isMultiLookup",
       "isPicklistHistoryModule",
+      "isRecordFileId",
       "isSubform",
       "isSystemFieldId",
       "isSystemGiven",

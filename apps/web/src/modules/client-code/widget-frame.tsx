@@ -9,7 +9,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
-import { callAsPerson, fetchWidgetFrame } from "./api";
+import { callAsPerson, fetchWidgetFrame, fileAsPerson } from "./api";
 import { widgetShell } from "./widget-shell";
 
 const TONES = ["info", "success", "warning", "danger"] as const;
@@ -18,11 +18,25 @@ const WINDOW_MS = 10_000;
 /** Requests of one widget the server has not answered yet. */
 const OPEN_CALLS = 20;
 
+const name = z.string().min(1).max(100);
 const messageSchema = z.discriminatedUnion("type", [
   z.strictObject({
     type: z.literal("call"),
     id: z.string().min(1).max(40),
     request: z.array(z.unknown()).min(1).max(4),
+  }),
+  z.strictObject({
+    type: z.literal("file"),
+    id: z.string().min(1).max(40),
+    request: z.union([
+      z.tuple([
+        z.enum(["attach", "upload"]),
+        name,
+        name,
+        z.strictObject({ name: z.string().min(1).max(255), type: z.string().max(200) }),
+      ]),
+      z.tuple([z.literal("get"), name, name, name]),
+    ]),
   }),
   z.strictObject({
     type: z.literal("message"),
@@ -38,23 +52,39 @@ const messageSchema = z.discriminatedUnion("type", [
       .refine((values) => Object.keys(values).length <= 50),
   }),
 ]);
-export type WidgetMessage = z.infer<typeof messageSchema>;
+export type WidgetMessage = z.infer<typeof messageSchema> & { bytes?: ArrayBuffer };
 
-/** Reads what a widget sends; null for the first message that breaks the rules. */
+/** What came through a channel may have been made in another realm; a copy cannot carry a false tag. */
+const isBuffer = (value: unknown): value is ArrayBuffer =>
+  Object.prototype.toString.call(value) === "[object ArrayBuffer]";
+
+/**
+ * Reads what a widget sends: a text, or a text and the bytes of the file it speaks of. Null for the
+ * first message that breaks the rules.
+ */
 export function widgetReader(now: () => number = () => performance.now()) {
-  let arrivals: number[] = [];
+  let arrivals: { at: number; size: number }[] = [];
   return (data: unknown): WidgetMessage | null => {
     const at = now();
-    arrivals = arrivals.filter((one) => at - one < WINDOW_MS);
-    arrivals.push(at);
+    const [text, bytes, ...more]: unknown[] = Array.isArray(data) ? data : [data];
+    const file = isBuffer(bytes) ? bytes : undefined;
+    arrivals = arrivals.filter((one) => at - one.at < WINDOW_MS);
+    arrivals.push({ at, size: file?.byteLength ?? 0 });
     if (
       arrivals.length > CLIENT_CODE_LIMITS.messages ||
-      typeof data !== "string" ||
-      data.length > CLIENT_CODE_LIMITS.messageLength
+      arrivals.reduce((sum, { size }) => sum + size, 0) > CLIENT_CODE_LIMITS.fileBytesAtOnce ||
+      typeof text !== "string" ||
+      text.length > CLIENT_CODE_LIMITS.messageLength ||
+      bytes !== file ||
+      more.length
     )
       return null;
     try {
-      return messageSchema.safeParse(JSON.parse(data)).data ?? null;
+      const message = messageSchema.safeParse(JSON.parse(text)).data;
+      if (!message || !file) return message ?? null;
+      return message.type === "file" && message.request[0] !== "get"
+        ? { ...message, bytes: file }
+        : null;
     } catch {
       return null;
     }
@@ -139,13 +169,18 @@ export function WidgetFrame({
     port.current = port1;
     const read = widgetReader();
     let open = 0;
-    const answer = (body: object) =>
-      port.current === port1 && port1.postMessage(JSON.stringify(body));
+    const answer = (body: object, bytes?: ArrayBuffer) => {
+      if (port.current !== port1) return;
+      const text = JSON.stringify(body);
+      if (bytes) port1.postMessage([text, bytes], [bytes]);
+      else port1.postMessage(text);
+    };
     port1.onmessage = ({ data }) => {
       const message = read(data);
       if (!message) return cut("clientCode.widgets.flood");
       switch (message.type) {
-        case "call": {
+        case "call":
+        case "file": {
           const { id } = message;
           if (open >= OPEN_CALLS)
             return answer({
@@ -153,12 +188,22 @@ export function WidgetFrame({
               error: { code: "busy", message: t("clientCode.texts.calls") },
             });
           open++;
-          void callAsPerson(orgSlug, { kind: "widget", id: widgetId }, message.request).then(
-            (result) => {
-              open--;
-              answer({ id, ...result });
-            },
-          );
+          const asked =
+            message.type === "call"
+              ? callAsPerson(orgSlug, { kind: "widget", id: widgetId }, message.request).then(
+                  (result) => [result] as const,
+                )
+              : fileAsPerson(orgSlug, widgetId, message.request, message.bytes, {
+                  size: t("recordUi.files.tooLarge", {
+                    max: CLIENT_CODE_LIMITS.fileBytes / 1_000_000,
+                  }),
+                  type: t("recordUi.attachments.unsupportedType"),
+                  failed: t("recordUi.files.failed"),
+                });
+          void asked.then(([result, bytes]) => {
+            open--;
+            answer({ id, ...result }, bytes);
+          });
           return;
         }
         case "message":
@@ -178,7 +223,11 @@ export function WidgetFrame({
           if (place.kind === "blueprint") actions.current.onFormValues?.(message.values);
           return;
         case "close":
-          if (message.changed) void queryClient.invalidateQueries();
+          // The widget stays as it is: a new address would open it once more.
+          if (message.changed)
+            void queryClient.invalidateQueries({
+              predicate: ({ queryKey }) => queryKey[0] !== "widget-frame",
+            });
           actions.current.onClose?.();
       }
     };

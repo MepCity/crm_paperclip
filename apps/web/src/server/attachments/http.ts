@@ -368,7 +368,11 @@ async function upload(deps: AttachmentDeps, params: AttachmentParams, request: R
   const upload = {
     name: source.name,
     size: source.size,
-    type: source instanceof File ? source.type : source.mediaType,
+    // What a browser sends for a file whose type it does not know; the extension decides then.
+    type:
+      source instanceof File
+        ? source.type.replace(/^application\/octet-stream$/, "")
+        : source.mediaType,
     stream: () => (source instanceof File ? source.stream() : source.body),
   };
   if (upload.size > budget.maxBytes) return error(413, "LIMIT_EXCEEDED", "The file is too large.");

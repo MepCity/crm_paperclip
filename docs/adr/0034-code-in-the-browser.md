@@ -115,9 +115,38 @@ host name it loses that as well, and an address of this CRM is refused. The dial
 runs the site can read what the people who open the widget can read.
 
 **The interface** is one channel, handed over once when the frame has loaded. A frame that goes to
-another page loses it. A widget can read what it is shown on, ask for records as above, ask for its
-height, show a message and close its window. The same limits apply, and
+another page loses it. A widget can read what it is shown on, ask for records as above, add and read
+files, ask for its height, show a message and close its window. The same limits apply, and
 twenty requests may wait at once; breaking the rules closes the channel and the page shows why.
+
+| Call | Does |
+| --- | --- |
+| `await crm.page` | what the widget is shown on |
+| `crm.get`, `crm.search`, `crm.create`, `crm.update` | records, as above |
+| `crm.attachFile(module, id, file)` | adds a file to the attachments of a record; gives `{ id, name, size }` |
+| `crm.uploadFile(module, field, file)` | uploads a file for a file or image field; gives what `create` and `update` take in its list |
+| `crm.getFile(module, id, fileId)` | a `File`: one that a field of the record holds, or one of its attachments |
+| `crm.message(text, tone)`, `crm.resize(height)` | a message on the page; the height of the frame |
+| `crm.close(changed)` | closes the window; `true` makes the page read its records again |
+
+What is refused rejects with a `CrmError`: a sentence in the language of the person, a `code` and,
+where there are any, `fields`.
+
+**Files.** `update` replaces the value of a field, so a widget that adds a file names the ones that
+are there as well: `{ Papers: [...record.Papers ?? [], await crm.uploadFile("Leads", "Papers", file)] }`.
+More files than the field takes are refused, and the field stays as it was. An uploaded file that no
+record names within a day is deleted, like one of a form that was never saved.
+
+The bytes come beside the text of a message as an `ArrayBuffer` that changes hands. The frame still
+has no network, origin or cookies: our page sends the file on. The server does it with the same
+services as an upload by hand, with the rights of the person, the rules for types and content, the
+storage and the history, and reads as for every other way out to somebody else's code (ADR 0042).
+
+| Limit of files | Value |
+| --- | --- |
+| One file, sent or read; above it the call is refused | 20 MB |
+| Bytes a widget sends in 10 s; above it the channel closes | 100 MB |
+| Files of one person per minute, checked by the server | 30 |
 
 **Places.** A widget has one type: web tab, card on the record page, button on the record page, or
 card on the home page. The two on the record page name their module. A widget a web tab shows cannot
