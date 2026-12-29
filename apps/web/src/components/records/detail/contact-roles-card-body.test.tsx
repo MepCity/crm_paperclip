@@ -1,5 +1,6 @@
 import type { RecordData } from "@crm/core/records";
 import { cleanup, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { render } from "@/test/render";
 import { ContactRolesCardBody } from "./contact-roles-card-body";
@@ -16,6 +17,21 @@ vi.mock("@/lib/api/client/value-text", () => ({
   useValueText: () => (_field: string, value: unknown) => (typeof value === "string" ? value : ""),
 }));
 vi.mock("@/lib/api/client/hooks", () => ({
+  useModule: (module: string) => ({
+    data: {
+      fields: (module === "Contact_Roles"
+        ? [
+            ["Contact", "lookup"],
+            ["Contact_Role", "text"],
+          ]
+        : [
+            ["Account_Name", "lookup"],
+            ["Phone", "phone"],
+            ["Email", "email"],
+          ]
+      ).map(([apiName, dataType]) => ({ apiName, label: apiName, dataType })),
+    },
+  }),
   useViews: () => ({ data: [{ id: "all", isDefault: true }], isLoading: false, isError: false }),
   useRecordList: (module: string, query: unknown, options: unknown) => {
     state.calls.push({ module, query, options });
@@ -130,4 +146,20 @@ test("keeps a missing role blank and preserves a contact link without enrichment
   render(<ContactRolesCardBody {...props} />);
   expect(screen.getByRole("link", { name: "c1" }).getAttribute("href")).toBe("/contacts/c1");
   expect(screen.getAllByRole("cell").at(-1)?.textContent).toBe("");
+});
+
+test.each([
+  ["Contact Name", "Contact"],
+  ["Account Name", "Contact.Account_Name"],
+  ["Phone", "Contact.Phone"],
+  ["Email", "Contact.Email"],
+  ["Role Name", "Contact_Role"],
+])("asks for the order of the column %s", async (label, field) => {
+  const user = userEvent.setup();
+  render(<ContactRolesCardBody {...props} />);
+  await user.click(screen.getByRole("button", { name: `${label} column options` }));
+  await user.click(await screen.findByRole("menuitem", { name: "Desc" }));
+  expect(state.calls.filter((call) => call.module === "Contact_Roles").at(-1)?.query).toMatchObject(
+    { page: 1, sort: { field, order: "desc" } },
+  );
 });

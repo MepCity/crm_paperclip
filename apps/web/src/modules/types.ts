@@ -91,8 +91,6 @@ export interface RelatedListBodyContext {
 }
 
 export interface RelatedListDefinition {
-  /** Listed module for a card made by a lookup. Standard cards use the shared catalogue. */
-  columnModule?: ModuleApiName;
   /** Storage key when the screen ID is shared with a case-distinct lookup. */
   columnKey?: string;
   /**

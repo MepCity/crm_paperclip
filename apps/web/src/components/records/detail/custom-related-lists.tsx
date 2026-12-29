@@ -51,7 +51,6 @@ export function useCustomRelatedLists(
       return [
         {
           id,
-          columnModule: module,
           title: several ? `${plural} (${label})` : plural,
           moduleKey: "P3",
           order: FIRST_ORDER + index,

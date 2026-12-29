@@ -197,6 +197,7 @@ export function ConnectedRecordsCard({
           </table>
           <RelatedListPager
             page={page}
+            loading={connections.isPlaceholderData}
             count={rows.length}
             moreRecords={connections.data?.moreRecords}
             onPageChange={setPage}

@@ -346,6 +346,11 @@ export class InMemoryCustomizationAdapter implements CustomizationPort {
     return this.storage.modules(orgId);
   }
 
+  /** What the organization changed, by module. */
+  customizations(orgId: string): ReadonlyMap<string, StoredCustomization> {
+    return this.storage.modules(orgId);
+  }
+
   async readEffective(orgId: string, module: string): Promise<EffectiveModuleDefinition> {
     if (this.storage.open) await this.storage.open(orgId);
     return this.readEffectiveSync(orgId, module);
@@ -700,6 +705,9 @@ export class InMemoryCustomizationAdapter implements CustomizationPort {
         : {}),
       ...(patch.pipelines !== undefined ? { pipelines: patch.pipelines } : {}),
     };
+    // A version from before there were orders refuses the name, even with nothing under it.
+    if (candidate.relatedListSorts && !Object.keys(candidate.relatedListSorts).length)
+      delete candidate.relatedListSorts;
     const replaced = patch.replaceValues ?? {};
     if (candidate.fieldDependencies && patch.replaceValues)
       candidate.fieldDependencies = candidate.fieldDependencies.map((dependency) =>

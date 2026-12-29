@@ -23,6 +23,7 @@ import {
   useRecord,
   useRecordList,
   useUserNames,
+  useView,
   useViews,
 } from "@/lib/api/client/hooks";
 import { useFormat } from "@/lib/format-context";
@@ -30,7 +31,7 @@ import { recordFormat } from "@/lib/records/record-format";
 import { UiText } from "@/lib/records/ui-text";
 
 import { PrintedRelatedHeading } from "./printed-related-heading";
-import { RelatedColumnHeader, useRelatedListSort } from "./related-list-sort";
+import { RelatedColumnHeader, RelatedSortProblem, useRelatedListSort } from "./related-list-sort";
 
 export interface DealStageHistoryCardBodyProps {
   dealId: RecordId;
@@ -71,9 +72,11 @@ export function PicklistHistoryCardBody({
   const viewsQuery = useViews(module);
   const view = viewsQuery.data?.find((candidate) => candidate.isDefault);
   const defaultViewId = view?.id ?? (stage ? "all-deal-history" : "all-picklist-history");
+  // Its headings are marked with the order that the list has by itself.
+  const ownOrder = useView(module, defaultViewId, { enabled: !stage && Boolean(view) }).data?.sort;
   const [page, setPage] = useState(1);
   const perPage = useRelatedListPageSize();
-  const order = useRelatedListSort(module, () => setPage(1));
+  const order = useRelatedListSort(module, () => setPage(1), ownOrder);
   const { field: sortField, order: sortOrder } = order.sort ?? {};
   const filter = useMemo<Criteria>(
     () => ({ field: parentField, comparator: "equal", value: parentId }),
@@ -136,6 +139,8 @@ export function PicklistHistoryCardBody({
                 field={field}
                 label={fieldLabels.getFieldLabel(stage ? "Stage_History" : parentModule, field)}
                 order={order}
+                // The reference CRM offers no order on the stage history of a deal.
+                sortable={!stage}
                 className="px-2 py-2 font-semibold text-text-strong"
               />
             ))}
@@ -168,8 +173,10 @@ export function PicklistHistoryCardBody({
           ))}
         </tbody>
       </table>
+      <RelatedSortProblem order={order} />
       <RelatedListPager
         page={page}
+        loading={list.isPlaceholderData}
         count={rows.length}
         moreRecords={list.data?.moreRecords}
         onPageChange={setPage}

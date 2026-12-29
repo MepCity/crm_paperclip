@@ -192,6 +192,14 @@ metadata leaves the order out for a reader who may not see the field or sees onl
 after the field is deleted; the list then has the order of its default view. Renaming a field
 renames it in saved orders too.
 
+A list belongs to its relation: any module with a lookup to the parent, any of the many-to-many
+relations and the history of a pick list can have saved columns and an order. Saving columns without
+the one that the list is sorted by takes the order away with it.
+
+A snapshot with a saved order cannot be read by a version of the application from before there were
+orders, because the schema refuses names it does not know. Taking the last order away removes the
+name, and such a version reads the snapshot again.
+
 ## Storage
 
 Snapshots and their audit entries (who, which command, which targets, when; never values) are part

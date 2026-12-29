@@ -1,5 +1,5 @@
 import type { RecordData } from "@crm/core/records";
-import { cleanup } from "@testing-library/react";
+import { cleanup, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { render } from "@/test/render";
 import { DealStageHistoryCardBody } from "./deal-stage-history-card-body";
@@ -20,6 +20,7 @@ vi.mock("@/lib/api/client/hooks", () => ({
     isError: false,
   }),
   useViews: () => ({ data: [], isLoading: false, isError: false, isSuccess: true }),
+  useView: () => ({ data: undefined }),
   useUserNames: () => ({}),
   useRecord: () => ({ data: undefined, isLoading: false, isError: false }),
   useRecordList: () => ({ data: { records: rows }, isLoading: false, isError: false }),
@@ -32,4 +33,13 @@ test("body cells never wrap their values", () => {
   const cells = document.querySelectorAll("tbody td");
   expect(cells.length).toBe(2);
   for (const cell of cells) expect(cell.className).toContain("whitespace-nowrap");
+});
+
+test("offers no order, as in the reference CRM", () => {
+  render(<DealStageHistoryCardBody dealId="deal-1" />);
+  expect(screen.getAllByRole("columnheader").map((header) => header.textContent)).toEqual([
+    "Stage",
+    "Amount",
+  ]);
+  expect(screen.queryByRole("button", { name: /column options/ })).toBeNull();
 });

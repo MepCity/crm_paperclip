@@ -97,8 +97,14 @@ it("shows a campaign's contacts even when a hundred leads were added later", asy
 
 it("goes a page back when the last row of a page is gone", async () => {
   const onPageChange = vi.fn();
-  const pager = (page: number, count: number) => (
-    <RelatedListPager page={page} count={count} moreRecords={false} onPageChange={onPageChange} />
+  const pager = (page: number, count: number, loading = false) => (
+    <RelatedListPager
+      page={page}
+      loading={loading}
+      count={count}
+      moreRecords={false}
+      onPageChange={onPageChange}
+    />
   );
   const { rerender } = render(pager(2, 1));
   expect(screen.getByText("11 - 11")).toBeTruthy();
@@ -107,4 +113,32 @@ it("goes a page back when the last row of a page is gone", async () => {
   expect(onPageChange).toHaveBeenCalledWith(1);
   rerender(pager(1, 0));
   expect(onPageChange).toHaveBeenCalledOnce();
+});
+
+it("tells the rows that are there while the next page loads, and waits for them", () => {
+  const onPageChange = vi.fn();
+  const pager = (page: number, count: number, loading: boolean) => (
+    <RelatedListPager
+      page={page}
+      loading={loading}
+      count={count}
+      moreRecords
+      onPageChange={onPageChange}
+    />
+  );
+  const disabled = () =>
+    ["Previous", "Next"].map((name) =>
+      screen.getByRole("button", { name }).hasAttribute("disabled"),
+    );
+  const { rerender } = render(pager(1, 10, false));
+  expect(disabled()).toEqual([true, false]);
+  rerender(pager(2, 10, true));
+  expect(screen.getByText("1 - 10")).toBeTruthy();
+  expect(disabled()).toEqual([true, true]);
+  rerender(pager(2, 4, false));
+  expect(screen.getByText("11 - 14")).toBeTruthy();
+  expect(disabled()).toEqual([false, false]);
+  // An empty answer that belongs to another page takes nobody back.
+  rerender(pager(3, 0, true));
+  expect(onPageChange).not.toHaveBeenCalled();
 });

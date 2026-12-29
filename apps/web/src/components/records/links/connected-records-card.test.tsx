@@ -2,6 +2,7 @@ import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { ApiProvider, type ClientRecordService } from "@/lib/api/client/provider";
+import { PrintContent } from "@/lib/records/print-content";
 import { render } from "@/test/render";
 import { ConnectedRecordsCard } from "./connected-records-card";
 
@@ -53,6 +54,42 @@ beforeEach(() => {
   });
 });
 afterEach(cleanup);
+
+test("prints all pages of the connected records, each once", async () => {
+  rows = Array.from({ length: 120 }, (_, index) => row(`d-${index}`, "Deals", null));
+  api.mockImplementation(async (_org, path: string) => {
+    const url = new URL(path, "http://test");
+    const [page, perPage] = ["page", "per_page"].map((name) => Number(url.searchParams.get(name)));
+    const from = ((page ?? 1) - 1) * (perPage ?? 1);
+    const records = rows.slice(from, from + (perPage ?? 1));
+    const result = {
+      records,
+      total: rows.length,
+      moreRecords: from + records.length < rows.length,
+    };
+    rows = [row(`new-${rows.length}`, "Deals", null), ...rows];
+    return result;
+  });
+  render(
+    <ApiProvider
+      orgSlug="org"
+      service={{ listUsers: async () => [] } as unknown as ClientRecordService}
+    >
+      <PrintContent.Provider value={true}>
+        <ConnectedRecordsCard
+          module="Contacts"
+          record={{ id: "c-1", fields: {} }}
+          title="Connected Records"
+          targetId="connected"
+          recordPath={(module, id) => `/${module}/${id}`}
+        />
+      </PrintContent.Provider>
+    </ApiProvider>,
+  );
+  await screen.findByText("Record d-119");
+  expect(screen.getAllByText(/^Record d-/)).toHaveLength(120);
+  expect(api).toHaveBeenCalledTimes(2);
+});
 
 const show = (access?: "read") =>
   render(

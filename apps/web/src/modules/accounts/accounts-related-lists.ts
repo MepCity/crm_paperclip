@@ -235,11 +235,10 @@ export function createAccountsRelatedLists(
     },
     {
       id: "contacts",
-      renderBody: ({ record, orgSlug, recordPath, definition }) =>
+      renderBody: ({ record, recordPath, definition }) =>
         record && !definition.tablePreviewRows?.length
           ? createElement(AccountContactsCardBody, {
               accountRecord: record,
-              orgSlug,
               contactRecordPath: (id) => recordPath("Contacts", id),
             })
           : undefined,

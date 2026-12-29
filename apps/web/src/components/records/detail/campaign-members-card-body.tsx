@@ -244,6 +244,7 @@ export function CampaignMembersCardBody({
       </table>
       <RelatedListPager
         page={page}
+        loading={membersQuery.isPlaceholderData}
         count={matchingMemberRows.length}
         moreRecords={membersQuery.data?.moreRecords}
         onPageChange={setPage}

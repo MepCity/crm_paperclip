@@ -4,6 +4,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "@/test/render";
 import { AccountMemberAccountsCardBody } from "./account-member-accounts-card-body";
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+
 const sampleFields: FieldDefinition[] = [
   {
     apiName: "Account_Name",

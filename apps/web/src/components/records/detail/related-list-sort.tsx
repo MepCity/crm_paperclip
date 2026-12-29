@@ -1,9 +1,9 @@
 "use client";
 
 import { isClosed } from "@crm/core/masking/model";
-import type { FieldDefinition, ModuleMetadata, SortSpec } from "@crm/core/records";
+import type { FieldDefinition, SortSpec } from "@crm/core/records";
 import { isSortable } from "@crm/core/records/sortable";
-import { QueryClientContext } from "@tanstack/react-query";
+import { type QueryClient, QueryClientContext } from "@tanstack/react-query";
 import { useContext, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
@@ -18,67 +18,119 @@ import { RelatedListColumnContext } from "./related-list-columns";
 export interface RelatedListOrder {
   /** Undefined for the order that the list has by itself. */
   sort: SortSpec | undefined;
+  /** What the rows are in: the choice, or the list's own order where the card tells it. */
+  shown: SortSpec | undefined;
   choose: (sort: SortSpec | null) => void;
-  /** The last choice could not be saved, and the list has the saved order again. */
-  failed: boolean;
+  /** Why the last choice was not saved; the list has the saved order again. */
+  problem: "stale" | "failed" | undefined;
 }
+
+/** The saves of one parent module, one after the other, whichever card they come from. */
+interface Saves {
+  last: Promise<void>;
+  /** The revision that a save of this page made out of another one. */
+  own: Map<string, string>;
+}
+const allSaves = new WeakMap<QueryClient, Map<string, Saves>>();
+function savesOf(client: QueryClient, parent: string): Saves {
+  const byParent = allSaves.get(client) ?? new Map<string, Saves>();
+  allSaves.set(client, byParent);
+  const saves = byParent.get(parent) ?? { last: Promise.resolve(), own: new Map() };
+  byParent.set(parent, saves);
+  return saves;
+}
+
+/** A choice that the data of the page does not have yet, or that nobody saves. */
+interface Choice {
+  /** Null takes the saved order away. */
+  sort: SortSpec | null;
+  /** The saved orders it stands before: the one it was made over and those on their way. */
+  over: readonly string[];
+  saving: boolean;
+}
+const NONE = "";
+const keyOf = (sort: SortSpec | null | undefined) => (sort ? `${sort.order} ${sort.field}` : NONE);
 
 /**
  * The order of a related list. Whoever sets up the page changes it for everybody; the choice of
- * others lasts as long as they look at the page.
+ * others lasts as long as they look at the page, and no longer than the saved order stays the same.
  */
-export function useRelatedListSort(module: string, onChange: () => void): RelatedListOrder {
+export function useRelatedListSort(
+  module: string,
+  onChange: () => void,
+  /** The order that the list has by itself, for a card whose heading marks it. */
+  usual?: SortSpec | null,
+): RelatedListOrder {
   const scope = useContext(RelatedListColumnContext);
   const queryClient = useContext(QueryClientContext);
   const records = useOptionalClientRecordService();
-  // Null takes the saved order away; undefined leaves it.
-  const [chosen, setChosen] = useState<SortSpec | null>();
-  const [failed, setFailed] = useState(false);
-  const queue = useRef<Promise<void>>(Promise.resolve());
+  const [choice, setChoice] = useState<Choice>();
+  const [problem, setProblem] = useState<RelatedListOrder["problem"]>();
   const latest = useRef(0);
-  const saved = scope?.module === module ? scope.metadata.relatedListSorts?.[scope.listId] : null;
-  const current = chosen === undefined ? saved : chosen;
+  const setting = scope?.metadata.relatedListSorts?.[scope.listId];
+  const saved = setting?.module === module ? setting : undefined;
+  const savedKey = keyOf(saved);
+  // Somebody else saved another order since, or the page has this one now.
+  const over =
+    choice &&
+    (!choice.over.includes(savedKey) || (!choice.saving && savedKey === keyOf(choice.sort)));
+  if (over) setChoice(undefined);
+  const current = choice && !over ? choice.sort : saved;
 
-  async function save(sort: SortSpec | null, turn: number) {
+  async function save(sort: SortSpec | null, turn: number, saves: Saves) {
     if (!queryClient || !scope?.metadata.revision || turn !== latest.current) return;
     const parent = scope.metadata.apiName;
-    const queryKey = apiKeys.module(scope.orgSlug, parent);
+    // The page of whoever chose, moved on only by what this page itself saved meanwhile.
     let { revision } = scope.metadata;
-    for (let attempt = 1; ; attempt += 1) {
-      revision =
-        queryClient.getQueryData<ModuleMetadata & { revision?: string }>(queryKey)?.revision ??
-        revision;
-      const result = await sendFieldCommand(scope.orgSlug, parent, "PATCH", "layouts", revision, {
-        type: "relatedList.sort",
-        listId: scope.listId,
-        module,
-        sort,
+    for (let next = saves.own.get(revision); next; next = saves.own.get(revision)) revision = next;
+    const result = await sendFieldCommand(scope.orgSlug, parent, "PATCH", "layouts", revision, {
+      type: "relatedList.sort",
+      listId: scope.listId,
+      module,
+      sort,
+    });
+    if (result.ok) {
+      saves.own.set(revision, result.revision);
+      // The same settings can have the same revision again; the newest leads nowhere further.
+      saves.own.delete(result.revision);
+    }
+    if (result.ok || result.stale) {
+      records?.invalidate?.(parent);
+      await queryClient.invalidateQueries({
+        queryKey: apiKeys.module(scope.orgSlug, parent),
+        exact: true,
       });
-      if (result.ok || result.stale) {
-        records?.invalidate?.(parent);
-        await queryClient.invalidateQueries({ queryKey, exact: true });
-      }
-      // Another change of the page does not touch the order: once more with what is there now.
-      if (!result.ok && result.stale && attempt === 1) continue;
-      if (turn === latest.current) {
-        // A saved choice stays, so that the list never falls back while the page takes it over.
-        setFailed(!result.ok);
-        if (!result.ok) setChosen(undefined);
-      }
+    }
+    if (result.ok) {
+      if (turn === latest.current) setChoice((before) => before && { ...before, saving: false });
       return;
     }
+    // What was chosen after this one was chosen without knowing what others did: it falls as well.
+    if (result.stale) latest.current += 1;
+    else if (turn !== latest.current) return;
+    setProblem(result.stale ? "stale" : "failed");
+    setChoice(undefined);
   }
 
+  const sort = current ? { field: current.field, order: current.order } : undefined;
   return {
-    sort: current ? { field: current.field, order: current.order } : undefined,
-    failed,
+    sort,
+    shown: sort ?? usual ?? undefined,
+    problem,
     choose(sort) {
       const turn = ++latest.current;
-      setChosen(sort);
-      setFailed(false);
+      const saves =
+        scope?.canSave && queryClient
+          ? savesOf(queryClient, `${scope.orgSlug} ${scope.metadata.apiName}`)
+          : undefined;
+      setChoice((before) => ({
+        sort,
+        over: [...(before?.over ?? []), savedKey, ...(saves ? [keyOf(sort)] : [])],
+        saving: Boolean(saves),
+      }));
+      setProblem(undefined);
       onChange();
-      if (scope?.canSave && scope.module === module)
-        queue.current = queue.current.then(() => save(sort, turn));
+      if (saves) saves.last = saves.last.then(() => save(sort, turn, saves));
     },
   };
 }
@@ -102,7 +154,7 @@ export function RelatedColumnHeader({
   const printing = usePrintContent();
   if (printing || !sortable || !isSortable(field) || isClosed(field))
     return <th className={className}>{label}</th>;
-  const own = order.sort?.field === field.apiName ? order.sort.order : undefined;
+  const own = order.shown?.field === field.apiName ? order.shown.order : undefined;
   const name = t("records.picker.columnOptions", { column: label });
   return (
     <th
@@ -153,7 +205,7 @@ export function RelatedColumnHeader({
                 {t("recordUi.list.desc")}
               </MenuItem>
             )}
-            {own ? (
+            {order.sort?.field === field.apiName ? (
               <MenuItem id="none" appearance="measured" textValue={t("records.list.clearSort")}>
                 <Icons.close aria-hidden="true" className={menuIcon} />
                 {t("records.list.clearSort")}
@@ -170,9 +222,9 @@ const menuIcon = "shrink-0 text-menu-icon h-(--size-menu-icon) w-(--size-menu-ic
 
 export function RelatedSortProblem({ order }: { order: RelatedListOrder }) {
   const t = useUiTranslations();
-  return order.failed ? (
+  return order.problem ? (
     <p role="alert" className="px-2 py-2 text-sm text-danger">
-      {t("common.error")}
+      {t(order.problem === "stale" ? "serverErrors.messages.recordsChanged" : "common.error")}
     </p>
   ) : null;
 }

@@ -82,7 +82,7 @@ export function LinkedRecordsCard({
   const columnNames = COLUMNS[related] ?? [
     ...new Set([nameField, ...(metadata.data?.businessCardFields.slice(0, 4) ?? []), "Owner"]),
   ];
-  const links = useRecordLinks(module, record.id, list, page, search.trim(), order.sort, printing);
+  const links = useRecordLinks(module, record.id, list, page, search.trim(), order.sort);
   const change = useChangeRecordLinks(module, record.id, list);
 
   // A product's lists belong to the other record, whose edit right the server checks per row; so
@@ -239,6 +239,7 @@ export function LinkedRecordsCard({
           <RelatedSortProblem order={order} />
           <RelatedListPager
             page={page}
+            loading={links.isPlaceholderData}
             count={rows.length}
             moreRecords={links.data?.moreRecords}
             onPageChange={setPage}

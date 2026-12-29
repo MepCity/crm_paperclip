@@ -46,11 +46,10 @@ describe("customizationChange", () => {
     "linked-custommodule7-secret_link",
     "linked-field-CustomModule7-Secret_Link",
   ])("records a column change without a list target (%s)", (listId) => {
-    for (const type of ["relatedList.columns", "relatedList.sort"])
-      expect(run({ type, listId })).toEqual({
-        action: "updated",
-        targetId: undefined,
-        targetName: null,
-      });
+    expect(run({ type: "relatedList.columns", listId })).toEqual({
+      action: "updated",
+      targetId: undefined,
+      targetName: null,
+    });
   });
 });

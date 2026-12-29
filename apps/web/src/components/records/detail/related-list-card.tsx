@@ -40,7 +40,7 @@ import {
 } from "@/modules/activity-add-new";
 import { ButtonRow, usePlacedButtons } from "@/modules/custom-actions/placed-buttons";
 import { moduleEntry } from "@/modules/directory";
-import { LIST_LINKS, standardRelatedListModule } from "@/modules/related-list-catalogue";
+import { LIST_LINKS } from "@/modules/related-list-catalogue";
 import type {
   RelatedListBodyContext,
   RelatedListControlDefinition,
@@ -201,21 +201,17 @@ export function RelatedListCard({ definition, context }: RelatedListCardProps) {
   const [activeSubtab, setActiveSubtab] = useState(subtabs?.[0]?.id ?? "");
   const displayTitle = definition.typedTitle ? title : adapter.getRelatedListTitle(id, title);
   const metadata = context?.parentMetadata;
-  const columnModule =
-    metadata && (definition.columnModule ?? standardRelatedListModule(metadata.apiName, id));
   const columnScope =
-    metadata && context?.record && columnModule
+    metadata && context?.record
       ? {
           orgSlug: context.orgSlug,
           metadata,
           listId: definition.columnKey ?? id,
-          module: columnModule,
           anchor: columnAnchor,
           canSave:
             !printing &&
             Boolean(metadata.revision) &&
-            configuresModule(permissions, metadata.apiName) &&
-            moduleAllows(permissions, columnModule, "view"),
+            configuresModule(permissions, metadata.apiName),
         }
       : null;
   const customCard = definition.renderCard?.({
@@ -425,7 +421,10 @@ export function RelatedListCard({ definition, context }: RelatedListCardProps) {
           <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
             {rightControls.map((ctrl) => renderControl(ctrl))}
             {columnScope?.canSave ? (
-              <div ref={setColumnAnchor} className="size-(--size-list-view-icon) shrink-0" />
+              <div
+                ref={setColumnAnchor}
+                className="size-(--size-list-view-icon) shrink-0 empty:hidden"
+              />
             ) : null}
             {activities && context?.record && context.module ? (
               <ActivityCardControls

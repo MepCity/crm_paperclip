@@ -9,7 +9,8 @@ import {
 import type { FieldDefinition, RecordData } from "@crm/core/records";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { fixtureMetadataBaselines } from "@crm/core/records/fixture/metadata-projection";
-import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import { type QueryClient, useQueryClient } from "@tanstack/react-query";
+import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import { buildCardRows } from "@/components/records/board/module-board";
@@ -19,11 +20,11 @@ import { createClientRecordService } from "@/lib/api/client/client-record-servic
 import { useModule } from "@/lib/api/client/hooks";
 import { ApiProvider } from "@/lib/api/client/provider";
 import { decodeField, encodeField } from "@/lib/api/wire/codec";
+import { encodeError } from "@/lib/api/wire/errors";
 import { operations } from "@/lib/api/wire/operations";
 import { MadeModulesProvider } from "@/lib/made-modules-context";
 import { moduleEntry } from "@/modules/directory";
 import { resolveModuleScreenByApiName } from "@/modules/registry";
-import { standardRelatedListModule } from "@/modules/related-list-catalogue";
 import { standardLists } from "@/modules/standard-lists";
 import { render } from "@/test/render";
 import { useCustomRelatedLists } from "./custom-related-lists";
@@ -81,6 +82,12 @@ function Harness({ record }: { record: RecordData }) {
   );
 }
 
+let queryClient: QueryClient | undefined;
+function Refresh() {
+  queryClient = useQueryClient();
+  return null;
+}
+
 async function show({
   canCustomize = true,
   lookup = false,
@@ -119,7 +126,6 @@ async function show({
     undefined,
     undefined,
     {
-      standardModule: standardRelatedListModule,
       nameField: (module) => moduleEntry(module)?.list.linkField,
     },
   );
@@ -190,15 +196,20 @@ async function show({
   for (const Last_Name of more) await records.create("Contacts", { Last_Name, Account_Name: ref });
   const fetch = vi.fn(async (path: string, init: RequestInit) => {
     const url = new URL(path, "https://example.test");
-    const result = await operations.patchLayout.run(
-      {
-        records,
-        members: async () => [],
-        customization: () => customization,
-      },
-      { query: Object.fromEntries(url.searchParams), body: JSON.parse(String(init.body)) },
-    );
-    return Response.json(result.body, { status: result.status });
+    try {
+      const result = await operations.patchLayout.run(
+        {
+          records,
+          members: async () => [],
+          customization: () => customization,
+        },
+        { query: Object.fromEntries(url.searchParams), body: JSON.parse(String(init.body)) },
+      );
+      return Response.json(result.body, { status: result.status });
+    } catch (error) {
+      const { status, body } = encodeError(error);
+      return Response.json(body, { status });
+    }
   });
   vi.stubGlobal("fetch", fetch);
   const snapshot = buildAccessSnapshot({
@@ -229,6 +240,7 @@ async function show({
     >
       <PermissionsProvider permissions={permissions}>
         <MadeModulesProvider modules={[]} lookups={metadata.customLookups(ctx.orgId)}>
+          <Refresh />
           <Harness record={parent} />
         </MadeModulesProvider>
       </PermissionsProvider>
@@ -236,7 +248,8 @@ async function show({
   );
   if (hidden.length) await screen.findByRole("table");
   else await screen.findByRole("link", { name: more.at(-1) ?? "Sample" });
-  return { fetch, records, child, execute };
+  const refresh = () => act(async () => queryClient?.invalidateQueries());
+  return { fetch, records, child, execute, refresh };
 }
 
 it("opens with search focused, orders shown fields first and saves the new field to the end", async () => {
@@ -444,7 +457,7 @@ it("sorts all rows of a list by a column, not only the page, and saves that for 
   await chooseOrder("Contact Name", "Remove sort");
   await waitFor(() => expect(shown()).toEqual(before));
   expect(headers()[0]).toBe("Contact Name");
-  await waitFor(async () => expect(await saved()).toEqual({}));
+  await waitFor(async () => expect(await saved()).toBeUndefined());
 });
 
 it("sorts for the moment only without the layout right", async () => {
@@ -455,26 +468,61 @@ it("sorts for the moment only without the layout right", async () => {
   expect((await records.getModuleProjection("Accounts")).relatedListSorts).toBeUndefined();
 });
 
-it("saves an order although somebody else changed the page meanwhile", async () => {
+it("does not save an order over what somebody else set up meanwhile", async () => {
   const { fetch, records, execute } = await show({ more: LETTERS });
+  const theirs = { module: "Contacts", field: "Full_Name", order: "desc" } as const;
   await execute("Accounts", {
-    type: "relatedList.columns",
+    type: "relatedList.sort",
     listId: "contacts",
     module: "Contacts",
-    fields: ["Full_Name", "Phone"],
+    sort: { field: theirs.field, order: theirs.order },
   });
-  fetch.mockImplementationOnce(async () =>
-    Response.json({ code: "SCHEMA_REVISION_MISMATCH" }, { status: 409 }),
-  );
   await chooseOrder("Contact Name", "Asc");
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "The data changed in the meantime. Try again.",
+  );
+  await waitFor(() => expect(shown().slice(0, 3)).toEqual(["Sample", "L", "K"]));
+  expect(fetch).toHaveBeenCalledOnce();
+  expect((await records.getModuleProjection("Accounts")).relatedListSorts).toEqual({
+    contacts: theirs,
+  });
+  // The page knows it now, so the next choice is made over it and is saved.
+  await chooseOrder("Contact Name", "Asc");
+  await waitFor(() => expect(shown()[0]).toBe("A"));
   await waitFor(async () =>
-    expect(await records.getModuleProjection("Accounts")).toMatchObject({
-      relatedListColumns: { contacts: { fields: ["Full_Name", "Phone"] } },
-      relatedListSorts: { contacts: { field: "Full_Name", order: "asc" } },
+    expect((await records.getModuleProjection("Accounts")).relatedListSorts).toEqual({
+      contacts: { ...theirs, order: "asc" },
     }),
   );
-  expect(fetch).toHaveBeenCalledTimes(2);
   expect(screen.queryByRole("alert")).toBeNull();
+});
+
+it("saves quick choices one after the other and keeps the last", async () => {
+  const { fetch, records } = await show({ more: LETTERS });
+  await chooseOrder("Contact Name", "Asc");
+  await chooseOrder("Contact Name", "Desc");
+  await waitFor(() => expect(shown().slice(0, 3)).toEqual(["Sample", "L", "K"]));
+  await waitFor(async () =>
+    expect((await records.getModuleProjection("Accounts")).relatedListSorts).toMatchObject({
+      contacts: { order: "desc" },
+    }),
+  );
+  await waitFor(() => expect(fetch.mock.calls.length).toBeLessThanOrEqual(2));
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+it("gives a choice of the moment up when somebody saves another order", async () => {
+  const { execute, refresh } = await show({ canCustomize: false, more: LETTERS });
+  await chooseOrder("Contact Name", "Asc");
+  await waitFor(() => expect(shown()[0]).toBe("A"));
+  await execute("Accounts", {
+    type: "relatedList.sort",
+    listId: "contacts",
+    module: "Contacts",
+    sort: { field: "Full_Name", order: "desc" },
+  });
+  await refresh();
+  await waitFor(() => expect(shown().slice(0, 3)).toEqual(["Sample", "L", "K"]));
 });
 
 it("goes back to the saved order and says so when the choice cannot be saved", async () => {

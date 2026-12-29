@@ -9,15 +9,41 @@ import type {
 } from "@crm/core/records";
 import { isConnectedModule } from "@crm/core/records/record-links";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { RELATED_LIST_PAGE_SIZE } from "@/components/records/detail/related-list-pager";
+import {
+  PRINTED_PART_SIZE,
+  RELATED_LIST_PAGE_SIZE,
+} from "@/components/records/detail/related-list-pager";
 import { apiFetch } from "@/lib/api/client/fetch";
 import { useOrgSlug } from "@/lib/api/client/provider";
 import { apiKeys } from "@/lib/api/client/query-keys";
+import { usePrintContent } from "@/lib/records/print-content";
 
 export const LINKS_PAGE_SIZE = RELATED_LIST_PAGE_SIZE;
 
 function linksPath(module: string, recordId: string, related: string) {
   return `/crm/v2.2/${[module, recordId, "links", related].map(encodeURIComponent).join("/")}`;
+}
+
+/** The rows of all pages, in as few requests as the server allows; for a page that is printed. */
+async function everyPage<Row extends { id: string; module?: string }, Page extends LinkPage<Row>>(
+  read: (page: number, perPage: number) => Promise<Page>,
+): Promise<Page> {
+  const first = await read(1, PRINTED_PART_SIZE);
+  const rows = new Map<string, Row>();
+  let current = first;
+  for (let page = 1; ; current = await read(++page, PRINTED_PART_SIZE)) {
+    // A row that somebody adds meanwhile pushes others onto the next page; none stands there twice.
+    for (const row of current.records) {
+      const key = `${row.module ?? ""} ${row.id}`;
+      if (!rows.has(key)) rows.set(key, row);
+    }
+    if (!current.moreRecords || !current.records.length) break;
+  }
+  return { ...first, records: [...rows.values()], moreRecords: false };
+}
+interface LinkPage<Row> {
+  records: readonly Row[];
+  moreRecords: boolean;
 }
 
 function linksQuery(
@@ -29,12 +55,18 @@ function linksQuery(
   search: string,
   sort?: SortSpec,
 ) {
-  const params = new URLSearchParams({ page: String(page), per_page: String(LINKS_PAGE_SIZE) });
-  if (search) params.set("search", search);
-  if (sort) {
-    params.set("sort_by", sort.field);
-    params.set("sort_order", sort.order);
-  }
+  const read = async (number: number, perPage: number) => {
+    const params = new URLSearchParams({ page: String(number), per_page: String(perPage) });
+    if (search) params.set("search", search);
+    if (sort) {
+      params.set("sort_by", sort.field);
+      params.set("sort_order", sort.order);
+    }
+    return (await apiFetch(
+      orgSlug,
+      `${linksPath(module, recordId, related)}?${params}`,
+    )) as RecordLinkPage;
+  };
   return {
     queryKey: [
       ...apiKeys.links(orgSlug),
@@ -45,11 +77,8 @@ function linksQuery(
       search,
       ...(sort ? [sort] : []),
     ],
-    queryFn: async () =>
-      (await apiFetch(
-        orgSlug,
-        `${linksPath(module, recordId, related)}?${params}`,
-      )) as RecordLinkPage,
+    queryFn: () => read(page, LINKS_PAGE_SIZE),
+    read,
   };
 }
 
@@ -60,34 +89,14 @@ export function useRecordLinks(
   page: number,
   search: string,
   sort?: SortSpec,
-  all = false,
 ) {
   const orgSlug = useOrgSlug();
-  const query = linksQuery(orgSlug, module, recordId, related, page, search, sort);
+  const printing = usePrintContent();
+  const { read, ...query } = linksQuery(orgSlug, module, recordId, related, page, search, sort);
   return useQuery({
     ...query,
-    ...(all
-      ? {
-          queryKey: [...query.queryKey, "all-pages"],
-          queryFn: async () => {
-            const first = await query.queryFn();
-            const records = [...first.records];
-            let current = first;
-            for (let next = page + 1; current.moreRecords && current.records.length; next += 1) {
-              current = await linksQuery(
-                orgSlug,
-                module,
-                recordId,
-                related,
-                next,
-                search,
-                sort,
-              ).queryFn();
-              records.push(...current.records);
-            }
-            return { ...first, records, moreRecords: false };
-          },
-        }
+    ...(printing
+      ? { queryKey: [...query.queryKey, "all-pages"], queryFn: () => everyPage(read) }
       : {}),
     // Same list: keep its rows while another page or search loads.
     placeholderData: (previous, query) =>
@@ -103,7 +112,10 @@ export function useLinkCounts(
 ): Readonly<Record<string, number>> {
   const orgSlug = useOrgSlug();
   return useQueries({
-    queries: related.map((name) => linksQuery(orgSlug, module, recordId, name, 1, "")),
+    queries: related.map((name) => {
+      const { read: _, ...query } = linksQuery(orgSlug, module, recordId, name, 1, "");
+      return query;
+    }),
     combine: (results) =>
       Object.fromEntries(results.map((result, index) => [related[index], result.data?.total ?? 0])),
   });
@@ -115,16 +127,21 @@ const connectionsPath = (module: string, recordId: string) =>
 /** The records of any module that are connected to one. */
 export function useConnections(module: ModuleApiName, recordId: RecordId, page: number) {
   const orgSlug = useOrgSlug();
+  const printing = usePrintContent();
+  const read = async (number: number, perPage: number) =>
+    (await apiFetch(
+      orgSlug,
+      `${connectionsPath(module, recordId)}?page=${number}&per_page=${perPage}`,
+    )) as ConnectedRecordPage;
   return useQuery({
-    queryKey: [...apiKeys.links(orgSlug), module, recordId, "connected", page],
+    queryKey: [
+      ...[...apiKeys.links(orgSlug), module, recordId, "connected", page],
+      ...(printing ? ["all-pages"] : []),
+    ],
     enabled: isConnectedModule(module),
     // The rail asks for the count and the card, drawn a moment later, for the same page.
     staleTime: 5_000,
-    queryFn: async () =>
-      (await apiFetch(
-        orgSlug,
-        `${connectionsPath(module, recordId)}?page=${page}&per_page=${LINKS_PAGE_SIZE}`,
-      )) as ConnectedRecordPage,
+    queryFn: () => (printing ? everyPage(read) : read(page, LINKS_PAGE_SIZE)),
     placeholderData: (previous, query) => (query?.queryKey[4] === recordId ? previous : undefined),
   });
 }

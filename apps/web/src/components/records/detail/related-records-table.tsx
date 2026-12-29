@@ -1,13 +1,6 @@
 "use client";
 
-import type {
-  Criteria,
-  FieldDefinition,
-  FieldValue,
-  ModuleApiName,
-  RecordData,
-  RecordId,
-} from "@crm/core/records";
+import type { Criteria, FieldDefinition, ModuleApiName, RecordId } from "@crm/core/records";
 import { type ReactNode, useMemo, useState } from "react";
 import { FieldValueView } from "@/components/records/detail/field-value";
 import {
@@ -15,6 +8,7 @@ import {
   useRelatedListPageSize,
 } from "@/components/records/detail/related-list-pager";
 import { RelatedRecordsListError } from "@/components/records/detail/related-records-list-error";
+import { PhoneCallButton } from "@/components/records/phone-call-button";
 import { Link } from "@/components/ui/link";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import {
@@ -26,9 +20,11 @@ import {
   useViews,
 } from "@/lib/api/client/hooks";
 import { useFormat } from "@/lib/format-context";
+import { usePrintContent } from "@/lib/records/print-content";
 import { recordFormat } from "@/lib/records/record-format";
 import { UiText } from "@/lib/records/ui-text";
 import { PrintedRelatedHeading } from "./printed-related-heading";
+import { createsActivities } from "./record-call-context";
 import { useRelatedListColumns } from "./related-list-columns";
 import { RelatedColumnHeader, RelatedSortProblem, useRelatedListSort } from "./related-list-sort";
 
@@ -53,8 +49,6 @@ export interface RelatedRecordsTableProps {
   emptyText: string;
   /** Another word than the label of the field. */
   headerLabel?: (field: FieldDefinition) => string | undefined;
-  /** Another cell than the usual one; undefined keeps that. */
-  renderCell?: (field: FieldDefinition, value: FieldValue, row: RecordData) => ReactNode;
   cellPadding?: string;
 }
 
@@ -70,11 +64,11 @@ export function RelatedRecordsTable({
   fallbackViewId,
   emptyText,
   headerLabel,
-  renderCell,
   cellPadding = "px-2 py-2",
 }: RelatedRecordsTableProps) {
   const adapter = useMetadataDisplayAdapter();
   const orgFormat = useFormat();
+  const printing = usePrintContent();
   const [page, setPage] = useState(1);
   const perPage = useRelatedListPageSize();
   const moduleQuery = useModule(module);
@@ -169,14 +163,23 @@ export function RelatedRecordsTable({
                           {!linkById && typeof value === "string" ? value : row.id}
                         </Link>
                       ) : (
-                        (renderCell?.(field, value, row) ?? (
+                        <CalledValue
+                          call={
+                            !printing &&
+                            field.dataType === "phone" &&
+                            value &&
+                            createsActivities(module) ? (
+                              <PhoneCallButton module={module} record={row} />
+                            ) : null
+                          }
+                        >
                           <FieldValueView
                             field={field}
                             value={value}
                             ownerNames={ownerNames}
                             format={recordFormat(orgFormat, row.fields)}
                           />
-                        ))
+                        </CalledValue>
                       )}
                     </td>
                   );
@@ -189,6 +192,7 @@ export function RelatedRecordsTable({
       <RelatedSortProblem order={order} />
       <RelatedListPager
         page={page}
+        loading={list.isPlaceholderData}
         count={rows.length}
         moreRecords={list.data?.moreRecords}
         onPageChange={setPage}
@@ -196,3 +200,14 @@ export function RelatedRecordsTable({
     </>,
   );
 }
+
+/** A value with the handset of a phone number beside it, as in the list of the module. */
+const CalledValue = ({ call, children }: { call: ReactNode; children: ReactNode }) =>
+  call ? (
+    <span className="inline-flex items-center gap-1">
+      {children}
+      {call}
+    </span>
+  ) : (
+    children
+  );

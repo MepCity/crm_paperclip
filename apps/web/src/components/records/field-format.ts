@@ -98,7 +98,7 @@ export function formatFieldValue(
     return { kind: "link", link: { href: options.href, text } };
   }
 
-  if (field.dataType === "email" && typeof value === "string") {
+  if (field.dataType === "email" && typeof value === "string" && !isMaskText(value)) {
     const mail = mailHref(value);
     if (mail) return { kind: "link", link: { href: mail, text: value } };
   }

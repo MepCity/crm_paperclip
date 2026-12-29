@@ -19,11 +19,11 @@ import { apiKeys } from "@/lib/api/client/query-keys";
 import { moduleEntry } from "@/modules/directory";
 import { sendFieldCommand } from "@/modules/settings-modules/fields-api";
 
+/** The card that a table stands in. The table itself knows which module it lists. */
 interface ColumnScope {
   orgSlug: string;
   metadata: ModuleMetadata & { revision?: string };
   listId: string;
-  module: string;
   anchor: HTMLElement | null;
   canSave: boolean;
 }
@@ -83,14 +83,10 @@ export function useRelatedListColumns(
     : readable;
   const revision = scope?.metadata.revision;
   const control =
-    ready &&
-    scope?.module === module &&
-    scope.canSave &&
-    revision &&
-    nameField &&
-    active.has(nameField) ? (
+    ready && scope?.canSave && revision && nameField && active.has(nameField) ? (
       <RelatedListColumnChooser
         scope={scope}
+        module={module}
         revision={revision}
         nameField={nameField}
         fields={active}
@@ -104,7 +100,10 @@ export function useRelatedListColumns(
     controlSpace: scope?.canSave ?? false,
     withColumnControl: (body: ReactNode) => (
       <>
-        {scope?.anchor && control ? createPortal(control, scope.anchor) : null}
+        {scope?.anchor && scope.canSave
+          ? // Something keeps the place until the fields are there; an empty anchor takes none.
+            createPortal(control ?? <span />, scope.anchor)
+          : null}
         {body}
       </>
     ),
@@ -113,12 +112,14 @@ export function useRelatedListColumns(
 
 function RelatedListColumnChooser({
   scope,
+  module,
   revision,
   nameField,
   fields,
   current,
 }: {
   scope: ColumnScope;
+  module: string;
   revision: string;
   nameField: string;
   fields: ReadonlyMap<string, FieldDefinition>;
@@ -145,6 +146,7 @@ function RelatedListColumnChooser({
         >
           <ColumnDraft
             scope={scope}
+            module={module}
             revision={revision}
             nameField={nameField}
             fields={fields}
@@ -159,6 +161,7 @@ function RelatedListColumnChooser({
 
 function ColumnDraft({
   scope,
+  module,
   revision,
   nameField,
   fields,
@@ -166,6 +169,7 @@ function ColumnDraft({
   onClose,
 }: {
   scope: ColumnScope;
+  module: string;
   revision: string;
   nameField: string;
   fields: ReadonlyMap<string, FieldDefinition>;
@@ -189,7 +193,6 @@ function ColumnDraft({
     selected.length !== current.length ||
     selected.some((field, index) => field !== current[index]?.apiName);
   const adapter = useMetadataDisplayAdapter();
-  const module = scope.module;
   const options = useMemo(
     () =>
       [...new Set([...initial, ...fields.keys()])].flatMap((id) => {
@@ -217,7 +220,7 @@ function ColumnDraft({
       {
         type: "relatedList.columns",
         listId: scope.listId,
-        module: scope.module,
+        module,
         fields: selected,
       },
     );

@@ -1,6 +1,7 @@
 import type { RecordData } from "@crm/core/records";
 import { cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ApiProvider, type ClientRecordService } from "@/lib/api/client/provider";
 import { render } from "@/test/render";
 import { AccountContactsCardBody } from "./account-contacts-card-body";
 
@@ -42,7 +43,6 @@ describe("AccountContactsCardBody", () => {
     render(
       <AccountContactsCardBody
         accountRecord={accountRecord}
-        orgSlug="acme"
         contactRecordPath={(id) => `/acme/Contacts/${id}`}
       />,
     );
@@ -56,7 +56,6 @@ describe("AccountContactsCardBody", () => {
     render(
       <AccountContactsCardBody
         accountRecord={accountRecord}
-        orgSlug="acme"
         contactRecordPath={(id) => `/acme/Contacts/${id}`}
       />,
     );
@@ -70,6 +69,7 @@ describe("AccountContactsCardBody", () => {
       data: {
         fields: [
           { apiName: "Full_Name", label: "Full Name", dataType: "text" },
+          { apiName: "Email", label: "Email", dataType: "email" },
           { apiName: "Phone", label: "Phone", dataType: "phone" },
         ],
       },
@@ -77,16 +77,27 @@ describe("AccountContactsCardBody", () => {
       isError: false,
     } as never;
     hookState.list = {
-      data: { records: [{ id: "contact-1", fields: { Full_Name: "Ada", Phone: "555 0100" } }] },
+      data: {
+        records: [
+          {
+            id: "contact-1",
+            fields: { Full_Name: "Ada", Email: "ada@example.test", Phone: "555 0100" },
+          },
+        ],
+      },
       isLoading: false,
       isError: false,
     };
     render(
-      <AccountContactsCardBody
-        accountRecord={accountRecord}
-        orgSlug="acme"
-        contactRecordPath={(id) => `/acme/Contacts/${id}`}
-      />,
+      <ApiProvider orgSlug="acme" service={{} as ClientRecordService}>
+        <AccountContactsCardBody
+          accountRecord={accountRecord}
+          contactRecordPath={(id) => `/acme/Contacts/${id}`}
+        />
+      </ApiProvider>,
+    );
+    expect(screen.getByRole("link", { name: "ada@example.test" }).getAttribute("href")).toBe(
+      "mailto:ada@example.test",
     );
     const call = screen.getByRole("button", { name: "Call" });
     expect(call.getAttribute("aria-disabled")).toBeNull();

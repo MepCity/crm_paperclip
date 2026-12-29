@@ -5,7 +5,10 @@ import { type AccessData, buildAccessSnapshot, standardPermissions } from "../ac
 import { ForbiddenError, SchemaStaleError, ValidationError } from "../errors";
 import { type MaskingSettings, NO_MASKING } from "../masking/model";
 import { createFixtureRecordService } from "../records/fixture";
-import { fixtureMetadataBaselines } from "../records/fixture/metadata-projection";
+import {
+  fixtureCustomizationPort,
+  fixtureMetadataBaselines,
+} from "../records/fixture/metadata-projection";
 import {
   linkedRelatedColumnKey,
   linkedRelatedListId,
@@ -29,9 +32,7 @@ function setup() {
   const metadata = new InMemoryCustomizationAdapter(fixtureMetadataBaselines());
   const schema = new InMemorySchemaCoordinator(metadata);
   const catalog = {
-    standardModule: (parent: string, id: string) =>
-      parent === "Accounts" && id === "contacts" ? "Contacts" : undefined,
-    nameField: (module: string) => (module === "Contacts" ? "Full_Name" : undefined),
+    nameField: (module: string) => ({ Contacts: "Full_Name", Vendors: "Vendor_Name" })[module],
   };
   const change = (role: "admin" | "member") =>
     new CustomizationService(
@@ -91,9 +92,12 @@ it.each([
     ...columns,
     fields: ["Full_Name", ...Array.from({ length: 50 }, (_, index) => `Field_${index}`)],
   },
-  { ...columns, fields: [...columns.fields], listId: "notes" },
+  // Nothing leads from a vendor to an account.
+  { ...columns, module: "Vendors", fields: ["Vendor_Name"] },
+  { ...columns, fields: [...columns.fields], listId: "custom-Contacts-Email" },
   { ...columns, fields: [...columns.fields], listId: "../contacts" },
   { ...columns, fields: [...columns.fields], module: "Accounts" },
+  { ...columns, fields: [...columns.fields], module: "Unknown_Module" },
 ])("refuses invalid related list column commands", async (command) => {
   const { execute, revision } = setup();
   const before = revision("Accounts");
@@ -324,8 +328,12 @@ it("saves the order of a list for everybody beside its columns, and takes it awa
   await expect(execute("Accounts", order, "admin", stale)).rejects.toBeInstanceOf(SchemaStaleError);
   await execute("Accounts", { ...order, sort: null });
   const after = await records.getModuleProjection("Accounts");
-  expect(after.relatedListSorts).toEqual({});
+  expect(after).not.toHaveProperty("relatedListSorts");
   expect(after.relatedListColumns?.contacts?.fields).toEqual(columns.fields);
+  // A version from before there were orders refuses a layout with a name it does not know.
+  expect(metadata.customizations(ctx.orgId).get("Accounts")?.snapshot).not.toHaveProperty(
+    "relatedListSorts",
+  );
   expect(
     metadata
       .auditEntries(ctx.orgId, "Accounts")
@@ -335,18 +343,103 @@ it("saves the order of a list for everybody beside its columns, and takes it awa
 });
 
 it.each([
-  { ...order, sort: { field: "Unknown_Field", order: "asc" as const } },
-  { ...order, sort: { field: "Email", order: "up" as "asc" } },
-  { ...order, listId: "notes" },
-  { ...order, listId: "../contacts" },
-  { ...order, module: "Accounts" },
-  // A list of tags has no order.
-  { ...order, sort: { field: "Tag", order: "asc" as const } },
-])("refuses invalid related list orders", async (command) => {
-  const { execute, revision } = setup();
+  ["an unknown field", { sort: { field: "Unknown_Field", order: "asc" as const } }],
+  ["an unknown direction", { sort: { field: "Email", order: "up" as "asc" } }],
+  ["a list of another relation", { listId: "custom-Contacts-Email" }],
+  ["a malformed list", { listId: "../contacts" }],
+  ["a module without a relation", { module: "Vendors" }],
+  ["a list of tags, which has no order", { sort: { field: "Tag", order: "asc" as const } }],
+])("refuses an order by %s and still takes the right one", async (_what, wrong) => {
+  const { execute, records, revision } = setup();
   const before = revision("Accounts");
-  await expect(execute("Accounts", command)).rejects.toBeInstanceOf(ValidationError);
+  await expect(execute("Accounts", { ...order, ...wrong })).rejects.toBeInstanceOf(ValidationError);
   expect(revision("Accounts")).toBe(before);
+  await execute("Accounts", order);
+  expect((await records.getModuleProjection("Accounts")).relatedListSorts).toEqual({
+    contacts: { module: "Contacts", ...order.sort },
+  });
+});
+
+it("saves the order of every list that a relation makes, without a table of lists", async () => {
+  const { ctx, execute, records } = setup();
+  const save = (parent: string, listId: string, module: string, field: string) =>
+    execute(parent, { ...order, listId, module, sort: { field, order: "asc" } });
+  await save("Deals", "contact-roles", "Contact_Roles", "Contact.Email");
+  await expect(save("Deals", "contact-roles", "Contact_Roles", "Contact.X")).rejects.toThrow(
+    ValidationError,
+  );
+  await save("Contacts", "products", "Products", "Unit_Price");
+  await save("Vendors", "whatever-it-is-called", "Contacts", "Email");
+  expect((await records.getModuleProjection("Deals")).relatedListSorts).toHaveProperty(
+    "contact-roles.field",
+    "Contact.Email",
+  );
+  const reader = (hidden: string[]) => {
+    const data: AccessData = {
+      ...{ orgId: ctx.orgId, userId: ctx.userId, version: 1 },
+      ...{ groupMembers: [], defaults: [], rules: [] },
+      fieldRows: hidden.map((field) => ({ module: "Contacts", field, access: "hidden" })),
+      profile: { id: "profile", kind: "standard", permissions: standardPermissions() },
+      roles: [{ id: "role", name: "Role", parentRoleId: null, shareWithPeers: false }],
+      members: [{ userId: ctx.userId, roleId: "role", profileId: "profile" }],
+    };
+    return createFixtureRecordService(
+      { ...ctx, role: "member" as const },
+      { access: async () => buildAccessSnapshot(data) },
+    );
+  };
+  expect((await reader([]).getModuleProjection("Deals")).relatedListSorts).toHaveProperty(
+    "contact-roles",
+  );
+  expect((await reader(["Email"]).getModuleProjection("Deals")).relatedListSorts).toEqual({});
+  expect((await records.getModuleProjection("Contacts")).relatedListSorts).toHaveProperty(
+    "products.field",
+    "Unit_Price",
+  );
+  expect(await records.getModuleProjection("Vendors")).toHaveProperty(
+    "relatedListSorts.whatever-it-is-called.module",
+    "Contacts",
+  );
+});
+
+it("saves the order of the history of a pick list", async () => {
+  const ctx = { ...setup().ctx, orgId: randomUUID() };
+  const records = createFixtureRecordService(ctx);
+  const service = new CustomizationService(ctx, fixtureCustomizationPort(), true);
+  const execute = async (module: string, command: CustomizationCommand) =>
+    service.execute(
+      module,
+      { expectedRevision: (await records.getModuleProjection(module)).revision, command },
+      [command.type],
+    );
+  const fields = (await records.getModuleProjection("Accounts")).fields;
+  const fieldId = fields.find(({ apiName }) => apiName === "Rating")?.id ?? "";
+  await execute("Accounts", {
+    type: "field.patch",
+    fieldId,
+    properties: { historyTracking: { enabled: true, label: "Rating History", fields: [] } },
+  });
+  const [history] = (await records.getModuleProjection("Accounts")).picklistHistoryLists ?? [];
+  if (!history) throw new Error("Missing history");
+  const { module } = history;
+  const sort = { field: "Modified_Time", order: "asc" } as const;
+  await execute("Accounts", { ...order, listId: module, module, sort });
+  expect((await records.getModuleProjection("Accounts")).relatedListSorts?.[module]).toEqual({
+    module,
+    ...sort,
+  });
+});
+
+it("drops the order together with the column it goes by", async () => {
+  const { ctx, metadata, records, execute } = setup();
+  await execute("Accounts", { ...columns, fields: ["Full_Name", "Email", "Phone"] });
+  await execute("Accounts", order);
+  await execute("Accounts", { ...columns, fields: ["Full_Name", "Email"] });
+  expect((await records.getModuleProjection("Accounts")).relatedListSorts?.contacts).toMatchObject(
+    order.sort,
+  );
+  await execute("Accounts", { ...columns, fields: ["Full_Name", "Phone"] });
+  expect(metadata.definition(ctx.orgId, "Accounts")).not.toHaveProperty("relatedListSorts");
 });
 
 it("requires the layout permission for an order", async () => {

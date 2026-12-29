@@ -3,7 +3,7 @@ import { CustomizationService } from "@crm/core/customization";
 import { DOTTED_DAY_FIRST_FORMAT } from "@crm/core/format";
 import type { RecordData } from "@crm/core/records";
 import { fixtureCustomizationPort } from "@crm/core/records/fixture/metadata-projection";
-import { cleanup, screen, within } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { LanguageProvider } from "@/i18n/client-provider";
 import { ApiProvider } from "@/lib/api/client/provider";
@@ -94,4 +94,13 @@ it("renders the actual history rows in reverse order and filters them to the par
   expect(within(rows[0] as HTMLElement).getByText("-Yok-")).toBeDefined();
   expect(within(table).queryByText("Başka şirket")).toBeNull();
   expect(within(table).getByText("0,11")).toBeDefined();
+  // The heading of the list's own order is marked; there is nothing chosen to take away.
+  await waitFor(() =>
+    expect(
+      within(table)
+        .getAllByRole("columnheader")
+        .filter((header) => header.textContent?.endsWith("*"))
+        .map((header) => header.getAttribute("aria-sort")),
+    ).toEqual(["descending"]),
+  );
 });

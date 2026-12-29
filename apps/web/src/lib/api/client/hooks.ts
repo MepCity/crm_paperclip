@@ -360,17 +360,25 @@ async function readListPages(
 ) {
   const first = await fetchPage(query);
   if (!first.moreRecords || !first.records.length) return first;
-  const records = [...first.records];
+  // A record that is added meanwhile pushes others onto the next page; none stands there twice.
+  const records = new Map(first.records.map((record) => [record.id, record]));
   const shared = { ...first.shared };
   const activitySummaries = { ...first.activitySummaries };
   let current = first;
   for (let page = query.page + 1; current.moreRecords && current.records.length; page += 1) {
     current = await fetchPage({ ...query, page });
-    records.push(...current.records);
+    for (const record of current.records)
+      if (!records.has(record.id)) records.set(record.id, record);
     Object.assign(shared, current.shared);
     Object.assign(activitySummaries, current.activitySummaries);
   }
-  return { ...first, records, shared, activitySummaries, moreRecords: false };
+  return {
+    ...first,
+    records: [...records.values()],
+    shared,
+    activitySummaries,
+    moreRecords: false,
+  };
 }
 
 export function useRecordList(

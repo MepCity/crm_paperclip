@@ -693,8 +693,48 @@ describe("customization HTTP authorization and publication", () => {
     expect((await save({ ...sort, field: "Tag" })).status).toBe(400);
     expect((await save(sort)).status).toBe(200);
     expect(await sorts()).toEqual({ contacts: { module: "Contacts", ...sort } });
+    const { entries } = await listAudit(a.ctx, { entity: "setting:modules_fields" });
+    expect(entries.filter(({ module: of }) => of === module)).toContainEqual(
+      expect.objectContaining({ action: "updated", targetName: null }),
+    );
+
+    // The page asks for the rows in that order, page by page.
+    const account = await records.create(module, { Account_Name: "Sorted" });
+    const Account_Name = { module, id: account.id };
+    for (const Last_Name of "FKCAHDBGIEJ")
+      await records.create("Contacts", { Last_Name, Account_Name });
+    const { POST } = await import("@/app/crm/v2.2/[module]/bulk/route");
+    const headers = new Headers(a.admin.headers);
+    headers.set("X-CRM-ORG", a.org.slug);
+    headers.set("Origin", origin);
+    headers.set("Content-Type", "application/json");
+    const names = async (page: number, order: string) => {
+      const query = new URLSearchParams({
+        ...{ cvid: "all-contacts", page: String(page), per_page: "10", fields: "Last_Name" },
+        ...{ sort_by: sort.field, sort_order: order },
+      });
+      const filters = {
+        field: { api_name: "Account_Name" },
+        comparator: "equal",
+        value: account.id,
+      };
+      const response = await POST(
+        new Request(`${origin}/crm/v2.2/Contacts/bulk?${query}`, {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ filters }),
+        }),
+        { params: Promise.resolve({ module: "Contacts" }) },
+      );
+      expect(response.status).toBe(200);
+      const { data } = (await response.json()) as { data: { Last_Name: string }[] };
+      return data.map((row) => row.Last_Name);
+    };
+    expect([await names(1, "asc"), await names(2, "asc")]).toEqual([[..."ABCDEFGHIJ"], ["K"]]);
+    expect(await names(1, "desc")).toEqual([..."KJIHGFEDCB"]);
+
     expect((await save(null)).status).toBe(200);
-    expect(await sorts()).toEqual({});
+    expect(await sorts()).toBeUndefined();
   });
 
   it("applies a validation rule to the records of its own organization only", async () => {

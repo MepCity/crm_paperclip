@@ -59,7 +59,6 @@ export function linkedFieldList(
     targetId: `related-list-${id}`,
     linkedModule: related,
     linkedList: list,
-    columnModule: related,
     columnKey,
     renderCard: ({ record, recordPath, definition }) =>
       record

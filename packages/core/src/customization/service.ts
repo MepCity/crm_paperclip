@@ -12,21 +12,28 @@ import {
 import { DEFAULT_ORGANIZATION_TIME_ZONE } from "../format";
 import { createRecordAccessChecker } from "../records/access-policy";
 import { isAddress, MAX_ADDRESS_API_NAME } from "../records/address-fields";
-import type { PicklistOption, RelatedListSort } from "../records/contract";
+import {
+  lookupTargetModules,
+  type PicklistOption,
+  type RelatedListSort,
+} from "../records/contract";
 import { conversionFits } from "../records/conversion-fit";
 import { isSystemFieldId } from "../records/currencies";
 import { parentChoices } from "../records/field-dependencies";
 import { addressFieldsOf, concealedFields } from "../records/field-visibility";
+import { historyBundle, historyDefinitions } from "../records/fixture/picklist-history";
 import type { ModuleNamePair } from "../records/made-modules";
 import { isPicklistHistoryModule } from "../records/picklist-history";
 import { STAGE_FIELD_ID } from "../records/pipelines";
+import { linkRelation } from "../records/record-links";
 import {
+  isLookupRelatedListKey,
   linkedRelatedColumnKeys,
   lookupRelatedListId,
   RELATED_LIST_COLUMN_LIMIT,
 } from "../records/related-list-ids";
 import { isReservedFieldName } from "../records/reserved-names";
-import { isSortable } from "../records/sortable";
+import { sortedField } from "../records/sortable";
 import type { SubformFormat } from "../records/subform";
 import { criteriaFields, ruleFields } from "../records/validation-rules";
 import type { OrgContext } from "../tenancy/types";
@@ -170,7 +177,6 @@ export class CustomizationService {
       module: string,
     ) => Promise<readonly ((name: string) => string)[]>,
     private readonly relatedListCatalog?: {
-      standardModule(parent: string, listId: string): string | undefined;
       nameField(module: string): string | undefined;
     },
   ) {
@@ -619,25 +625,38 @@ export class CustomizationService {
       case "relatedList.columns": {
         const { module: listed } = command;
         guard = () => {
-          const { key, fields } = this.relatedListFields(
+          const { key, fields, active } = this.relatedListFields(
             module,
             command,
             current.relatedListColumns,
           );
           patch.relatedListColumns = { [key]: { module: listed, fields } };
+          // An order by a column that is no longer there could be neither seen nor changed. A field
+          // that is only deleted comes back with its order.
+          const { [key]: sort, ...others }: Record<string, RelatedListSort> =
+            current.relatedListSorts ?? {};
+          if (sort?.module === listed && active.has(sort.field) && !fields.includes(sort.field))
+            patch.relatedListSorts = others;
         };
         break;
       }
       case "relatedList.sort": {
         const { listId, module: listed, sort } = command;
         guard = () => {
-          const { key, linked, source, hidden } = this.relatedList(module, listId, listed);
+          const { key, linked, source, hidden, fieldsOf } = this.relatedList(
+            module,
+            listId,
+            listed,
+          );
           const { [key]: _, ...others }: Record<string, RelatedListSort> =
             current.relatedListSorts ?? {};
           if (linked?.legacy) delete others[linked.legacy];
           if (sort) {
-            const field = source.fields.find(({ apiName }) => apiName === sort.field);
-            if (!field || !isSortable(field) || hidden?.has(sort.field))
+            const readable = (name: string) =>
+              name === listed
+                ? source.fields.filter(({ apiName }) => !hidden?.has(apiName))
+                : fieldsOf(name);
+            if (!sortedField(listed, sort.field, readable))
               invalid("Choose an active field that the list can be sorted by.");
           }
           patch.relatedListSorts = sort
@@ -761,35 +780,50 @@ export class CustomizationService {
         undefined,
         addressFieldsOf(fieldsOf),
       );
-    const name = this.relatedListCatalog?.nameField(module);
+    const history = historyDefinitions(this.metadata.customizations(orgId)).get(module);
+    const kept =
+      history?.parent === parent && history.enabled && !history.retired
+        ? historyBundle(history, this.metadata.readEffectiveSync(orgId, parent).fields)
+        : undefined;
     if (
-      !name ||
-      !this.metadata.organizationHas(orgId, module) ||
-      (access && !access.can(module, "view"))
+      !(kept || this.metadata.organizationHas(orgId, module)) ||
+      (access && !access.canView(kept ? parent : module))
     )
       invalid("Unknown related list.");
-    const source = this.metadata.readEffectiveSync(orgId, module);
-    const hidden = access?.hiddenFields(module);
+    const source = kept?.bundle.metadata ?? this.metadata.readEffectiveSync(orgId, module);
+    const concealed = access?.hiddenFields(parent);
+    const hidden = kept
+      ? new Set([...kept.sources].flatMap(([own, from]) => (concealed?.has(from) ? [own] : [])))
+      : access?.hiddenFields(module);
     const linked = listId.startsWith("linked-")
       ? linkedRelatedColumnKeys(parent, module, source.fields).find(
           ({ key, legacy, field }) => (key === listId || legacy === listId) && !hidden?.has(field),
         )
       : undefined;
-    const known =
-      this.relatedListCatalog?.standardModule(parent, listId) === module ||
-      this.metadata
-        .customLookups(orgId)
-        .some(
-          (lookup) =>
-            lookup.module === module &&
-            lookupRelatedListId(module, lookup.field) === listId &&
-            lookup.targets.includes(parent) &&
-            !hidden?.has(lookup.field),
-        ) ||
-      linked !== undefined;
+    // A relation makes a list, whichever module it is; there is no table of lists to be in.
+    const leading = source.fields.filter(
+      (field) =>
+        (field.dataType === "lookup" || field.dataType === "multi_module_lookup") &&
+        lookupTargetModules(field).includes(parent) &&
+        !hidden?.has(field.apiName),
+    );
+    const known = isLookupRelatedListKey(listId)
+      ? linked !== undefined ||
+        leading.some((field) => lookupRelatedListId(module, field.apiName) === listId)
+      : leading.length > 0 || linkRelation(parent, module) !== undefined;
     if (!known) invalid("Unknown related list.");
+    const name = kept ? undefined : this.relatedListCatalog?.nameField(module);
     const absent = access?.absentFields(module);
-    return { key: linked?.key ?? listId, linked, name, source, hidden, absent };
+    const readableFieldsOf = (other: string) => {
+      const concealed = access?.hiddenFields(other);
+      return access && !access.canView(other)
+        ? undefined
+        : fieldsOf(other)?.filter(({ apiName }) => !concealed?.has(apiName));
+    };
+    return {
+      ...{ key: linked?.key ?? listId, linked, name, source, hidden, absent },
+      fieldsOf: readableFieldsOf,
+    };
   }
 
   private relatedListFields(
@@ -800,7 +834,11 @@ export class CustomizationService {
     const { key, linked, name, source, absent } = this.relatedList(parent, listId, module);
     const previous = saved?.[key] ?? (linked?.legacy ? saved?.[linked.legacy] : undefined);
     const active = new Set(source.fields.map((field) => field.apiName));
-    if (fields[0] !== name || fields.some((field) => !active.has(field) || absent?.has(field)))
+    if (
+      !name ||
+      fields[0] !== name ||
+      fields.some((field) => !active.has(field) || absent?.has(field))
+    )
       invalid("Choose active related list fields with the name field first.");
     // A person who can set up the page may still be unable to see some saved columns.
     const selected = [...fields];
@@ -809,7 +847,7 @@ export class CustomizationService {
         if (active.has(field) && absent?.has(field)) selected.splice(Math.max(1, index), 0, field);
       });
     if (selected.length > RELATED_LIST_COLUMN_LIMIT) invalid("Too many related list columns.");
-    return { key, fields: selected };
+    return { key, fields: selected, active };
   }
 
   private assertSetCapacity(changes: readonly (readonly [string, number, string])[]) {

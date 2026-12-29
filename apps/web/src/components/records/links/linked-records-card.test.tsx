@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { metadataRelatedLists } from "@/components/records/detail/metadata-related-lists";
 import { RelatedCardsContainer } from "@/components/records/detail/related-cards-container";
 import { ApiProvider, type ClientRecordService } from "@/lib/api/client/provider";
+import { PrintContent } from "@/lib/records/print-content";
 import { render } from "@/test/render";
 import { LinkedRecordsCard } from "./linked-records-card";
 
@@ -41,30 +42,33 @@ beforeEach(() => {
       return null;
     }
     const page = Number(url.searchParams.get("page"));
+    const perPage = Number(url.searchParams.get("per_page"));
     const search = url.searchParams.get("search") ?? "";
     const rows = linked.filter((row) => String(row.fields.Product_Name).includes(search));
     return {
-      records: rows.slice((page - 1) * 10, page * 10),
+      records: rows.slice((page - 1) * perPage, page * perPage),
       total: rows.length,
       page,
-      perPage: 10,
-      moreRecords: rows.length > page * 10,
+      perPage,
+      moreRecords: rows.length > page * perPage,
     };
   });
 });
 afterEach(cleanup);
 
-function show(record: RecordData) {
+function show(record: RecordData, printing = false) {
   render(
     <ApiProvider orgSlug="org" service={service}>
-      <LinkedRecordsCard
-        module="Contacts"
-        related="Products"
-        record={record}
-        title="Products"
-        targetId="related-list-products"
-        recordPath={(id) => `/product/${id}`}
-      />
+      <PrintContent.Provider value={printing}>
+        <LinkedRecordsCard
+          module="Contacts"
+          related="Products"
+          record={record}
+          title="Products"
+          targetId="related-list-products"
+          recordPath={(id) => `/product/${id}`}
+        />
+      </PrintContent.Provider>
     </ApiProvider>,
   );
 }
@@ -102,6 +106,27 @@ test("asks the server for the order of a column", async () => {
       "org",
       "/crm/v2.2/Contacts/c-1/links/Products?page=1&per_page=10&sort_by=Product_Name&sort_order=desc",
     ),
+  );
+});
+
+test("prints every linked record once, in large parts", async () => {
+  linked = Array.from({ length: 205 }, (_, index) => ({
+    id: `p-${index}`,
+    fields: { Product_Name: `Pump ${index}` },
+  }));
+  const answer = api.getMockImplementation();
+  api.mockImplementation(async (...args) => {
+    const result = await answer?.(...args);
+    // Somebody links another record between two parts: the rows move down.
+    linked = [{ id: `new-${linked.length}`, fields: { Product_Name: "New" } }, ...linked];
+    return result;
+  });
+  show({ id: "c-1", fields: {} }, true);
+  await screen.findByText("Pump 204");
+  const names = screen.getAllByText(/^Pump /).map((cell) => cell.textContent);
+  expect(names).toEqual(Array.from({ length: 205 }, (_, index) => `Pump ${index}`));
+  expect(api.mock.calls.map(([, path]) => path)).toEqual(
+    [1, 2, 3].map((page) => `/crm/v2.2/Contacts/c-1/links/Products?page=${page}&per_page=100`),
   );
 });
 
