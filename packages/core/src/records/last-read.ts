@@ -1,7 +1,7 @@
-import type { WrittenValues } from "./contract";
+import type { FieldDataType, ListTypes, WrittenValues } from "./contract";
 import { isJsonObject } from "./json";
 import { canonicalJson } from "./same-value";
-import { comparedNames, seenOf } from "./write-conflict";
+import { comparedNames, seenOf, valueKey } from "./write-conflict";
 
 /**
  * A key that the objects of a list carry when it is handed to code. The gate writes what counts of
@@ -29,6 +29,8 @@ interface Version {
 }
 interface Field {
   since: number;
+  /** Known of a list, once it held something. */
+  type?: FieldDataType;
   /** The value, for every field but those with rows. */
   whole: Version[];
   /** Whether it holds rows, that the server compares one by one: it has marked them. */
@@ -60,24 +62,6 @@ const keyOf = (item: Values): string => markOf(item)[0] || canonicalJson(plain(i
 /** A list or an object without an id is made from a copy; other values are what the code says now. */
 const isComposed = (value: unknown): boolean =>
   Array.isArray(value) || (isJsonObject(value) && !Object.hasOwn(value, "id"));
-
-/**
- * One form for a value however it is written: an empty list is an empty field, and a linked record
- * is its id with or without its name. It only decides whether there was a change; what the server
- * compares is the value itself.
- */
-function normal(value: unknown): string {
-  if (isEmpty(value)) return "null";
-  if (!Array.isArray(value)) return canonicalJson(plain(value));
-  return canonicalJson(
-    value.map((item) =>
-      isItem(item) && Object.keys(item).every((name) => REFERENCE.has(name))
-        ? item.id
-        : plain(item),
-    ),
-  );
-}
-const REFERENCE = new Set(["id", "module", "name", READ_KEY]);
 
 /** Short name of a field of a record, so that a list copied to another one is not taken for its own. */
 function placeOf(key: string, name: string): string {
@@ -179,16 +163,17 @@ export class LastRead {
         if (this.turns.get(key) === settled) this.turns.delete(key);
       }
     }
-    const answer = await send(request);
+    const { types, ...heard } = (await send(request)) as Answer & { types?: ListTypes };
+    const answer = heard as unknown as Answer;
     const value = "value" in answer ? answer.value : null;
     const listed = operation === "related" ? given[3] : module;
     if (operation === "get" || operation === "create") {
-      const read = this.learn(module, value, asked);
+      const read = this.learn(module, value, asked, types);
       return read === value ? answer : { ...answer, value: read };
     }
     if ((operation !== "search" && operation !== "related") || !isJsonObject(value)) return answer;
     if (!Array.isArray(value.records)) return answer;
-    const records = value.records.map((record) => this.learn(listed, record, asked));
+    const records = value.records.map((record) => this.learn(listed, record, asked, types));
     return { ...answer, value: { ...value, records } };
   }
 
@@ -205,12 +190,20 @@ export class LastRead {
     let seen: Values | null = null;
     if (options.seen === undefined || isJsonObject(options.seen)) {
       const named = seenOf(values, options.seen ?? {});
-      seen = { ...this.seen(key, marked, asked, keys), ...(plain(named) as Values) };
+      // What the code names stands by itself, also one half of a discount.
+      const alone = comparedNames(named);
+      const rest = Object.entries(this.seen(key, marked, asked, keys));
+      seen = {
+        ...Object.fromEntries(rest.filter(([name]) => !alone.has(name))),
+        ...(plain(named) as Values),
+      };
+      for (const name of alone) keys.delete(name);
+      const fields = this.records.get(key)?.fields;
       for (const [name, value] of Object.entries(named))
         keys.set(
           name,
           new Map([
-            [WHOLE, normal(value)],
+            [WHOLE, valueKey(name, fields?.get(name)?.type, plain(value))],
             ...objectsOf(value).map((item) => [item.id, keyOf(item)] as const),
           ]),
         );
@@ -221,11 +214,17 @@ export class LastRead {
         : [operation, module, id, values, ...(given === undefined ? [] : [given])],
     );
     // What it changed is for this memory only.
-    const { written, ...shown } = answer as Answer & { written?: WrittenValues; value?: unknown };
+    const { written, types, ...shown } = answer as Answer & {
+      written?: WrittenValues;
+      types?: ListTypes;
+      value?: unknown;
+    };
     return {
       ...shown,
       ...(isItem(shown.value)
-        ? { value: this.keep(key, shown.value, asked, { written: written ?? {}, keys }) }
+        ? {
+            value: this.keep(key, shown.value, asked, types, { written: written ?? {}, keys }),
+          }
         : {}),
     } as Answer;
   }
@@ -292,8 +291,8 @@ export class LastRead {
     return { at: Number(at), until: until ? Number(until) : asked };
   }
 
-  private learn(module: unknown, record: unknown, asked: number): unknown {
-    return isItem(record) ? this.keep(`${module}/${record.id}`, record, asked) : record;
+  private learn(module: unknown, record: unknown, asked: number, types?: ListTypes): unknown {
+    return isItem(record) ? this.keep(`${module}/${record.id}`, record, asked, types) : record;
   }
 
   /** Notes the answer and gives it back with its marks. */
@@ -301,6 +300,7 @@ export class LastRead {
     key: string,
     record: Item,
     asked: number,
+    types: ListTypes = {},
     write?: { written: WrittenValues; keys: Keys },
   ): Item {
     const at = ++this.clock;
@@ -315,6 +315,10 @@ export class LastRead {
     const mark = late ? `${this.name}.${asked}.${asked}` : `${this.name}.${at}.`;
     const shown: Record<string, unknown> = {};
     const before = known.size;
+    // Half a discount that was read alone is not to be compared with an earlier other half.
+    if (!late)
+      for (const name of comparedNames(record))
+        if (!Object.hasOwn(record, name)) known.fields.delete(name);
     for (const [name, value] of Object.entries(record)) {
       const items = objectsOf(value);
       const place = placeOf(key, name);
@@ -326,10 +330,11 @@ export class LastRead {
           )
         : value;
       if (name === "id" || late) continue;
-      const field = known.fields.get(name) ?? {
+      const field: Field = known.fields.get(name) ?? {
         ...{ since: at, whole: [], rows: false, items: new Map() },
       };
       known.fields.set(name, field);
+      if (Object.hasOwn(types, name)) field.type = types[name];
       const written = write?.written ?? {};
       const wrote = Object.hasOwn(written, name) ? written[name] : false;
       const note = (
@@ -357,7 +362,7 @@ export class LastRead {
         note(
           field.whole,
           Boolean(wrote),
-          { key: normal(value), value: plain(value) },
+          { key: valueKey(name, field.type, plain(value)), value: plain(value) },
           held?.get(WHOLE),
         );
       const own = Array.isArray(wrote) ? new Set<string>(wrote) : wrote;

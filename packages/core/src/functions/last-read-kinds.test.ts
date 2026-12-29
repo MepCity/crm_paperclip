@@ -339,6 +339,41 @@ describe.each(Object.keys(ways))("for a %s", (way) => {
       }
   });
 
+  it.each(own)("%s, %s: goes on after it put them in another order", async (...given) => {
+    const [, , kind, shape] = given;
+    const { items, make, stored, put, read, write } = await open(kind);
+    const [a, b, c] = items;
+    for (const named of [false, true]) {
+      const id = await make([a, b]);
+      const old = shape((await read(id)) as unknown[]);
+      // As a copy the code made itself.
+      const seen = (value: unknown[]) =>
+        named
+          ? [
+              {
+                seen: {
+                  [kind.field]: value.map((i) => (typeof i === "string" ? i : bare(i as Row))),
+                },
+              },
+            ]
+          : [];
+      const turned = await write(id, old.toReversed(), ...seen(old));
+      expect(turned.error).toBeUndefined();
+      const more = await write(id, [...shape(turned.value as unknown[]), c]);
+      expect([named, more.error]).toEqual([named, undefined]);
+      expect(names(await stored(id))).toEqual(names([a, b, c]));
+      // The first copy is still a copy of what only the code itself changed since.
+      expect([named, (await write(id, old)).error]).toEqual([named, undefined]);
+      expect(names(await stored(id))).toEqual(names([a, b]));
+      if (kind.unordered) {
+        // The same to the server, whoever did it.
+        await put(id, [b, a]);
+        await read(id);
+        expect((await write(id, [...old, c])).error).toBeUndefined();
+      }
+    }
+  });
+
   it.each(everyKind.filter(([, { single }]) => single))("%s is one value", async (_name, kind) => {
     const { items, make, stored, put, read, write } = await open(kind);
     const [a, b, c] = items;
@@ -378,7 +413,8 @@ describe.each(Object.keys(ways))("for a %s", (way) => {
       const states = [{ by: "peer", key: key(await stored(id)) }];
       const note = async (by: string) => {
         const now = key(await stored(id));
-        if (now !== states.at(-1)?.key) states.push({ by, key: now });
+        // Another order of these is no change, whoever makes it.
+        if (kept(now) !== kept(states.at(-1)?.key)) states.push({ by, key: now });
       };
       /** Whether only the code itself changed the value since. */
       const alone = (from: number) => states.slice(from + 1).every(({ by }) => by === "me");

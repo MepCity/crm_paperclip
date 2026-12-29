@@ -199,6 +199,32 @@ describe.each(Object.keys(ways))("a record changed by somebody else, for a %s", 
       }
     });
 
+    it("does not mix the half of a discount that is named, or read last, with another reading", async () => {
+      await open(3);
+      const discount = async () => {
+        const { Discount, Discount_Percentage } = (await others.get(module, id)).fields;
+        return [Discount, Discount_Percentage ?? null];
+      };
+      const half = async () =>
+        (await ask("search", module, { fields: ["Discount"] })).value?.records[0];
+      await others.update(module, id, { Discount: 15 });
+      const old = await half();
+      await others.update(module, id, { Discount_Percentage: 10 });
+      await ask("get", module, id);
+      expect(await refused(ask("update", module, id, { Discount: 5 }, { seen: old }))).toBe(
+        "record_changed",
+      );
+      expect(await discount()).toEqual([30, 10]);
+      const now = { seen: { Discount: 30 } };
+      expect(await refused(ask("update", module, id, { Discount: 5 }, now))).toBeUndefined();
+      expect(await discount()).toEqual([5, null]);
+      // The percentage it knows is from before; the amount it has just read is not.
+      await others.update(module, id, { Discount_Percentage: 20 });
+      await half();
+      expect(await refused(ask("update", module, id, { Discount: 7 }))).toBeUndefined();
+      expect(await discount()).toEqual([7, null]);
+    });
+
     it("is reported for lines made anew, until the code says what it saw", async () => {
       await open(1, 1);
       await theirs(0, 5);

@@ -1,4 +1,5 @@
 import type {
+  FieldDataType,
   FieldDefinition,
   FieldValue,
   JsonValue,
@@ -88,6 +89,14 @@ export const sameWriteValue = (
   right: FieldValue | undefined,
   rowCell = false,
 ): boolean => sameValue(writeKey(field, left, rowCell), writeKey(field, right, rowCell));
+
+/** Equal for two values of a field that `sameWriteValue` finds equal. */
+export const valueKey = (
+  apiName: string,
+  dataType: FieldDataType | undefined,
+  value: unknown,
+): string =>
+  canonicalJson(writeKey({ apiName, dataType: dataType ?? "text" }, value as FieldValue));
 
 /** Entering an amount without a percentage switches an existing discount to amount mode. */
 export function withAmountDiscount<T extends RecordInput>(input: T): T {

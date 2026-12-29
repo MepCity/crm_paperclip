@@ -15,6 +15,7 @@ import { MAX_FIELD_API_NAME } from "../records/address-fields";
 import {
   type Criteria,
   type FieldDefinition,
+  type ListTypes,
   lookupTargetModules,
   type RecordData,
   type RecordInput,
@@ -149,14 +150,37 @@ export interface RecordGate {
 /** `$access` says what the person may do, not what the record holds. */
 const plain = ({ id: recordId, fields: values }: RecordData) => ({ id: recordId, ...values });
 
+/** What the memory of the code is told beside an answer: how to compare, and what was changed. */
+interface Aside {
+  types?: ListTypes;
+  written?: WrittenValues;
+}
+
 /** The records as code gets them; a row says what of it counts when two are compared. */
-async function forCode(records: FunctionRecords, module: string, found: readonly RecordData[]) {
+async function forCode(
+  records: FunctionRecords,
+  module: string,
+  found: readonly RecordData[],
+  aside: Aside,
+) {
   const shown: Record<string, unknown>[] = found.map(plain);
-  if (!shown.some((record) => Object.values(record).some((value) => subformRows(value).length)))
-    return shown;
-  const lists = (await records.getModule(module)).fields.filter(holdsRows);
+  const filled = new Set(
+    shown.flatMap((record) =>
+      Object.keys(record).filter((name) => {
+        const value = record[name];
+        return Array.isArray(value) && value.length > 0;
+      }),
+    ),
+  );
+  if (!filled.size) return shown;
+  const lists = (await records.getModule(module)).fields.filter(({ apiName }) =>
+    filled.has(apiName),
+  );
+  aside.types = Object.fromEntries(
+    lists.flatMap((field) => (holdsRows(field) ? [] : [[field.apiName, field.dataType]])),
+  );
   for (const record of shown)
-    for (const field of lists) {
+    for (const field of lists.filter(holdsRows)) {
       const rows = subformRows(record[field.apiName]);
       if (rows.length)
         record[field.apiName] = rows.map((row) => ({
@@ -225,6 +249,7 @@ async function related(
     Request,
     ["related", ...unknown[]]
   >,
+  aside: Aside,
 ) {
   await records.get(module, recordId);
   const metadata = await records.getModule(relatedModule);
@@ -258,7 +283,7 @@ async function related(
     filters: { field: lookup.apiName, comparator: "equal", value: { module, id: recordId } },
   });
   return {
-    records: await forCode(records, relatedModule, result.records),
+    records: await forCode(records, relatedModule, result.records, aside),
     more: result.moreRecords,
   };
 }
@@ -270,8 +295,7 @@ async function perform(
   request: Request,
   functions: FunctionCalls | undefined,
   signal: AbortSignal | undefined,
-  /** Hears what an update changed. */
-  changes: (changed: WrittenValues) => void,
+  aside: Aside,
 ): Promise<unknown> {
   switch (request[0]) {
     case "getVariable":
@@ -306,7 +330,8 @@ async function perform(
     }
     case "get": {
       const records = await recordService();
-      return (await forCode(records, request[1], [await records.get(request[1], request[2])]))[0];
+      const record = await records.get(request[1], request[2]);
+      return (await forCode(records, request[1], [record], aside))[0];
     }
     case "create":
     case "update": {
@@ -329,12 +354,14 @@ async function perform(
           ? await records.create(module, values)
           : await records.update(module, request[2], values, {
               ...(seen ? { seen } : {}),
-              changes,
+              changes: (changed) => {
+                aside.written = changed;
+              },
             });
-      return (await forCode(records, module, [record]))[0];
+      return (await forCode(records, module, [record], aside))[0];
     }
     case "related":
-      return related(await recordService(), request);
+      return related(await recordService(), request, aside);
     case "search": {
       const records = await recordService();
       const [, module, { where, match, fields: wanted, sort, page, perPage }] = request;
@@ -350,7 +377,10 @@ async function perform(
         ...(wanted ? { fields: wanted } : {}),
         ...(sort ? { sort } : {}),
       });
-      return { records: await forCode(records, module, result.records), more: result.moreRecords };
+      return {
+        records: await forCode(records, module, result.records, aside),
+        more: result.moreRecords,
+      };
     }
   }
 }
@@ -446,7 +476,7 @@ export function recordGate(deps: {
         request[0] === "create" ? request[3] : request[0] === "update" ? request[4] : undefined;
       const quiet = options?.trigger?.length === 0;
       let ok = false;
-      let written: WrittenValues | undefined;
+      const aside: Aside = {};
       /** What the code gets: only that is remembered as read. */
       const done = async (asked: Request) => {
         try {
@@ -460,14 +490,12 @@ export function recordGate(deps: {
             asked,
             functions,
             signal,
-            (changed) => {
-              written = changed;
-            },
+            aside,
           );
           // Every value it ever had in this run: a replaced key may still open the other service.
           if (request[0] === "getVariable" || request[0] === "setVariable")
             functions?.remember({ [request[1]]: value });
-          const answer = { value: value ?? null, ...(written ? { written } : {}) };
+          const answer = { value: value ?? null, ...aside };
           if (Buffer.byteLength(JSON.stringify(answer)) <= answerBytes) return answer;
           return refusal(
             ctx,
@@ -519,7 +547,7 @@ export function recordGate(deps: {
         const answer = await lastRead.ask(request, (sent) => done(sent as Request), asked);
         ok = "value" in answer;
         // The page of client code learns from it in the same way.
-        return JSON.stringify(ok && written && !functions ? { ...answer, written } : answer);
+        return JSON.stringify(ok && !functions ? { ...answer, ...aside } : answer);
       } catch (error) {
         if (error instanceof StopRunError) throw error;
         return JSON.stringify(await failed(error));
