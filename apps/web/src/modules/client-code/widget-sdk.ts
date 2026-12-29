@@ -12,20 +12,27 @@ export const WIDGET_SDK = `(() => {
   let ready;
   let context;
   const page = new Promise((resolve) => { ready = resolve; });
-  const send = (message, bytes) => page.then(() => bytes
-    ? port.postMessage([JSON.stringify(message), bytes], [bytes])
-    : port.postMessage(JSON.stringify(message)));
+  const send = (message) => page.then(() => port.postMessage(JSON.stringify(message)));
   const ask = (type, request, bytes) => new Promise((resolve, reject) => {
     const id = String(++next);
     waiting.set(id, { resolve, reject });
-    send({ type, id, request }, bytes);
+    page.then(() => {
+      let text = JSON.stringify({ type, id, request });
+      // Too long a text ends the channel, so the page gets an empty request and answers that.
+      if (text.length > ${CLIENT_CODE_LIMITS.messageLength}) text = JSON.stringify({ type, id, request: [] });
+      if (bytes) port.postMessage([text, bytes], [bytes]);
+      else port.postMessage(text);
+    }).catch((error) => {
+      waiting.delete(id);
+      reject(error);
+    });
   });
   const call = (...request) => ask("call", request);
   // The bytes move over instead of being copied. A file over the limit goes without them, and
   // the page answers why.
   const give = async (work, module, place, file) => ask(
     "file",
-    [work, module, place, { name: String(file.name || "file"), type: file.type }],
+    [work, module, place, { name: String(file.name || "file"), type: String(file.type || "") }],
     file.size > ${CLIENT_CODE_LIMITS.fileBytes} ? undefined : await file.arrayBuffer(),
   );
   const receive = ({ data }) => {
@@ -71,12 +78,19 @@ export const WIDGET_SDK = `(() => {
     get: (module, id) => call("get", module, id),
     search: (module, query) => call("search", module, query ?? {}),
     create: (module, values) => call("create", module, values),
-    update: (module, id, values) => call("update", module, id, values),
+    // With the record as it was read, the server refuses to write over what others changed since.
+    update: async (module, id, values, seen) => call("update", module, id, values, ...(seen
+      ? [{ seen: Object.fromEntries(Object.keys(values).map((name) => [name, seen[name] ?? null])) }]
+      : [])),
     attachFile: (module, id, file) => give("attach", module, id, file),
     uploadFile: (module, field, file) => give("upload", module, field, file),
     getFile: (module, id, fileId) => ask("file", ["get", module, id, fileId]),
-    message: (text, tone = "info") => send({ type: "message", text: String(text), tone: String(tone) }),
-    resize: (height) => send({ type: "resize", height: Number(height) }),
+    message: (text, tone = "info") => send({
+      type: "message",
+      text: String(text).slice(0, ${CLIENT_CODE_LIMITS.textLength}),
+      tone: String(tone).slice(0, 20),
+    }),
+    resize: (height) => send({ type: "resize", height: Math.min(Math.max(Number(height) || 0, 0), 1e5) }),
     close: (changed = false) => send({ type: "close", changed: Boolean(changed) }),
   });
 })();

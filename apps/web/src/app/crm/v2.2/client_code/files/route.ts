@@ -1,4 +1,5 @@
 import { throughChannel } from "@crm/core/access";
+import { CLIENT_CODE_LIMITS } from "@crm/core/client-code/model";
 import { ValidationError } from "@crm/core/errors";
 import { isRecordFileId } from "@crm/core/records";
 import { z } from "zod";
@@ -9,9 +10,13 @@ import { readRecordFile, uploadForField } from "@/server/record-files";
 
 export const dynamic = "force-dynamic";
 
-const id = z.string().min(1).max(100);
+const { fileBytes, nameLength, fieldPathLength } = CLIENT_CODE_LIMITS;
+const id = z.string().min(1).max(nameLength);
 const place = { widget: z.uuid(), module: id };
-const uploadQuery = z.object({ ...place, field: id });
+const uploadQuery = z.object({
+  ...place,
+  field: z.string().min(1).max(fieldPathLength),
+});
 const attachQuery = z.object({ ...place, record: id });
 const readQuery = attachQuery.extend({ file: id });
 
@@ -34,7 +39,12 @@ export const GET = apiRoute(
     forWidget(input, readQuery, async ({ module, record, file }) => {
       const { ctx, request } = input;
       if (!isRecordFileId(file))
-        return answerAttachment(ctx, { module, recordId: record, attachmentId: file }, request);
+        return answerAttachment(
+          ctx,
+          { module, recordId: record, attachmentId: file },
+          request,
+          fileBytes,
+        );
       const params = { module };
       await assertApiPermission(ctx, { module: "$module", action: "view" }, { params });
       return readRecordFile(ctx, module, record, file);
@@ -48,7 +58,7 @@ export const POST = apiRoute(
     const { ctx, request, query } = input;
     if (query.record !== undefined)
       return forWidget(input, attachQuery, ({ module, record }) =>
-        answerAttachment(ctx, { module, recordId: record }, request),
+        answerAttachment(ctx, { module, recordId: record }, request, fileBytes),
       );
     return forWidget(input, uploadQuery, async ({ module, field }) => {
       const spec = (["create", "edit"] as const).map((action) => ({ module: "$module", action }));

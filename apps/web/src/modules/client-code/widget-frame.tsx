@@ -9,7 +9,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import type { MessageKey } from "@/i18n/catalogs";
 import { useUiTranslations } from "@/i18n/client-provider";
-import { callAsPerson, fetchWidgetFrame, fileAsPerson } from "./api";
+import { callAsPerson, type FileRequest, fetchWidgetFrame, fileAsPerson } from "./api";
 import { widgetShell } from "./widget-shell";
 
 const TONES = ["info", "success", "warning", "danger"] as const;
@@ -18,25 +18,25 @@ const WINDOW_MS = 10_000;
 /** Requests of one widget the server has not answered yet. */
 const OPEN_CALLS = 20;
 
-const name = z.string().min(1).max(100);
+const name = z.string().min(1).max(CLIENT_CODE_LIMITS.nameLength);
+const callSchema = z.array(z.unknown()).min(1).max(5);
+const about = z.strictObject({ name: z.string().min(1).max(255), type: z.string().max(200) });
+const fileSchema: z.ZodType<FileRequest> = z.union([
+  z.tuple([z.literal("attach"), name, name, about]),
+  z.tuple([
+    z.literal("upload"),
+    name,
+    z.string().min(1).max(CLIENT_CODE_LIMITS.fieldPathLength),
+    about,
+  ]),
+  z.tuple([z.literal("get"), name, name, name]),
+]);
 const messageSchema = z.discriminatedUnion("type", [
   z.strictObject({
-    type: z.literal("call"),
+    type: z.enum(["call", "file"]),
     id: z.string().min(1).max(40),
-    request: z.array(z.unknown()).min(1).max(4),
-  }),
-  z.strictObject({
-    type: z.literal("file"),
-    id: z.string().min(1).max(40),
-    request: z.union([
-      z.tuple([
-        z.enum(["attach", "upload"]),
-        name,
-        name,
-        z.strictObject({ name: z.string().min(1).max(255), type: z.string().max(200) }),
-      ]),
-      z.tuple([z.literal("get"), name, name, name]),
-    ]),
+    // What is wrong in here is an answer to this one request and ends nothing.
+    request: z.array(z.unknown()),
   }),
   z.strictObject({
     type: z.literal("message"),
@@ -47,9 +47,7 @@ const messageSchema = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("close"), changed: z.boolean() }),
   z.strictObject({
     type: z.literal("form"),
-    values: z
-      .record(z.string().min(1).max(100), z.json())
-      .refine((values) => Object.keys(values).length <= 50),
+    values: z.record(name, z.json()).refine((values) => Object.keys(values).length <= 50),
   }),
 ]);
 export type WidgetMessage = z.infer<typeof messageSchema> & { bytes?: ArrayBuffer };
@@ -66,7 +64,9 @@ export function widgetReader(now: () => number = () => performance.now()) {
   let arrivals: { at: number; size: number }[] = [];
   return (data: unknown): WidgetMessage | null => {
     const at = now();
-    const [text, bytes, ...more]: unknown[] = Array.isArray(data) ? data : [data];
+    // The length comes first: a list can claim billions of places.
+    if (Array.isArray(data) && data.length !== 1 && data.length !== 2) return null;
+    const [text, bytes]: unknown[] = Array.isArray(data) ? data : [data];
     const file = isBuffer(bytes) ? bytes : undefined;
     arrivals = arrivals.filter((one) => at - one.at < WINDOW_MS);
     arrivals.push({ at, size: file?.byteLength ?? 0 });
@@ -75,8 +75,7 @@ export function widgetReader(now: () => number = () => performance.now()) {
       arrivals.reduce((sum, { size }) => sum + size, 0) > CLIENT_CODE_LIMITS.fileBytesAtOnce ||
       typeof text !== "string" ||
       text.length > CLIENT_CODE_LIMITS.messageLength ||
-      bytes !== file ||
-      more.length
+      bytes !== file
     )
       return null;
     try {
@@ -169,6 +168,8 @@ export function WidgetFrame({
     port.current = port1;
     const read = widgetReader();
     let open = 0;
+    /** Bytes of files that were read and not handed over yet. */
+    let reading = 0;
     const answer = (body: object, bytes?: ArrayBuffer) => {
       if (port.current !== port1) return;
       const text = JSON.stringify(body);
@@ -185,23 +186,44 @@ export function WidgetFrame({
           if (open >= OPEN_CALLS)
             return answer({
               id,
-              error: { code: "busy", message: t("clientCode.texts.calls") },
+              error: { code: "busy", message: t("clientCode.widgets.busy") },
             });
-          open++;
-          const asked =
-            message.type === "call"
-              ? callAsPerson(orgSlug, { kind: "widget", id: widgetId }, message.request).then(
+          let weight = 0;
+          const weigh = (bytes: number) => {
+            weight += bytes;
+            reading += bytes;
+            return reading <= CLIENT_CODE_LIMITS.fileBytesAtOnce;
+          };
+          const ask = () => {
+            if (message.type === "call") {
+              const request = callSchema.safeParse(message.request).data;
+              return (
+                request &&
+                callAsPerson(orgSlug, { kind: "widget", id: widgetId }, request).then(
                   (result) => [result] as const,
                 )
-              : fileAsPerson(orgSlug, widgetId, message.request, message.bytes, {
-                  size: t("recordUi.files.tooLarge", {
-                    max: CLIENT_CODE_LIMITS.fileBytes / 1_000_000,
-                  }),
-                  type: t("recordUi.attachments.unsupportedType"),
-                  failed: t("recordUi.files.failed"),
-                });
+              );
+            }
+            const request = fileSchema.safeParse(message.request).data;
+            const texts = {
+              size: t("recordUi.files.tooLarge", { max: CLIENT_CODE_LIMITS.fileBytes / 1_000_000 }),
+              type: t("recordUi.attachments.unsupportedType"),
+              link: t("clientCode.widgets.link"),
+              busy: t("clientCode.widgets.busy"),
+              failed: t("recordUi.files.failed"),
+            };
+            return request && fileAsPerson(orgSlug, widgetId, request, message.bytes, texts, weigh);
+          };
+          const asked = ask();
+          if (!asked)
+            return answer({
+              id,
+              error: { code: "invalid_request", message: t("clientCode.widgets.request") },
+            });
+          open++;
           void asked.then(([result, bytes]) => {
             open--;
+            reading -= weight;
             answer({ id, ...result }, bytes);
           });
           return;

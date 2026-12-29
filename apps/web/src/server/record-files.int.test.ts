@@ -13,7 +13,7 @@ import {
 import { setClientCodeEnabled } from "@crm/core/client-code";
 import { CLIENT_CODE_LIMITS } from "@crm/core/client-code/model";
 import { addTestFields, everyField, fieldBase } from "@crm/core/customization/test-fields";
-import type { RecordFile } from "@crm/core/records";
+import { MAX_FIELD_API_NAME, type RecordFile } from "@crm/core/records";
 import { createFixtureRecycleBinService } from "@crm/core/records/fixture";
 import { createRecordPersistence, installRecordPersistence } from "@crm/core/records/persistence";
 import { addAccessTestMember, createTestOrganization, createTestUser } from "@crm/core/testing";
@@ -414,17 +414,28 @@ it("validates attachment source members in the route's organization", async () =
 });
 
 describe("a file of a widget", () => {
+  const LONG = "F".repeat(MAX_FIELD_API_NAME);
+  const paperField = everyField.find(({ apiName }) => apiName === "Papers");
   let widget: string;
   let own: Awaited<ReturnType<typeof createTestOrganization>>;
   let guest: Awaited<ReturnType<typeof addAccessTestMember>>;
   beforeAll(async () => {
     own = await createTestOrganization();
     guest = await addAccessTestMember(own.ctx, { profile: "standard" });
-    await addTestFields(
-      own.ctx,
-      "Leads",
-      everyField.filter((field) => field.upload),
-    );
+    await addTestFields(own.ctx, "Leads", [
+      ...everyField.filter((field) => field.upload),
+      { ...paperField, apiName: LONG, label: "Long" },
+      {
+        ...{ ...paperField, apiName: "Rows", label: "Rows", dataType: "subform" },
+        upload: undefined,
+        subform: {
+          ...{ type: "standard", maxRows: 5, reorder: true },
+          columns: [
+            { apiName: LONG, label: "Long", dataType: "fileupload", upload: { maxFiles: 1 } },
+          ],
+        },
+      },
+    ] as Parameters<typeof addTestFields>[2]);
     await setClientCodeEnabled(own.ctx, true);
     ({ id: widget } = await getWidgets().create(own.ctx, {
       ...{ name: "Papers", description: "", type: "web_tab", module: null },
@@ -463,7 +474,7 @@ describe("a file of a widget", () => {
   const call = (...request: unknown[]) =>
     answerCall(own.ctx, { source: { kind: "widget", id: widget }, request }) as Promise<{
       value?: { Papers?: RecordFile[] };
-      error?: { message: string; fields?: Record<string, string[]> };
+      error?: { code: string; message: string; fields?: Record<string, string[]> };
     }>;
 
   it("joins the files a field holds already, up to the number the field takes", async () => {
@@ -486,6 +497,59 @@ describe("a file of a widget", () => {
     expect((await call("get", "Leads", id)).value?.Papers).toEqual(held);
     const response = await get(own.admin, id, first.id);
     expect(await response.text()).toBe(PDF);
+  });
+
+  it("is not lost when two people add one at the same time", async () => {
+    const [mine, yours] = await Promise.all(
+      ["mine", "yours"].map(async (name) => (await put(own.admin, `${name}.pdf`, PDF)).file),
+    );
+    const { id } = await getRecordService(own.ctx).create("Leads", lead({}));
+    const add = async (file: unknown) => {
+      const held = (await call("get", "Leads", id)).value?.Papers ?? [];
+      return () =>
+        call("update", "Leads", id, { Papers: [...held, file] }, { seen: { Papers: held } });
+    };
+    // Both have read the field before either writes.
+    const saves = await Promise.all([add(mine), add(yours)]);
+    const answers = await Promise.all(saves.map((save) => save()));
+    const [late, ...others] = answers.flatMap(({ error }, index) => (error ? [index] : []));
+    expect(others).toEqual([]);
+    expect(answers[late ?? 0]?.error).toMatchObject({
+      code: "record_changed",
+      message: "This record changed while you were editing.",
+    });
+    expect((await (await add([mine, yours][late ?? 0]))()).error).toBeUndefined();
+    const names = ((await call("get", "Leads", id)).value?.Papers ?? []).map(({ name }) => name);
+    expect(names.sort()).toEqual(["mine.pdf", "yours.pdf"]);
+  });
+
+  it("goes into a field with the longest name, also in a row", async () => {
+    const { file } = await put(own.admin, "a.pdf", PDF, LONG);
+    const row = (await put(own.admin, "b.pdf", PDF, `Rows.${LONG}`)).file;
+    const { id } = await getRecordService(own.ctx).create("Leads", lead({}));
+    const saved = await call("update", "Leads", id, { [LONG]: [file], Rows: [{ [LONG]: [row] }] });
+    expect(saved.value).toMatchObject({ [LONG]: [file], Rows: [{ [LONG]: [row] }] });
+  });
+
+  it("is sent and read up to its limit, whatever the attachments of a record may hold", async () => {
+    const { id } = await getRecordService(own.ctx).create("Leads", lead({}));
+    const size = CLIENT_CODE_LIMITS.fileBytes;
+    const url = `${origin}/crm/v2.2/Leads/${id}/Attachments`;
+    const byHand = async (bytes: number) => {
+      const body = new FormData();
+      body.set("file", new File(["a".repeat(bytes)], "large.txt"));
+      const response = await ADD_ATTACHMENT(
+        new Request(url, { method: "POST", headers: signedIn(own.admin), body }),
+        { params: Promise.resolve({ module: "Leads", recordId: id }) },
+      );
+      expect(response.status).toBe(201);
+      return (await response.json()).data[0].details.id as string;
+    };
+    expect((await get(own.admin, id, await byHand(size + 1))).status).toBe(413);
+    const fits = await get(own.admin, id, await byHand(size));
+    expect((await fits.arrayBuffer()).byteLength).toBe(size);
+    expect((await attach(own.admin, id, "over.txt", "a".repeat(size + 1))).status).toBe(413);
+    expect((await attach(own.admin, id, "full.txt", "a".repeat(size))).status).toBe(201);
   });
 
   it("goes to the attachments and is read from there", async () => {
@@ -514,10 +578,17 @@ describe("a file of a widget", () => {
     const standard = (await listProfiles(own.ctx)).find((profile) => profile.kind === "standard");
     await putFieldPermissions(own.ctx, {
       ...{ profileId: standard?.id ?? "", module: "Leads" },
+      fields: [{ field: "Papers", access: "read_only" }],
+    });
+    expect((await get(guest, id, file.id)).status).toBe(200);
+    expect((await put(guest, "a.pdf", PDF)).body.message).toBe("This field is read-only.");
+    await putFieldPermissions(own.ctx, {
+      ...{ profileId: standard?.id ?? "", module: "Leads" },
       fields: [{ field: "Papers", access: "hidden" }],
     });
     expect((await get(guest, id, file.id)).status).toBe(404);
-    expect((await put(guest, "a.pdf", PDF)).status).toBe(400);
+    // A hidden field is not told apart from one that does not exist.
+    expect((await put(guest, "a.pdf", PDF)).body.message).toBe("Name an image or file field.");
   });
 
   it("is counted, and ends with the switch", async () => {

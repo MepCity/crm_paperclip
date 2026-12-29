@@ -203,6 +203,7 @@ document.getElementById("out").onclick = () => { location.href = "${outside.addr
     await expect(window.getByText(/left its page/)).toBeVisible();
     // Nor by saving a file from somewhere else.
     await window.getByRole("button", { name: "Open again" }).click();
+    await expect(inside.contentFrame().getByText(/record Yılmaz$/)).toBeVisible();
     await inside.contentFrame().getByRole("button", { name: "Save from outside" }).click();
     await expect(window.getByText(/left its page/)).toBeVisible();
     expect(outside.asked).toEqual([]);
@@ -262,6 +263,16 @@ test("a widget adds files to a record with the rights of whoever opens it", asyn
     Papers: (await upload.json()).data,
   });
 
+  // By hand an attachment may be larger than what a widget reads.
+  const large = await page.request.post(`/crm/v2.2/Leads/${lead}/Attachments`, {
+    headers,
+    multipart: {
+      file: { name: "by-hand.txt", mimeType: "text/plain", buffer: Buffer.alloc(20_000_001, "a") },
+    },
+  });
+  expect(large.ok(), await large.text()).toBe(true);
+  const { id: largeId } = (await large.json()).data[0].details;
+
   const main = `const { module, recordId } = await crm.page;
 const out = document.getElementById("out");
 const said = (work) => work.catch((error) => error.name + ": " + error.message);
@@ -270,14 +281,18 @@ document.getElementById("add").onclick = async () => {
   out.textContent = "";
   const file = new File(["İkinci"], "Şartname.txt", { type: "text/plain" });
   const field = said((async () => {
-    const held = (await crm.get(module, recordId)).Papers ?? [];
+    const record = await crm.get(module, recordId);
     const added = await crm.uploadFile(module, "Papers", file);
-    const { Papers } = await crm.update(module, recordId, { Papers: [...held, added] });
+    const { Papers } = await crm.update(module, recordId, { Papers: [...record.Papers ?? [], added] }, record);
+    const late = await said(crm.update(module, recordId, { Papers: [added] }, record));
+    if (!late.startsWith?.("CrmError: This record changed")) throw new Error("written over");
     return (await Promise.all(Papers.map(({ id }) => text(id)))).join(" ");
   })());
   const attached = said(crm.attachFile(module, recordId, file).then(({ id }) => text(id)));
   const large = said(crm.attachFile(module, recordId, new File([new Uint8Array(20_000_001)], "large.txt")));
-  for (const line of await Promise.all([field, attached, large])) out.append(line, document.createElement("br"));
+  const read = said(text("${largeId}"));
+  const wrong = said(crm.getFile(module, undefined, "1"));
+  for (const line of await Promise.all([field, attached, large, read, wrong])) out.append(line, document.createElement("br"));
   out.append("done");
 };`;
   const made = await page.request.post("/crm/v2.2/client_code/widgets", {
@@ -312,11 +327,16 @@ document.getElementById("add").onclick = async () => {
     await expect(widget.locator("#out")).toContainText("done", { timeout: 30_000 });
     return (await widget.locator("#out").innerText()).split("\n");
   };
+  const refused = [
+    "CrmError: Each file can be up to 20 MB.",
+    "CrmError: Each file can be up to 20 MB.",
+    "CrmError: The request of the widget cannot be read or is too long.",
+  ];
   // The file stands beside the one that was there.
   expect(await add(page)).toEqual([
     "first.txt=first Şartname.txt=İkinci",
     "Şartname.txt=İkinci",
-    "CrmError: Each file can be up to 20 MB.",
+    ...refused,
     "done",
   ]);
   // A third one is over the limit of the field, and the two stay.
@@ -352,14 +372,14 @@ document.getElementById("add").onclick = async () => {
     const member = await context.newPage();
     await signIn(member, await createStandardManagerUser(slug, "CEO"));
     expect(await add(member)).toEqual([
-      "CrmError: Name an image or file field.",
+      "CrmError: This field is read-only.",
       expect.stringMatching(/^CrmError: .*permission/i),
-      "CrmError: Each file can be up to 20 MB.",
+      ...refused,
       "done",
     ]);
   } finally {
     await context.close();
   }
   expect(await stored()).toEqual(["first.txt", "Şartname.txt"]);
-  ignoreFailedResponses(pageErrors, [400]);
+  ignoreFailedResponses(pageErrors, [400, 413]);
 });

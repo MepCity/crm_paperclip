@@ -36,6 +36,7 @@ export async function answerAttachment(
   ctx: OrgContext,
   params: AttachmentParams,
   request: Request,
+  maxFileBytes?: number,
 ): Promise<Response> {
   const method = request.method.toUpperCase();
   assertRoutePermission(
@@ -60,6 +61,7 @@ export async function answerAttachment(
       lifecycle: createFixtureAttachmentLifecycle(ctx),
       blobs,
       batches,
+      maxFileBytes,
       memberNames: () => userNameMap(fromProgram(request) ? storedNames(ctx) : ctx),
       sourceMemberIds: async () => new Set((await listMembers(ctx)).map(({ userId }) => userId)),
       sourceRecords: () => getRecordService(ctx, { source: "import", automation: false }),

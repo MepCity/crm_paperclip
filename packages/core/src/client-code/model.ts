@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_FIELD_API_NAME } from "../records/address-fields";
 import { MAX_FIELD_FILE_BYTES } from "../records/files";
 
 /** Shared with the browser (ADR 0034). */
@@ -19,7 +20,10 @@ export const CLIENT_CODE_LIMITS = {
   questions: 5,
   /** Record requests of one person in a minute, checked by the server. */
   callsPerMinute: 120,
-  /** One file a widget sends or reads, and all it sends in ten seconds. */
+  /** The name of a module or field, or an id; and `Subform.Column`. */
+  nameLength: MAX_FIELD_API_NAME,
+  fieldPathLength: 2 * MAX_FIELD_API_NAME + 1,
+  /** One file a widget sends or reads; all it sends in ten seconds, and all it reads at once. */
   fileBytes: MAX_FIELD_FILE_BYTES,
   fileBytesAtOnce: 100_000_000,
   /** Files the widgets of one person send or read in a minute, checked by the server. */

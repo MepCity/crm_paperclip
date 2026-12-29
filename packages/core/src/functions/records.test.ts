@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { afterEach, expect, it, vi } from "vitest";
 import { addTestFields, fieldBase } from "../customization/test-fields";
 import type { AppError, ValidationError } from "../errors";
+import { MAX_FIELD_API_NAME } from "../records/address-fields";
 import { createFixtureRecordService } from "../records/fixture";
 import { loadedStore } from "../records/fixture/open-store";
 import type { OrgContext } from "../tenancy/types";
@@ -45,6 +46,34 @@ function setup() {
 }
 
 afterEach(() => vi.restoreAllMocks());
+
+it("lets code of the browser say what it saw, and nothing else beside the values", async () => {
+  const { deps, records } = setup();
+  const { functions: _, ...browser } = deps;
+  const gate = recordGate(browser);
+  const ask = async (...request: unknown[]) => JSON.parse(await gate.call(JSON.stringify(request)));
+  const { id } = await records.create("Accounts", { Account_Name: "One", Industry: null });
+  const change = (Account_Name: string, options?: object) =>
+    ask("update", "Accounts", id, { Account_Name }, ...(options ? [options] : []));
+  expect(await change("Two", { seen: { Account_Name: "One" } })).toHaveProperty("value.id", id);
+  expect((await change("Three", { seen: { Account_Name: "One" } })).error).toMatchObject({
+    code: "record_changed",
+  });
+  expect((await change("Three", { seen: { Phone: "1" } })).error.code).toBe("validation");
+  expect((await change("Three", { trigger: [] })).error.code).toBe("invalid_request");
+  expect((await records.get("Accounts", id)).fields.Account_Name).toBe("Two");
+  expect(await change("Three")).toHaveProperty("value.Account_Name", "Three");
+}, 20_000);
+
+it("takes a field name as long as the system allows", async () => {
+  const { ctx, ask } = setup();
+  const apiName = "F".repeat(MAX_FIELD_API_NAME);
+  await addTestFields(ctx, "Accounts", [
+    { ...fieldBase, apiName, label: "Long", dataType: "text", maxLength: 10 },
+  ]);
+  const made = await ask("create", "Accounts", { Account_Name: "Long", [apiName]: "x" });
+  expect(made).toHaveProperty(["value", apiName], "x");
+}, 20_000);
 
 it("counts writes against the same limit as reads and ends the run even if caught", async () => {
   const { records, run, deps } = setup();

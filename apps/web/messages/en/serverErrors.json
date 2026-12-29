@@ -629,6 +629,7 @@
     "uploadMalformed": "The file is empty, damaged, or its content does not match its type.",
     "uploadSize": "The file is larger than {max} MB.",
     "uploadField": "Name an image or file field.",
+    "uploadReadOnly": "This field is read-only.",
     "fileLimit": "At most {max} files are possible.",
     "fileGone": "This file no longer exists. Upload it again.",
     "attachmentSourceJson": "Send one JSON object with the source values.",

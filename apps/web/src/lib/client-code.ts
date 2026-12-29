@@ -53,7 +53,7 @@ export function takeTurn({ orgId, userId }: OrgContext, what: "calls" | "files" 
 const sourceSchema = z.strictObject({ kind: z.enum(["script", "widget"]), id: z.uuid() });
 const callSchema = z.strictObject({
   source: sourceSchema,
-  request: z.array(z.unknown()).min(1).max(4),
+  request: z.array(z.unknown()).min(1).max(5),
 });
 
 /** Code that was switched off since the page was opened gets no answer any more. */

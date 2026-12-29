@@ -3,6 +3,7 @@ import { z } from "zod";
 import { CONNECTION_LIMITS } from "../connections/model";
 import { isDatabaseFailure } from "../database-failure";
 import { type AppError, errorText, isAppError, NotFoundError, ValidationError } from "../errors";
+import { MAX_FIELD_API_NAME } from "../records/address-fields";
 import {
   type Criteria,
   type FieldDefinition,
@@ -27,7 +28,7 @@ export type FunctionRecords = Pick<
   "getModule" | "listViews" | "list" | "get" | "create" | "update"
 >;
 
-const name = z.string().min(1).max(100);
+const name = z.string().min(1).max(MAX_FIELD_API_NAME);
 const id = z.string().min(1).max(100);
 const fields = z.record(name, z.unknown());
 const comparator = z.enum([
@@ -60,6 +61,10 @@ const query = z.strictObject({
 });
 /** What a write starts afterwards. An empty list keeps workflow rules from running. */
 const writeOptions = z.strictObject({ trigger: z.array(z.literal("workflow")).max(1).optional() });
+const updateOptions = writeOptions.extend({
+  /** The values the code read, for exactly the fields it sends: others' changes are kept. */
+  seen: fields.optional(),
+});
 const plainValue = z.union([z.string(), z.number(), z.boolean(), z.null()]);
 type PlainValue = z.infer<typeof plainValue>;
 const requestSchema = z.union([
@@ -71,7 +76,7 @@ const requestSchema = z.union([
   z.tuple([z.literal("get"), name, id]),
   z.tuple([z.literal("search"), name, query]),
   z.tuple([z.literal("create"), name, fields, writeOptions.optional()]),
-  z.tuple([z.literal("update"), name, id, fields, writeOptions.optional()]),
+  z.tuple([z.literal("update"), name, id, fields, updateOptions.optional()]),
   z.tuple([
     z.literal("related"),
     name,
@@ -261,11 +266,13 @@ async function perform(
       const values = functions
         ? lookupFields((await records.getModule(module, { forLookupWrite: true })).fields, input)
         : (input as RecordInput);
+      const seen =
+        operation === "update" ? (request[4]?.seen as RecordInput | undefined) : undefined;
       signal?.throwIfAborted();
       return plain(
         operation === "create"
           ? await records.create(module, values)
-          : await records.update(module, request[2], values),
+          : await records.update(module, request[2], values, ...(seen ? [{ seen }] : [])),
       );
     }
     case "related":
@@ -354,7 +361,7 @@ export function recordGate(deps: {
           request[0] === "users" ||
           request[0] === "call" ||
           (request[0] === "create" && request[3]) ||
-          (request[0] === "update" && request[4]) ||
+          (request[0] === "update" && request[4]?.trigger) ||
           (request[0] === "search" && request[2].perPage > FUNCTION_LIMITS.perPage))
       )
         return refusal("invalid_request", "The request cannot be read.");

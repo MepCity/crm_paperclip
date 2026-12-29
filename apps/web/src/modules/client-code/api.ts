@@ -101,12 +101,37 @@ export type FileRequest =
 export interface FileTexts {
   size: string;
   type: string;
+  /** An attachment that is only a link. */
+  link: string;
+  /** More read at once than a widget may. */
+  busy: string;
   failed: string;
+}
+
+/** The bytes of an answer, counted while they come: a compressed one does not tell its length. */
+async function bytesOf(
+  response: Response,
+  weigh: (bytes: number) => boolean,
+): Promise<ArrayBuffer | "size" | "busy"> {
+  const reader = response.body?.getReader();
+  const chunks: Uint8Array<ArrayBuffer>[] = [];
+  let size = 0;
+  for (let part = await reader?.read(); part?.value; part = await reader?.read()) {
+    size += part.value.byteLength;
+    const fits = weigh(part.value.byteLength);
+    if (!fits || size > CLIENT_CODE_LIMITS.fileBytes) {
+      await reader?.cancel();
+      return size > CLIENT_CODE_LIMITS.fileBytes ? "size" : "busy";
+    }
+    chunks.push(part.value);
+  }
+  return new Blob(chunks).arrayBuffer();
 }
 
 /**
  * One file a widget adds to the attachments of a record, uploads for a field or reads, done by the
- * server as the person who looks. The bytes of a file that was read come beside the answer.
+ * server as the person who looks. The bytes of a file that was read come beside the answer;
+ * `weigh` hears of them as they come and says whether there is room for more.
  */
 export async function fileAsPerson(
   orgSlug: string,
@@ -114,6 +139,7 @@ export async function fileAsPerson(
   request: FileRequest,
   bytes: ArrayBuffer | undefined,
   texts: FileTexts,
+  weigh: (bytes: number) => boolean,
 ): Promise<[CallAnswer, ArrayBuffer?]> {
   const path = (more: Record<string, string>) =>
     `/crm/v2.2/client_code/files?${new URLSearchParams({ widget, module: request[1], ...more })}`;
@@ -126,18 +152,14 @@ export async function fileAsPerson(
         headers: { [CRM_ORG_HEADER]: orgSlug },
       });
       if (!response.ok) throw decodeError(response.status, await response.json().catch(() => null));
-      if (Number(response.headers.get("Content-Length")) > CLIENT_CODE_LIMITS.fileBytes) {
-        await response.body?.cancel();
-        return tooLarge;
-      }
+      const read = await bytesOf(response, weigh);
+      if (read === "size") return tooLarge;
+      if (read === "busy") return [{ error: { code: "busy", message: texts.busy } }];
       const name = /filename\*=UTF-8''([^;]+)/.exec(
         response.headers.get("Content-Disposition") ?? "",
       );
       const type = response.headers.get("Content-Type") ?? "";
-      return [
-        { value: { name: decodeURIComponent(name?.[1] ?? id), type } },
-        await response.arrayBuffer(),
-      ];
+      return [{ value: { name: decodeURIComponent(name?.[1] ?? id), type } }, read];
     }
     const [work, , place, { name, type }] = request;
     if (!bytes || bytes.byteLength > CLIENT_CODE_LIMITS.fileBytes) return tooLarge;
@@ -153,9 +175,10 @@ export async function fileAsPerson(
       .data[0]?.details ?? { id: "", Size: 0 };
     return [{ value: { id, name, size } }];
   } catch (error) {
-    if (error instanceof UnexpectedApiError && error.status === 413) return tooLarge;
-    const refusedType = error instanceof UnexpectedApiError && error.status === 415;
-    const message = refusedType ? texts.type : isAppError(error) ? error.message : texts.failed;
+    const status = error instanceof UnexpectedApiError ? error.status : 0;
+    if (status === 413) return tooLarge;
+    const known = { 409: texts.link, 415: texts.type }[status] ?? texts.failed;
+    const message = isAppError(error) ? error.message : known;
     const fields = error instanceof ValidationError ? { fields: error.fieldErrors } : {};
     return [{ error: { code: isAppError(error) ? error.code : "refused", message, ...fields } }];
   }

@@ -1,5 +1,6 @@
 import { CLIENT_CODE_LIMITS, WIDGET_SANDBOX } from "@crm/core/client-code/model";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MAX_FIELD_API_NAME } from "@crm/core/records";
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -11,6 +12,7 @@ const { callAsPerson, fetchWidgetFrame, fileAsPerson } = vi.hoisted(() => ({
 vi.mock("./api", () => ({ callAsPerson, fetchWidgetFrame, fileAsPerson }));
 
 import { WidgetFrame, widgetReader } from "./widget-frame";
+import { WIDGET_SDK } from "./widget-sdk";
 
 afterEach(cleanup);
 
@@ -23,7 +25,7 @@ describe("what a widget sends", () => {
       { type: "navigate", to: "/" },
       { type: "resize", height: "200" },
       { type: "resize", height: 200, more: 1 },
-      { type: "call", id: "1", request: [] },
+      { type: "call", id: "", request: [] },
       { type: "message", text: "x".repeat(CLIENT_CODE_LIMITS.textLength + 1), tone: "info" },
       null,
     ])
@@ -60,9 +62,23 @@ describe("a file a widget sends", () => {
       [JSON.stringify({ type: "resize", height: 200 }), bytes],
       [text(upload), "bytes"],
       [text(upload), bytes, bytes],
-      [text(["remove", "Leads", "5", "f"])],
+      [],
     ])
       expect(read(bad)).toBeNull();
+  });
+
+  it("is refused by the length of the list before anything in it is read", () => {
+    const read = widgetReader();
+    const list = [text(upload), new ArrayBuffer(3)];
+    Object.defineProperty(list, 2, {
+      get: () => {
+        throw new Error("read");
+      },
+    });
+    expect(read(list)).toBeNull();
+    const endless = [text(upload)];
+    endless.length = 2 ** 32 - 1;
+    expect(read(endless)).toBeNull();
   });
 
   it("is weighed over ten seconds", () => {
@@ -77,11 +93,74 @@ describe("a file a widget sends", () => {
   });
 });
 
+/** The interface a widget loads, and what the page would read of what it sends. */
+function openSdk() {
+  let connect: (event: object) => void = () => {};
+  const page = {};
+  const window = {} as { crm: Record<string, (...given: unknown[]) => Promise<unknown>> };
+  new Function("addEventListener", "removeEventListener", "parent", "window", WIDGET_SDK)(
+    (_type: string, listen: typeof connect) => {
+      connect = listen;
+    },
+    () => {},
+    page,
+    window,
+  );
+  const { port1, port2 } = new MessageChannel();
+  const read = widgetReader();
+  const got: ReturnType<typeof read>[] = [];
+  port1.onmessage = ({ data }) => got.push(read(data));
+  connect({ source: page, data: "crm-widget", ports: [port2] });
+  port1.postMessage(JSON.stringify({ type: "page", page: {} }));
+  return { crm: window.crm, got, end: () => port1.close() };
+}
+
+describe("the interface of a widget", () => {
+  const sdk = {} as ReturnType<typeof openSdk>;
+  beforeEach(() => void Object.assign(sdk, openSdk()));
+  afterEach(() => sdk.end());
+
+  it("sends what the widget saw of the fields it changes", async () => {
+    const record = { id: "5", Papers: null, Company: "Example" };
+    void sdk.crm.update?.("Leads", "5", { Papers: [], Note: "x" }, record);
+    void sdk.crm.update?.("Leads", "5", { Note: "x" });
+    await waitFor(() => expect(sdk.got).toHaveLength(2));
+    expect(sdk.got).toEqual([
+      expect.objectContaining({
+        request: [
+          ...["update", "Leads", "5", { Papers: [], Note: "x" }],
+          { seen: { Papers: null, Note: null } },
+        ],
+      }),
+      expect.objectContaining({ request: ["update", "Leads", "5", { Note: "x" }] }),
+    ]);
+  });
+
+  it("sends nothing that would end the channel for a wrong argument", async () => {
+    const { crm, got } = sdk;
+    void crm.getFile?.("Leads", undefined, "9");
+    void crm.create?.("Leads", { Note: "x".repeat(CLIENT_CODE_LIMITS.messageLength) });
+    void crm.message?.("x".repeat(CLIENT_CODE_LIMITS.textLength + 1), "x".repeat(50));
+    void crm.resize?.(undefined);
+    void crm.resize?.(Number.POSITIVE_INFINITY);
+    await waitFor(() => expect(got).toHaveLength(5));
+    expect(got).not.toContain(null);
+  });
+
+  it("refuses a value no message can carry", async () => {
+    const { crm } = sdk;
+    await expect(crm.create?.("Leads", { Count: 1n })).rejects.toThrow(TypeError);
+    await expect(crm.attachFile?.("Leads", "5", undefined)).rejects.toThrow(TypeError);
+  });
+});
+
 describe("the frame of a widget", () => {
   let port: MessagePort | undefined;
   let inside: HTMLIFrameElement;
   const received: { type?: string; id?: string }[] = [];
   const onClose = vi.fn();
+  const readRecord = vi.fn(async () => "record");
+  const OpenRecord = () => useQuery({ queryKey: ["record"], queryFn: readRecord }).data;
 
   beforeEach(async () => {
     port = undefined;
@@ -122,6 +201,7 @@ describe("the frame of a widget", () => {
           place={{ kind: "button", module: "Leads", recordId: "5" }}
           onClose={onClose}
         />
+        <OpenRecord />
       </QueryClientProvider>,
     );
     // The widget is one frame further in than the page around it.
@@ -165,7 +245,60 @@ describe("the frame of a widget", () => {
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
   });
 
-  it("hands files over with the rights of the person and the answer back", async () => {
+  it("answers a call it cannot read and stays open", async () => {
+    const file = { name: "a.pdf", type: "" };
+    for (const [index, request] of [
+      ["get", "Leads", null, "9"],
+      ["get", "Leads", "5"],
+      ["remove", "Leads", "5", "9"],
+      ["attach", "Leads", "x".repeat(300), file],
+      ["attach", "Leads", "5", { ...file, name: "x".repeat(256) }],
+      [],
+    ].entries())
+      await send({ type: "file", id: String(index), request });
+    await send({ type: "call", id: "6", request: [] });
+    await waitFor(() => expect(received).toHaveLength(8));
+    for (const answer of received.slice(1))
+      expect(answer).toMatchObject({
+        error: { code: "invalid_request", message: expect.stringContaining("cannot be read") },
+      });
+    expect(fileAsPerson).not.toHaveBeenCalled();
+    expect(screen.getByTitle("Map (widget)")).toBeTruthy();
+  });
+
+  it("takes names as long as the system allows", async () => {
+    fileAsPerson.mockResolvedValue([{ value: 1 }]);
+    const name = "F".repeat(MAX_FIELD_API_NAME);
+    const file = { name: "a.pdf", type: "" };
+    await send({ type: "file", id: "1", request: ["upload", "Leads", name, file] });
+    await send({ type: "file", id: "2", request: ["upload", "Leads", `${name}.${name}`, file] });
+    await waitFor(() => expect(received).toHaveLength(3));
+    expect(received.slice(1)).toEqual([
+      { id: "1", value: 1 },
+      { id: "2", value: 1 },
+    ]);
+  });
+
+  it("weighs what it reads at once, until it is answered", async () => {
+    const answered: (() => void)[] = [];
+    const fits: boolean[] = [];
+    fileAsPerson.mockImplementation(async (...given: unknown[]) => {
+      const weigh = given[5] as (bytes: number) => boolean;
+      fits.push(weigh(CLIENT_CODE_LIMITS.fileBytesAtOnce / 2));
+      await new Promise<void>((done) => answered.push(done));
+      return [{ value: 1 }];
+    });
+    const request = ["get", "Leads", "5", "9"];
+    for (const id of ["1", "2", "3"]) await send({ type: "file", id, request });
+    await waitFor(() => expect(fits).toEqual([true, true, false]));
+    for (const done of answered) done();
+    await waitFor(() => expect(received).toHaveLength(4));
+    await send({ type: "file", id: "4", request });
+    await waitFor(() => expect(fits).toEqual([true, true, false, true]));
+    answered.at(-1)?.();
+  });
+
+  it("passes the bytes of a file on, and the answer back", async () => {
     const request = ["attach", "Leads", "5", { name: "a.pdf", type: "application/pdf" }];
     const answers: unknown[] = [];
     port?.addEventListener("message", ({ data }) => answers.push(data));
@@ -187,9 +320,11 @@ describe("the frame of a widget", () => {
     ]);
   });
 
-  it("stays open when it says that records have changed", async () => {
+  it("makes the page read its records again, and stays open", async () => {
+    await waitFor(() => expect(readRecord).toHaveBeenCalledOnce());
     await send({ type: "close", changed: true });
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    await waitFor(() => expect(readRecord).toHaveBeenCalledTimes(2));
     expect(fetchWidgetFrame).toHaveBeenCalledOnce();
   });
 

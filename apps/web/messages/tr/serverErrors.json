@@ -629,6 +629,7 @@
     "uploadMalformed": "Dosya boş, bozuk ya da içeriği türüyle uyuşmuyor.",
     "uploadSize": "Dosya {max} MB sınırından büyük.",
     "uploadField": "Bir görsel ya da dosya alanı belirtin.",
+    "uploadReadOnly": "Bu alan salt okunur.",
     "fileLimit": "En fazla {max} dosya eklenebilir.",
     "fileGone": "Bu dosya artık yok. Yeniden yükleyin.",
     "attachmentSourceJson": "Kaynak değerlerini tek bir JSON nesnesi olarak gönderin.",

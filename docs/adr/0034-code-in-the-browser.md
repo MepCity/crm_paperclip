@@ -123,6 +123,7 @@ twenty requests may wait at once; breaking the rules closes the channel and the 
 | --- | --- |
 | `await crm.page` | what the widget is shown on |
 | `crm.get`, `crm.search`, `crm.create`, `crm.update` | records, as above |
+| `crm.update(module, id, values, record)` | the same, refused with `record_changed` when somebody changed one of these fields since `record` was read |
 | `crm.attachFile(module, id, file)` | adds a file to the attachments of a record; gives `{ id, name, size }` |
 | `crm.uploadFile(module, field, file)` | uploads a file for a file or image field; gives what `create` and `update` take in its list |
 | `crm.getFile(module, id, fileId)` | a `File`: one that a field of the record holds, or one of its attachments |
@@ -130,12 +131,25 @@ twenty requests may wait at once; breaking the rules closes the channel and the 
 | `crm.close(changed)` | closes the window; `true` makes the page read its records again |
 
 What is refused rejects with a `CrmError`: a sentence in the language of the person, a `code` and,
-where there are any, `fields`.
+where there are any, `fields`. A wrong argument, such as a missing id or a name that is too long,
+refuses that one call; the channel stays open.
 
 **Files.** `update` replaces the value of a field, so a widget that adds a file names the ones that
-are there as well: `{ Papers: [...record.Papers ?? [], await crm.uploadFile("Leads", "Papers", file)] }`.
-More files than the field takes are refused, and the field stays as it was. An uploaded file that no
-record names within a day is deleted, like one of a form that was never saved.
+are there as well, and hands over the record it read them from:
+
+```js
+const record = await crm.get("Leads", id);
+const added = await crm.uploadFile("Leads", "Papers", file);
+await crm.update("Leads", id, { Papers: [...record.Papers ?? [], added] }, record);
+```
+
+Without the last argument the value is written as it is, and a file somebody else added in between
+falls out of the field. With it the call is refused as in our own forms, and the widget reads the
+record and tries again. The interface sends of the record only the fields that change.
+
+More files than the field takes are refused, and the field stays as it was. When the limit of a
+field is lowered below what it holds, the files may stay or go, but no new one joins them. An
+uploaded file that no record names within a day is deleted, like one of a form that was never saved.
 
 The bytes come beside the text of a message as an `ArrayBuffer` that changes hands. The frame still
 has no network, origin or cookies: our page sends the file on. The server does it with the same
@@ -144,8 +158,9 @@ storage and the history, and reads as for every other way out to somebody else's
 
 | Limit of files | Value |
 | --- | --- |
-| One file, sent or read; above it the call is refused | 20 MB |
+| One file, sent or read; above it the call is refused, by the server before it opens the file and by the page while the bytes come | 20 MB |
 | Bytes a widget sends in 10 s; above it the channel closes | 100 MB |
+| Bytes of files read and not handed over yet; above it the call is refused | 100 MB |
 | Files of one person per minute, checked by the server | 30 |
 
 **Places.** A widget has one type: web tab, card on the record page, button on the record page, or
@@ -175,9 +190,12 @@ more here. Ten versions are kept of a resource, five of a widget.
 - **What a widget without a listed host can still carry out.** Its own policy does not limit where it
   moves its frame. The policy of the page around it does (`frame-src`, tried in Chrome and Firefox),
   so a packed widget stands in a small page of ours that allows the widget's folder and `blob:` only
-  (Firefox needs the latter to save a file; a page made that way inherits the widget's limits). Two ways
-  stay, for which browsers offer no policy: the browser may look up or connect to the *name* of a
-  refused address, and WebRTC connects past `connect-src`. So whoever installs a widget must trust
-  its author with the records of whoever opens it, and the dialog says so. A script has no such way.
+  (Firefox needs the latter to save a file; a page made that way inherits the widget's limits). Three
+  ways stay, for which browsers offer no policy: the browser may look up or connect to the *name* of a
+  refused address, WebRTC connects past `connect-src`, and a link in the widget that the person opens
+  with Alt or Cmd held down or with the middle button leaves the frame, so a new tab or a download
+  can go to an outside address that carries what the widget read. So whoever installs a widget must
+  trust its author with the records of whoever opens it, and the dialog says so. A script has no
+  such way.
 - A script can use much memory for up to 10 s. Current browsers end the worker; an older one may
   close the tab.
