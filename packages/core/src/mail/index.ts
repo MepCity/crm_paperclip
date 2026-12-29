@@ -1,6 +1,6 @@
 export * from "./drafts";
 export * from "./outbox";
-export { assertRecipientAllowed } from "./recipient-policy";
+export { assertRecipientAllowed, assertSendingAllowed } from "./recipient-policy";
 export {
   forwardRecipients,
   forwardSubject,

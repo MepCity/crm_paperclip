@@ -28,8 +28,9 @@ export const gmailEndpoints = {
 
 type Env = Record<string, string | undefined>;
 
-function testOrigin(env: Env): string | undefined {
-  if (env.NODE_ENV === "production" || !env.GMAIL_TEST_ORIGIN) return;
+/** The local fake that stands in for Google; undefined without one, null when it is unusable. */
+export function gmailTestOrigin(env: Env): string | null | undefined {
+  if (env.NODE_ENV === "production" || !env.GMAIL_TEST_ORIGIN) return undefined;
   try {
     const url = new URL(env.GMAIL_TEST_ORIGIN);
     if (
@@ -40,13 +41,16 @@ function testOrigin(env: Env): string | undefined {
     )
       return url.origin;
   } catch {
-    // A malformed override is ignored.
+    // Told below.
   }
+  return null;
 }
 
 export function gmailEndpoint(endpoint: string, env: Env): string {
-  const origin = testOrigin(env);
-  if (!origin) return endpoint;
+  const origin = gmailTestOrigin(env);
+  // Never the real provider in place of a fake that was meant.
+  if (origin === null) throw new Error("GMAIL_TEST_ORIGIN must be a local origin.");
+  if (origin === undefined) return endpoint;
   const url = new URL(endpoint);
   return new URL(url.pathname + url.search, origin).href;
 }

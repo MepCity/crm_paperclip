@@ -12,6 +12,7 @@ import {
   createTestOrganization,
   installTestApps,
   runDueJobs,
+  setTestMailSending,
 } from "@crm/core/testing";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { getTransferService } from "@/lib/api/transfer-route";
@@ -192,6 +193,7 @@ describe.each(["read", "read_write"] as const)("a share at %s", (given) => {
 
   it("opens mail and mass mail for as long as it lasts", async () => {
     const { id } = await contact();
+    await setTestMailSending(mate.ctx);
     const mails = () =>
       code(listMailConversations(mate.ctx, { module: "Contacts", recordId: id } as never));
     const verdict = async () => [...(await sortOut(mate.ctx, "Contacts", [id])).values()];

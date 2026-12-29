@@ -14,6 +14,7 @@ import {
   type MailSender,
   type MailSendResult,
 } from "./index";
+import { mailSendingError } from "./recipient-policy";
 import { organizationSenderId } from "./sender-name";
 
 const ctx = (orgId = "org-a", userId = "owner"): OrgContext => ({
@@ -73,7 +74,7 @@ async function setup(
     subject: "Hi",
     ...over,
   });
-  async function runNext() {
+  async function runNext(guard?: () => undefined) {
     const [job] = await queue.claim({ workerId: "w", limit: 1, leaseMs: 60000 });
     if (!job) throw new Error("no job");
     const c = {
@@ -83,7 +84,9 @@ async function setup(
       signal: new AbortController().signal,
       checkpoint: async () => {},
     };
-    return handler.run(c);
+    return guard
+      ? createMailSendHandler({ ...options, recipientGuard: guard }).run(c)
+      : handler.run(c);
   }
   return { repository, queue, options, outbox, handler, mail, calls, runNext };
 }
@@ -348,9 +351,43 @@ describe("mail outbox compose", () => {
     const s = await setup();
     const guarded = createMailOutbox(ctx(), {
       ...s.options,
-      recipientGuard: (r) => assertRecipientAllowed(r, ["ok@example.test"]),
+      recipientGuard: (r) => {
+        assertRecipientAllowed(r, ["ok@example.test"]);
+        return undefined;
+      },
     });
-    await expect(guarded.compose(s.mail())).rejects.toBeInstanceOf(ValidationError);
+    await expect(guarded.compose(s.mail())).rejects.toMatchObject({
+      code: "recipient_not_allowed",
+    });
+  });
+  it("keeps the reason of a refusal before sending, and waits when the setting is unreadable", async () => {
+    const s = await setup();
+    await s.outbox.compose(s.mail({ scheduledAt: new Date(Date.now() + 60_000).toISOString() }));
+    const message = (await s.repository.read("org-a")).outbox[0]?.messageId ?? "";
+    const closed = () => {
+      throw mailSendingError("mail_sending_closed");
+    };
+    await expect(
+      createMailOutbox(ctx(), { ...s.options, recipientGuard: closed }).reschedule(
+        message,
+        new Date(Date.now() + 120_000).toISOString(),
+      ),
+    ).rejects.toMatchObject({ code: "mail_sending_closed" });
+    await s.outbox.compose(s.mail({ idempotencyKey: "unreadable" }));
+    const unreadable = () => {
+      throw new Error("database");
+    };
+    await expect(s.runNext(unreadable)).rejects.toMatchObject({ failure: { retryable: true } });
+    expect(await s.repository.findOutboxItem("org-a", "unreadable")).toMatchObject({
+      status: "queued",
+    });
+    await s.outbox.compose(s.mail({ idempotencyKey: "closed" }));
+    await expect(s.runNext(closed)).rejects.toMatchObject({ failure: { retryable: false } });
+    expect(await s.repository.findOutboxItem("org-a", "closed")).toMatchObject({
+      status: "failed",
+      lastError: "mail_sending_closed",
+    });
+    expect(s.calls).toHaveLength(0);
   });
 });
 

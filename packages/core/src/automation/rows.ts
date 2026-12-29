@@ -1,4 +1,5 @@
-import { iso, isoOrNull, type Row } from "../approvals/shared";
+import { sql } from "drizzle-orm";
+import { exactOrNull, iso, isoOrNull, type Row } from "../approvals/shared";
 import type {
   AutomationRun,
   RunAction,
@@ -57,7 +58,17 @@ export interface StoredRun extends AutomationRun {
   actorUserId: string;
   rootId: string;
   path: string[];
+  /** When what started it happened, by the clock of the database; null when nobody knows. */
+  askedAt: string | null;
 }
+
+/** The moment of `asked_at`: now where the observer hears of a write at once. */
+export const askedSql = (askedAt: string | null | undefined) =>
+  askedAt === undefined ? sql`clock_timestamp()` : sql`${askedAt}::timestamptz`;
+
+/** When the run asks for what it does: at its own time, or when what started it happened. */
+export const requestOf = (run: Pick<StoredRun, "dueAt" | "askedAt">): string | null =>
+  run.dueAt ?? run.askedAt;
 
 export const runRow = (row: Row): StoredRun => ({
   id: String(row.id),
@@ -81,4 +92,5 @@ export const runRow = (row: Row): StoredRun => ({
   actorUserId: String(row.actor_user_id),
   rootId: String(row.root_id),
   path: row.path as string[],
+  askedAt: exactOrNull(row.asked_at),
 });

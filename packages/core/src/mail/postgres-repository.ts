@@ -3,8 +3,9 @@ import { ConflictError, NotFoundError, parseInput, ValidationError } from "../er
 import { systemOrgContext, withOrg } from "../tenancy";
 import type { Transaction } from "../tenancy/types";
 import { emailImageIds } from "./email-html";
-import { failOrganizationMailboxSends } from "./organization-delivery";
+import { failOrganizationMailboxSends, sendingOf } from "./organization-delivery";
 import { placeToken, readPlace } from "./paging";
+import { writerMay } from "./right";
 import { normalizeMailAddress } from "./service";
 import {
   DELIVERY_UNKNOWN,
@@ -146,6 +147,12 @@ const outboxOf = (row: Row): OutboxItem => ({
   nextAttemptAt: iso(row.next_attempt_at),
   lastError: orNull(row.last_error),
   scheduledAt: iso(row.scheduled_at),
+  requestedAt: orNull(row.requested_at),
+  right: {
+    kind: row.sending_right as NonNullable<OutboxItem["right"]>["kind"],
+    module: orNull(row.record_module),
+  },
+  recordId: orNull(row.record_id),
   ...(row.internal_sender === true ? { internalSender: true } : {}),
   ...(row.delivery_mailbox_id ? { deliveryMailboxId: String(row.delivery_mailbox_id) } : {}),
   ...(row.delivery_mailbox_address
@@ -205,6 +212,9 @@ export function createPostgresMailRepository(): MailRepository {
       );
       return row ? { email: String(row.email).trim(), name: String(row.name) } : null;
     },
+    mailSending: (organizationId, asked) =>
+      db(organizationId, (tx) => sendingOf(tx, organizationId, asked)),
+    writerMay,
     async senderPolicy(organizationId, userId) {
       const [row] = await rowsOf(
         organizationId,
@@ -790,11 +800,14 @@ export function createPostgresMailRepository(): MailRepository {
         row.organizationId,
         sql`INSERT INTO mail_outbox AS o (organization_id, id, mailbox_id, message_id, status,
             attempts, next_attempt_at, last_error, scheduled_at, organization_address_id, internal_sender,
-            delivery_mailbox_id, delivery_mailbox_address)
+            delivery_mailbox_id, delivery_mailbox_address, requested_at, sending_right, record_module,
+            record_id)
           SELECT m.organization_id, ${row.id}, m.mailbox_id, m.id, ${row.status}, ${row.attempts}::int,
             ${row.nextAttemptAt}::timestamptz, ${row.lastError}, ${row.scheduledAt}::timestamptz,
             ${row.organizationAddressId ?? null}::uuid, ${row.internalSender ?? false},
-            ${row.deliveryMailboxId ?? null}, ${row.deliveryMailboxAddress ?? null}
+            ${row.deliveryMailboxId ?? null}, ${row.deliveryMailboxAddress ?? null},
+            ${row.requestedAt ?? null}::timestamptz, ${row.right?.kind ?? "email"},
+            ${row.right?.module ?? null}, ${row.recordId ?? null}
           FROM mail_messages m WHERE m.organization_id = ${row.organizationId}
             AND m.id = ${row.messageId} AND m.mailbox_id = ${row.mailboxId}
           ON CONFLICT (organization_id, id) DO UPDATE SET status = excluded.status,
@@ -834,6 +847,9 @@ export function createPostgresMailRepository(): MailRepository {
         ...(change.scheduledAt === undefined
           ? []
           : [sql`scheduled_at = ${change.scheduledAt}::timestamptz`]),
+        ...(change.requestedAt === undefined
+          ? []
+          : [sql`requested_at = ${change.requestedAt}::timestamptz`]),
       ];
       const [row] = await rowsOf(
         organizationId,

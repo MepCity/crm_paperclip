@@ -1,6 +1,8 @@
 import { signUpNewUser } from "./support/auth";
+import { moduleRecordPath } from "./support/crm-paths";
 import { createOrganization } from "./support/org";
-import { expect, test } from "./support/test";
+import { createRecord } from "./support/records";
+import { expect, ignoreFailedResponses, test } from "./support/test";
 
 test("Email settings keep signatures and state what is not available", async ({
   page,
@@ -85,4 +87,77 @@ test("the default signature starts a new message, in Turkish too", async ({ page
     .click();
   await expect(page.getByRole("combobox", { name: "İmza" })).toHaveValue(/.+/);
   await expect(page.getByText("Saygılarımla")).toBeVisible();
+});
+
+test("an administrator opens and closes sending, and a send button says when it is closed", async ({
+  page,
+  pageErrors,
+}, testInfo) => {
+  await page.setViewportSize({ width: 1470, height: 835 });
+  await signUpNewUser(page);
+  const org = await createOrganization(page);
+  const language = await page.request.put("/api/personal-settings/language", {
+    headers: { Origin: new URL(page.url()).origin },
+    data: { language: "tr" },
+  });
+  expect(language.ok()).toBe(true);
+  const contact = await createRecord(page, org.slug, "Contacts", {
+    Last_Name: "Örnek",
+    Email: "ornek@example.test",
+  });
+  const compose = page.getByRole("dialog", { name: "Yeni İleti" });
+  const openCompose = async () => {
+    await page.goto(moduleRecordPath(org.slug, "Contacts", contact));
+    await page
+      .locator("[data-record-header]")
+      .getByRole("button", { name: "E-posta Gönder" })
+      .click();
+    await expect(compose).toBeVisible();
+  };
+  const send = async () => {
+    await compose.getByRole("textbox", { name: "Konu" }).fill("Deneme");
+    await compose.getByRole("textbox", { name: "İleti", exact: true }).fill("Merhaba");
+    await compose.getByRole("button", { name: "Gönder", exact: true }).click();
+  };
+  const closed = "E-posta gönderme izni kapalı. Yönetici, Ayarlar > Kanallar > E-posta";
+
+  // A new organization starts closed: told on opening, and by the server on Send.
+  await openCompose();
+  await expect(compose.getByRole("alert")).toContainText(closed);
+  await send();
+  await expect(compose.getByRole("alert")).toHaveCount(2);
+  await expect(compose.getByRole("alert").last()).toContainText(closed);
+  await page.screenshot({ path: testInfo.outputPath("sending-closed.png") });
+
+  const settings = `/crm/${org.slug}/settings/email-configuration/organization-emails`;
+  await page.goto(settings);
+  const sending = page.getByRole("region", { name: "E-posta gönderimi" });
+  const save = sending.getByRole("button", { name: "Gönderim İznini Kaydet" });
+  await expect(sending.getByRole("radio", { name: "Kapalı" })).toBeChecked();
+  await sending.getByText("Yalnızca deneme adresine", { exact: true }).click();
+  await sending.getByRole("textbox", { name: /Deneme adresi/ }).fill("deneme@example.test");
+  await save.click();
+  await expect(sending.getByRole("status")).toHaveText("E-posta gönderimi ayarı kaydedildi.");
+  await page.screenshot({ path: testInfo.outputPath("sending-setting.png") });
+
+  await openCompose();
+  await expect(compose.getByText(/^Deneme aşaması/)).toBeVisible();
+
+  await page.goto(settings);
+  await sending.getByText("Herkese açık", { exact: true }).click();
+  await save.click();
+  const question = page.getByRole("alertdialog");
+  await expect(question).toContainText("gerçek müşteriler e-posta alabilir");
+  await page.screenshot({ path: testInfo.outputPath("sending-question.png") });
+  await question.getByRole("button", { name: "Herkese Aç" }).click();
+  await expect(sending.getByRole("status")).toBeVisible();
+  await page.reload();
+  await expect(sending.getByRole("radio", { name: "Herkese açık" })).toBeChecked();
+
+  await openCompose();
+  await expect(
+    compose.getByText(/bağlı değil|bağlı bir e-posta hesabı yok/i).first(),
+  ).toBeVisible();
+  await expect(compose.getByText(/izni kapalı|Deneme aşaması/)).toHaveCount(0);
+  ignoreFailedResponses(pageErrors, [400, 409]);
 });

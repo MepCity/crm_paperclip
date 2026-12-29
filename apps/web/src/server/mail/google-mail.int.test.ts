@@ -16,9 +16,10 @@ import { chargeMailboxReceive, createPostgresCredentialStore } from "@crm/core/m
 import { createRecordPersistence, installRecordPersistence } from "@crm/core/records/persistence";
 import {
   addAccessTestMember,
-  createTestOrganization,
+  createTestOrganization as createClosedOrganization,
   createTestUser,
   runDueJobs,
+  setTestMailSending,
 } from "@crm/core/testing";
 import { closeDb, createDb, sql } from "@crm/db";
 import { createRecordStoreRepository } from "@crm/db/record-store";
@@ -72,6 +73,12 @@ const providerBody = "private-provider-body";
 const clientSecret = "private-client-secret";
 const bothScopes = `${GMAIL_SEND_SCOPE} ${GMAIL_READ_SCOPE}`;
 const { repository } = mailState;
+/** Sending is open for the organization; `MAIL_TEST_RECIPIENT` still limits this server. */
+async function createTestOrganization(...input: Parameters<typeof createClosedOrganization>) {
+  const created = await createClosedOrganization(...input);
+  await setTestMailSending(created.ctx);
+  return created;
+}
 const storedCredentials = (ctx: Parameters<typeof withOrg>[0], id: string) =>
   withOrg(
     ctx,
@@ -105,7 +112,7 @@ function fakeGoogle() {
     lostAnswer: false,
     sendId: undefined as string | undefined,
     sentThreadId: undefined as string | undefined,
-    beforeSend: async () => {},
+    beforeSend: async (): Promise<Response | undefined> => undefined,
     beforeProfile: async () => {},
     beforeRefresh: async () => {},
   };
@@ -168,7 +175,8 @@ function fakeGoogle() {
         calls.threads.push(threadId);
         calls.sends.push(Buffer.from(raw, "base64url").toString("utf8"));
         if (grant.lostAnswer) throw new Error(`${providerBody} ${access}`);
-        await grant.beforeSend();
+        const refused = await grant.beforeSend();
+        if (refused) return refused;
         return Response.json({
           id:
             grant.sendId ??
@@ -359,7 +367,11 @@ it("binds, consumes and persists a grant while exposing only the public mailbox"
     {},
   );
   const result = await response.json();
-  expect(result).toEqual({ data: [{ id: box.id, address: account, name: admin.user.name }] });
+  expect(result).toEqual({
+    data: [{ id: box.id, address: account, name: admin.user.name }],
+    sending: "test",
+    permission: expect.any(String),
+  });
   const publicData = JSON.stringify([requests, result, pending.url.href, pending.cookie]);
   for (const secret of [code, google.calls.verifier, refresh, access, providerBody, clientSecret])
     expect(publicData).not.toContain(secret);
@@ -548,6 +560,9 @@ const subject = "İş Görüşmesi";
 const text = "Örnek ileti";
 async function submit(actor: Actor, slug: string, mailboxId: string, extra = {}) {
   const key = randomUUID();
+  const { permission } = await (
+    await list(new Request(`${origin}${base}/mailboxes`, { headers: headers(actor, slug) }), {})
+  ).json();
   const response = await compose(
     new Request(`${origin}${base}/messages`, {
       method: "POST",
@@ -560,6 +575,7 @@ async function submit(actor: Actor, slug: string, mailboxId: string, extra = {})
         subject,
         body: text,
         bodyHtml: "<p>Örnek ileti</p>",
+        permission,
         ...extra,
       }),
     }),
@@ -601,7 +617,7 @@ it("delivers the stored body, Turkish subject and private draft attachment with 
   const refused = await submit(admin, ctx.orgSlug, box.id, {
     bcc: [{ address: "other@example.test" }],
   });
-  expect(refused.response.status).toBe(400);
+  expect(refused.response.status).toBe(409);
   expect(await refused.response.text()).not.toContain(allowed);
   expect(await work(ctx.orgId)).toMatchObject({ done: 1, failures: [] });
   expect(google.calls.sends).toHaveLength(1);
@@ -616,6 +632,25 @@ it("delivers the stored body, Turkish subject and private draft attachment with 
   expect(raw).toContain('filename="Quote.pdf"');
   expect(raw).toContain(Buffer.from(attachment).toString("base64"));
   expect(await repository.findOutboxItem(ctx.orgId, item.key)).toMatchObject({ status: "sent" });
+});
+
+it("sends nothing with a new token after sending was closed during the first request", async () => {
+  const google = fakeGoogle();
+  const { ctx, admin } = await createTestOrganization();
+  await connectMailbox(admin, ctx.orgSlug);
+  const [box] = await repository.mailboxesOf(ctx.orgId, ctx.userId);
+  if (!box) throw new Error("Missing stored mailbox");
+  const { key } = await queueMail(admin, ctx.orgSlug, box.id);
+  google.grant.beforeSend = async () => {
+    await setTestMailSending(ctx, "closed");
+    return new Response("{}", { status: 401 });
+  };
+  await work(ctx.orgId);
+  expect(google.calls.sends).toHaveLength(1);
+  expect(await repository.findOutboxItem(ctx.orgId, key)).toMatchObject({
+    status: "failed",
+    lastError: "mail_sending_closed",
+  });
 });
 
 it("marks auth revocation, reconnects on the same id and never retries a lost send response", async () => {
@@ -736,10 +771,13 @@ it("puts workflow e-mail through the same connected mailbox and recipient guard"
     module: "Leads",
     recordId: null,
     recipients: [admin.user.id],
+    requestedAt: new Date().toISOString(),
     subject,
     body: text,
   };
-  expect(await sendWorkflowMail(ctx, { ...message, recipients: [other.user.id] })).toBe("refused");
+  expect(await sendWorkflowMail(ctx, { ...message, recipients: [other.user.id] })).toBe(
+    "recipient_not_allowed",
+  );
   expect(await sendWorkflowMail(ctx, message)).toBe("queued");
   expect(await work(ctx.orgId)).toMatchObject({ done: 1, failures: [] });
   expect(google.calls.sends).toHaveLength(1);
@@ -785,7 +823,10 @@ async function publicSenders(actor: Actor, slug: string) {
     {},
   );
   expect(response.status).toBe(200);
-  return response.json();
+  const { sending, permission, ...senders } = await response.json();
+  expect(sending).toBe("test");
+  expect(Number.isNaN(Date.parse(permission))).toBe(false);
+  return senders;
 }
 
 async function verifiedAddress(profileIds?: "standard") {
@@ -839,6 +880,7 @@ it("verifies a primary address without a status and only an accepted custom alia
   const stored = await (await addressRequest(admin, ctx.orgSlug)).json();
   expect(stored).toEqual({
     ok: true,
+    sending: { mode: "open", testAddress: null, revision: 0, serverLimited: true },
     value: expect.arrayContaining([
       { ...primary, status: "verified" },
       { ...accepted, status: "verified" },
@@ -865,7 +907,7 @@ it("uses the delivery grant while a disconnected writer owns the private Sent ma
   google.grant.refresh = "other-refresh";
   await connectMailbox(other, ctx.orgSlug);
   const forged = await submit(writer, ctx.orgSlug, senderId, { bcc: "other@example.test" });
-  expect(forged.response.status).toBe(400);
+  expect(forged.response.status).toBe(409);
   const item = await queueMail(writer, ctx.orgSlug, senderId, {
     from: { name: "Forged <other@example.test>", address: "other@example.test" },
   });
@@ -1149,6 +1191,7 @@ it("uses the mailbox owner's display name for a sticky note and an activity remi
       record: task,
       to: [{ userId: ctx.userId, address: user.user.email }],
       idempotencyKey: randomUUID(),
+      requestedAt: new Date().toISOString(),
     }),
   ).toBe("queued");
 
@@ -1288,6 +1331,7 @@ it("uses the policy for automated customer mail while staff activity reminders k
       idempotencyKey: workflow,
       module: "Leads",
       recordId: null,
+      requestedAt: new Date().toISOString(),
       recipients: [ctx.userId],
       subject,
       body: text,
@@ -1337,6 +1381,7 @@ it("uses the policy for automated customer mail while staff activity reminders k
       record,
       to: [{ userId: ctx.userId, address: admin.user.email }],
       idempotencyKey: reminder,
+      requestedAt: new Date().toISOString(),
     }),
   ).toBe("queued");
   await runAppJobs(ctx, { replace: [handler] });
@@ -1379,6 +1424,20 @@ it("rechecks a sender lock that changes while delivery is being prepared", async
   expect(await repository.findOutboxItem(ctx.orgId, written.key)).toMatchObject({
     status: "failed",
     lastError: "sender_choice_disabled",
+  });
+  expect(google.calls.sends).toEqual([]);
+});
+
+it("does not submit a message when sending is closed while its delivery is being prepared", async () => {
+  const { ctx, admin, google, senderId } = await verifiedAddress();
+  const written = await queueMail(admin, ctx.orgSlug, senderId);
+  google.grant.beforeRefresh = async () => {
+    await setTestMailSending(ctx, "closed");
+  };
+  await work(ctx.orgId);
+  expect(await repository.findOutboxItem(ctx.orgId, written.key)).toMatchObject({
+    status: "failed",
+    lastError: "mail_sending_closed",
   });
   expect(google.calls.sends).toEqual([]);
 });

@@ -166,6 +166,7 @@ export function CreateMassMailDialog({
           )}
           {alert(errors.audience)}
           {alert(previewError)}
+          {preview?.sending === "closed" && alert(t("serverErrors.messages.mailSendingClosed"))}
           {audience && !preview && !previewError ? <Spinner /> : null}
           {preview ? (
             <div

@@ -6,6 +6,7 @@ import { getDb } from "../database";
 import { ConflictError, ForbiddenError, NotFoundError } from "../errors";
 import { fence, HandlerRegistry, InMemoryJobQueue, Worker } from "../jobs";
 import type { MailRepository } from "../mail";
+import { mailSendingError } from "../mail/recipient-policy";
 import type { RecordService } from "../records";
 import { createFixtureRecordService } from "../records/fixture";
 import { setOrganizationTimeZone } from "../tenancy";
@@ -1772,6 +1773,40 @@ describe("cadences backend integration", () => {
     expect(waiting.waiting.map(({ message }) => message.from)).toEqual([
       [{ address: "sender@example.com", name: admin.user.name }],
     ]);
+
+    // The permission to send is asked before the sender, and its reason is kept.
+    for (const refusal of ["mail_sending_closed", "recipient_not_allowed"] as const) {
+      const person = await records.create("Leads", {
+        Last_Name: refusal,
+        Company: "MailCo",
+        Email: `${refusal}@example.com`,
+      });
+      const held = await service.enrollRecord(ctx, {
+        cadenceId: cadence.id,
+        recordModule: "Leads",
+        recordId: person.id,
+      });
+      await executeCadenceStep(ctx, {
+        enrollmentId: held.id,
+        stepId: "step-email",
+        generation: held.generation,
+        deps: makeCadenceDeps(records, {
+          outboxOptions: {
+            ...outboxOptions,
+            recipientGuard: (_people, _org, asked) => {
+              // Judged by when the step came due, not by when a worker does it.
+              expect(asked).toEqual({ at: held.nextDueAt });
+              throw mailSendingError(refusal);
+            },
+          },
+        }),
+      });
+      const { rows } = await getDb().execute(
+        sql`SELECT outcome, outcome_reason FROM cadence_step_runs
+          WHERE enrollment_id = ${held.id}`,
+      );
+      expect(rows).toEqual([{ outcome: "skipped", outcome_reason: refusal }]);
+    }
 
     // Case B: Mailbox without any address and user in DB without email -> skips with missing_mailbox_address
     const lead2 = await records.create("Leads", {

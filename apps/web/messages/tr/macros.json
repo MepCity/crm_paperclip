@@ -137,6 +137,7 @@
     "restricted": "Uyumluluk ayarları izin vermiyor",
     "locked": "Kayıt kilitli",
     "test_only": "Şimdilik yalnızca deneme adresine e-posta gönderilebilir",
+    "mail_sending_closed": "E-posta gönderme izni kapalı. Yönetici, Ayarlar > Kanallar > E-posta > Organizasyon E-postaları bölümünden açabilir.",
     "same_address": "Bu çalıştırmada başka bir kayıtla aynı adres",
     "limit": "Bugünkü toplu e-posta sınırı doldu",
     "no_edit": "Bu kaydı değiştirme yetkiniz yok",
@@ -149,7 +150,9 @@
     "no_mailbox": "Bağlı bir e-posta hesabınız yok",
     "sandbox": "Korumalı Alandan e-posta gönderilmez",
     "refused": "Modülün bir kuralı bu değere izin vermiyor",
-    "error": "Bir hata oluştu"
+    "error": "Bir hata oluştu",
+    "mail_sending_changed": "E-posta gönderme izni makro başlatıldıktan sonra değişti",
+    "no_send": "Profilinizde bu modülden e-posta gönderme izni yok"
   },
   "task": {
     "createTitle": "Görev Oluştur",

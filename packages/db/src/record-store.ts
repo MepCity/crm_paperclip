@@ -45,6 +45,12 @@ const COMMITS_KEPT = 500;
 const LONGEST_LIST = 20_000;
 /** Text in one statement: preparing more of it at once would hold up the other requests. */
 const CHUNK_LENGTH = 4_000_000;
+/**
+ * The stored writes nobody was told of yet, with the moment they were stored unless they name it
+ * themselves: whoever finds them after a crash must know when they happened.
+ */
+const DATA = `case when kind = 'event'
+  then jsonb_build_object('storedAt', updated_at) || data else data end as data`;
 const LOCK = "select pg_advisory_xact_lock(hashtextextended('record_store:' || $1, 0))";
 
 async function upsert(
@@ -126,7 +132,7 @@ export function createRecordStoreRepository(db: TenantDatabase) {
            from record_store_heads head
            left join touched on true
            left join lateral (
-             select data, created_revision, created_ordinal from record_store_entries stored
+             select ${DATA}, created_revision, created_ordinal from record_store_entries stored
              where stored.organization_id = $1 and stored.kind = touched.kind
                and stored.module = touched.module and stored.entry_key = touched.entry_key
              offset 0
@@ -161,7 +167,7 @@ export function createRecordStoreRepository(db: TenantDatabase) {
         const revision = head.rows[0]?.revision;
         if (revision === undefined) return null;
         const entries = await tx.query<StoredRecordEntry & { [column: string]: unknown }>(
-          `select kind, module, entry_key as key, data from record_store_entries
+          `select kind, module, entry_key as key, ${DATA} from record_store_entries
            where organization_id = $1 order by created_revision, created_ordinal`,
           [orgId],
         );

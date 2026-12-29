@@ -241,7 +241,7 @@ it("keeps a draft and refuses to send without a connected account", async () => 
   );
   expect(saved.status, JSON.stringify(saved.body)).toBe(200);
   const sent = await call(org.admin.headers, "POST", "mail/messages", {}, { subject: "Taslak" });
-  expect(sent).toMatchObject({ status: 409, body: { code: "mail_not_connected" } });
+  expect(sent).toMatchObject({ status: 409, body: { code: "mail_sending_closed" } });
   const list = await call(
     org.admin.headers,
     "GET",
@@ -254,7 +254,11 @@ it("keeps a draft and refuses to send without a connected account", async () => 
   expect((await call(member.headers, "GET", "mail/drafts/[draftId]", { draftId })).status).toBe(
     404,
   );
-  expect((await call(org.admin.headers, "GET", "mail/mailboxes")).body).toEqual({ data: [] });
+  expect((await call(org.admin.headers, "GET", "mail/mailboxes")).body).toEqual({
+    data: [],
+    sending: "closed",
+    permission: expect.any(String),
+  });
 });
 
 it("offers and fills every kind of field an organization added", async () => {

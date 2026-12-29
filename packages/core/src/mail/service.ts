@@ -15,11 +15,8 @@ import type {
 export interface MailServiceOptions {
   repository: MailRepository;
   recordAddressLookup: RecordAddressLookup;
-  canReadRecord: (
-    ctx: OrgContext,
-    module: MailRecordModule,
-    id: string,
-  ) => boolean | Promise<boolean>;
+  /** `module` is the key of a module with an Emails card, or the API name of any. */
+  canReadRecord: (ctx: OrgContext, module: string, id: string) => boolean | Promise<boolean>;
 }
 
 export function normalizeMailAddress(address: string): string {

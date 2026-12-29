@@ -31,7 +31,7 @@ const NO_RECORD = list(`
   incentive_entries incentive_payments inventory_template_favorites invitations
   journey_due_actions journey_transition_runs login_history macro_runs mail_attachments mail_bodies
   mail_body_images mail_credentials mail_draft_attachments mail_mailboxes mail_messages
-  mail_opt_outs mail_outbox mail_receive_skips mail_sync_states mail_threads mass_mail_days mass_mails member_access
+  mail_opt_outs mail_receive_skips mail_sync_states mail_threads mass_mail_days mass_mails member_access
   mcp_call_logs mcp_grants mcp_tokens memberships motivator_results password_reset_links portal_auth_events portal_sessions
   path_finder_daily path_finder_trails path_finder_versions
   portal_tokens public_endpoint_keys public_rate_limits record_files record_store_commits
@@ -181,6 +181,16 @@ describe("moveMergedReferences", () => {
           client_hash: "x",
         });
         await add("mail_drafts", { ...own, id: uuid(), owner_user_id: user });
+        await add("mail_outbox", {
+          ...{
+            ...own,
+            id: record_id,
+            mailbox_id: "box",
+            message_id: record_id,
+            status: "queued",
+            attempts: 0,
+          },
+        });
         await add("signals", {
           ...own,
           ...{ source: "test", dedupe_key: record_id, cause_module: "Contacts" },
@@ -211,6 +221,7 @@ describe("moveMergedReferences", () => {
       ]);
       expect(await rows("webform_submissions", "record_id")).toEqual(moved);
       expect(await rows("mail_drafts", "record_id")).toEqual(moved);
+      expect(await rows("mail_outbox", "record_id")).toEqual(moved);
       expect(await rows("signals", "record_id, cause_id")).toEqual(
         moved.map((id) => `${id} ${id}`),
       );

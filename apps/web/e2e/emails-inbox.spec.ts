@@ -1,6 +1,6 @@
 import { inboxFixture } from "../src/modules/emails/inbox/fixture";
 import { signUpNewUser } from "./support/auth";
-import { createOrganization } from "./support/org";
+import { createOrganization, openMailSending } from "./support/org";
 import { isShellBackgroundRequest } from "./support/shell-requests";
 import { assertNoPageErrors, expect, ignoreFailedResponses, test } from "./support/test";
 
@@ -84,6 +84,7 @@ test("compose validates recipients and posts through the HTTP port", async ({ pa
   });
   await signUpNewUser(page);
   const org = await createOrganization(page);
+  await openMailSending(page, org.slug);
   await page.goto(`/crm/${org.slug}/tab/Emails`);
   await page.getByRole("button", { name: "Compose", exact: true }).click();
   const compose = page.getByRole("dialog", { name: "Compose Email" });
@@ -194,6 +195,7 @@ test("without a mail account a message is kept as a draft and never reported as 
   await page.unrouteAll();
   await signUpNewUser(page);
   const org = await createOrganization(page);
+  await openMailSending(page, org.slug);
   await page.goto(`/crm/${org.slug}/tab/Emails`);
   await expect(page.getByRole("heading", { name: "No mailbox connected" })).toBeVisible();
   await page.getByRole("button", { name: "Compose", exact: true }).click();

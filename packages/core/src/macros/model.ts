@@ -89,6 +89,8 @@ export type MacroReason =
   | "no_edit"
   | "no_field"
   | "not_allowed"
+  /** The runner's profile sends no e-mail from the module. */
+  | "no_send"
   /** What the action names is not there any more. */
   | "field_gone"
   | "template_gone"
@@ -128,6 +130,8 @@ export interface MacroRun {
   lentBy: string;
   status: MacroRunStatus;
   stopReason: MacroStop | null;
+  /** `createdAt` as the database has it, for the permission to send. */
+  requestedAt: string | null;
   createdAt: string;
   finishedAt: string | null;
   counts: {

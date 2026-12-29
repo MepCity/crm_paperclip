@@ -1,5 +1,5 @@
 import { type SQL, sql } from "drizzle-orm";
-import { iso, isoOrNull, isUuid, type Row, rowsOf } from "../approvals/shared";
+import { exactOrNull, iso, isoOrNull, isUuid, type Row, rowsOf } from "../approvals/shared";
 import { ConflictError, errorText, NotFoundError, parseInput, ValidationError } from "../errors";
 import {
   type JobDefinition,
@@ -8,6 +8,7 @@ import {
   type JobQueue,
   jobKey,
 } from "../jobs";
+import type { MailSendingRefusal } from "../mail/recipient-policy";
 import { NotificationService } from "../notifications";
 import { type OrgContext, systemOrgContext, withOrg } from "../tenancy";
 import {
@@ -38,8 +39,9 @@ export interface StickyNoteDeps {
   /** Hands the reminder to the owner's own mail. */
   sendMail: (
     ctx: OrgContext,
-    mail: { text: string; idempotencyKey: string },
-  ) => Promise<"queued" | "not_sent">;
+    /** `requestedAt`: when the reminder was due. */
+    mail: { text: string; idempotencyKey: string; requestedAt: string },
+  ) => Promise<"queued" | "not_sent" | "not_allowed" | MailSendingRefusal>;
   now?: () => Date;
 }
 
@@ -206,14 +208,22 @@ export class StickyNotes {
       const owner = String(row.user_id);
       const mail = await this.deps.sendMail(
         { ...systemOrgContext(orgId), userId: owner },
-        { text: String(row.plain), idempotencyKey: jobKey("sticky", noteId, dueRef) },
+        {
+          text: String(row.plain),
+          idempotencyKey: jobKey("sticky", noteId, dueRef),
+          requestedAt: exactOrNull(row.remind_at) ?? "",
+        },
       );
       await notifications.notify(tx, orgId, {
         recipients: [owner],
         kind: "sticky_note",
         actorUserId: null,
         // Never the words: they would outlive the note.
-        subject: { noteId, ...(mail === "not_sent" ? { emailNotSent: true } : {}) },
+        subject: {
+          noteId,
+          ...(mail === "queued" ? {} : { emailNotSent: true }),
+          ...(mail === "queued" || mail === "not_sent" ? {} : { emailReason: mail }),
+        },
       });
       return true;
     });

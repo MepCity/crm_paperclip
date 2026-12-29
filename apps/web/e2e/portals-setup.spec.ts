@@ -2,7 +2,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { markOrganizationAddressVerified } from "@crm/core/testing";
 import { signUpNewUser } from "./support/auth";
-import { createOrganization } from "./support/org";
+import { createOrganization, openMailSending } from "./support/org";
 import { assertNoPageErrors, expect, ignoreFailedResponses, test } from "./support/test";
 
 test.describe("Portals Setup Member Screens (ADR 0019a §6)", () => {
@@ -31,6 +31,7 @@ test.describe("Portals Setup Member Screens (ADR 0019a §6)", () => {
       page.getByText(/Verify an address using your connected Google mailbox/),
     ).toBeVisible();
     await markOrganizationAddressVerified(org.slug, "support@mepcity.test");
+    await openMailSending(page, org.slug);
 
     // 1. Navigate to Portals settings
     await page.goto(`/crm/${org.slug}/settings/portals`);

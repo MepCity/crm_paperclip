@@ -41,11 +41,17 @@
     "not_undoable": "This import cannot be undone.",
     "sender_choice_disabled": "Use the sender set by your administrator.",
     "default_sender_unavailable": "The default organization sender is unavailable. Ask your administrator to check it.",
+    "mail_sending_closed": "Sending email is switched off. An administrator can switch it on in Settings > Channels > Email > Organization Emails.",
+    "recipient_not_allowed": "Sending email is in its trial stage: only the allowed test address can be written to, not this recipient.",
     "mail_not_connected": "No mail account is connected.",
     "internal": "Something went wrong.",
     "address_not_allowed": "This organization cannot be opened from your present address.",
     "second_factor_required": "This organization asks for two-step sign-in. Set it up in your account security.",
-    "password_change_required": "Your password has to be changed before you go on."
+    "password_change_required": "Your password has to be changed before you go on.",
+    "mail_sending_changed": "The permission to send email was changed after this message was requested, so it was not sent. Send it again if you still want to.",
+    "mail_not_sent": "This message was not sent. Send it again if you still want to.",
+    "mail_delivery_unknown": "This message may have been sent already. Look in Sent and Scheduled before you send it again.",
+    "mail_not_permitted": "The profile of its sender does not have the permission to send this email, so it was not sent."
   },
   "field": {
     "invalid": "This value is not valid."
@@ -381,6 +387,9 @@
     "mailSenderChoiceDisabled": "Use the sender set by your administrator.",
     "mailReplyMissingMessageId": "This message has no Message-ID to reply to.",
     "mailDefaultSenderUnavailable": "The default organization sender is unavailable. Ask your administrator to check it.",
+    "mailSendingClosed": "Sending email is switched off. An administrator can switch it on in Settings > Channels > Email > Organization Emails.",
+    "mailRecipientNotAllowed": "Sending email is in its trial stage: only the allowed test address can be written to, not this recipient.",
+    "mailSendingChanged": "Somebody else changed this setting meanwhile. Check it and try again.",
     "mailCannotDeleteDefault": "Choose a different default sender before deleting this address.",
     "portalSenderNotVerified": "No usable sender address is configured for this organization. Verify an address in Email Settings with a connected Google mailbox.",
     "portalSenderMissing": "No verified sender address is configured for portal mails.",
@@ -1191,6 +1200,11 @@
     "tagDuplicateInBatch": "Duplicate tag name: {name}.",
     "tagCatalogueFull": "The module tag catalogue is full (maximum {capacity}).",
     "tagCatalogueLimit": "You can have at most {capacity} tags per module. {remaining} remaining.",
-    "tagNotFound": "Tag not found."
+    "tagNotFound": "Tag not found.",
+    "mailSendingChangedSince": "The permission to send email was changed after this message was requested, so it was not sent. Send it again if you still want to.",
+    "mailNotSent": "This message was not sent. Send it again if you still want to.",
+    "mailDeliveryUnknown": "This message may have been sent already. Look in Sent and Scheduled before you send it again.",
+    "mailNotPermitted": "Your profile does not have the permission to send email here.",
+    "mailNotPermittedSince": "The profile of its sender does not have the permission to send this email, so it was not sent."
   }
 }

@@ -2,6 +2,7 @@ import { schema } from "@crm/db";
 import { and, eq, sql } from "drizzle-orm";
 import { NotFoundError } from "../errors";
 import { type Job, JobExecutionError, type JobHandler, type JobQueue, jobKey } from "../jobs";
+import type { MailSendingRefusal } from "../mail/recipient-policy";
 import { NotificationService } from "../notifications";
 import type { RecordData, RecordService } from "../records";
 import { APPOINTMENTS } from "../records/booking";
@@ -21,6 +22,8 @@ export interface ReminderMail {
   record: RecordData;
   to: readonly { userId: string | null; address: string | null }[];
   idempotencyKey: string;
+  /** When the reminder was due. */
+  requestedAt: string;
 }
 
 export interface ActivityAutomationDeps {
@@ -31,7 +34,7 @@ export interface ActivityAutomationDeps {
   sendMail?: (
     ctx: OrgContext,
     mail: ReminderMail,
-  ) => Promise<"queued" | "queued_without_sender" | "not_sent">;
+  ) => Promise<"queued" | "queued_without_sender" | "not_sent" | MailSendingRefusal>;
   now?: () => Date;
 }
 
@@ -178,15 +181,19 @@ export async function deliverReminder(
           record,
           to: byMail,
           idempotencyKey: jobKey("reminder", recordId, slot, dueRef),
+          requestedAt: new Date(due).toISOString(),
         })) ?? "not_sent")
       : null;
-    const emailUnavailable = mail === "not_sent" || mail === "queued_without_sender";
+    const isHandedOver = mail === "queued" || mail === "queued_without_sender";
+    const emailUnavailable = mail !== null && mail !== "queued";
+    const refusal =
+      mail === null || mail === "not_sent" || isHandedOver ? null : (mail as MailSendingRefusal);
     if (mail)
       await tx
         .update(schema.activityReminders)
         .set({
-          emailOutcome: mail === "not_sent" ? "not_sent" : "queued",
-          reason: emailUnavailable ? "no_mail_account" : null,
+          emailOutcome: isHandedOver ? "queued" : "not_sent",
+          reason: emailUnavailable ? (refusal ?? "no_mail_account") : null,
         })
         .where(
           and(
@@ -213,6 +220,7 @@ export async function deliverReminder(
               : starts
             : null,
         ...(emailUnavailable ? { emailNotSent: true } : {}),
+        ...(refusal ? { emailReason: refusal } : {}),
       },
     });
     // A repeating reminder continues from now: deliveries missed during downtime are not repeated.

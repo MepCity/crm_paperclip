@@ -2,6 +2,7 @@ import { schema } from "@crm/db";
 import { and, count, desc, eq, gte, ilike, inArray, lt, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { AccessSnapshot } from "../access/types";
+import { databaseNow } from "../database";
 import {
   ConflictError,
   errorText,
@@ -213,6 +214,9 @@ export interface CadenceServiceDeps {
 
 export function createCadenceService(deps: CadenceServiceDeps = {}) {
   const clock = () => deps.now?.() ?? new Date();
+  /** Steps are due by the clock that also says since when mail may leave. */
+  const dueClock = async (tx: Parameters<typeof databaseNow>[0]) =>
+    deps.now?.() ?? (await databaseNow(tx));
   return {
     async listCadences(ctx: OrgContext, filters?: CadenceFilters): Promise<CadenceSummary[]> {
       return withOrg(ctx, async (tx) => {
@@ -801,7 +805,9 @@ export function createCadenceService(deps: CadenceServiceDeps = {}) {
 
         const steps = (version?.steps as CadenceStep[]) ?? [];
         const firstStep = steps[0];
-        const nextDueAt = firstStep ? computeDueAt(clock(), firstStep.delay, timeZone) : null;
+        const nextDueAt = firstStep
+          ? computeDueAt(await dueClock(tx), firstStep.delay, timeZone)
+          : null;
 
         const [enrollment] = await tx
           .insert(schema.cadenceEnrollments)

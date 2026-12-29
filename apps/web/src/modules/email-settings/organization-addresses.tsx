@@ -13,6 +13,7 @@ import { TextField } from "@/components/ui/text-field";
 import { TopAlignedModal } from "@/components/ui/top-aligned-modal";
 import { accessName } from "@/i18n/access-names";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { MailSending, type MailSendingChange, type MailSendingSettings } from "./mail-sending";
 import { MailboxSettingsLink } from "./mailbox-settings-link";
 
 const transportErrorCode = "unavailable";
@@ -20,11 +21,14 @@ type SenderSettings = { defaultAddressId: string | null; canChoose: boolean };
 const PERSONAL_SETTINGS: SenderSettings = { defaultAddressId: null, canChoose: true };
 type AddressList = DefinitionResult<readonly OrganizationAddress[]> & {
   senderSettings?: SenderSettings;
+  sending?: MailSendingSettings;
 };
 type AddressChange =
+  | MailSendingChange
   | ({ action: "sender_policy" } & SenderSettings)
   | { action: "verify" | "delete"; id: string }
   | { action: "edit"; id: string; displayName: string; profileIds: string[] | null };
+type ChangeResult = { result: string; sending?: MailSendingSettings };
 const verificationMessages = {
   missing: "modules.emailSettings.verifyMissing",
   pending: "modules.emailSettings.verifyPending",
@@ -33,7 +37,7 @@ const verificationMessages = {
 } as const;
 
 export interface OrganizationAddressActions {
-  change?(change: AddressChange): Promise<{ result: string }>;
+  change?(change: AddressChange): Promise<ChangeResult>;
   list?(): Promise<AddressList>;
   add(
     input: { displayName: string; address: string; profileIds: readonly string[] | null },
@@ -54,6 +58,7 @@ export function OrganizationAddresses({
 }) {
   const t = useUiTranslations();
   const [settings, setSettings] = useState<SenderSettings | null>(null);
+  const [sending, setSending] = useState<MailSendingSettings | null>(null);
   const [settingsError, setSettingsError] = useState("");
   const [rows, setRows] = useState<readonly OrganizationAddress[]>([]);
   const [open, setOpen] = useState(false);
@@ -91,6 +96,7 @@ export function OrganizationAddresses({
         if (result.ok) {
           setRows(result.value);
           setSettings(result.senderSettings ?? PERSONAL_SETTINGS);
+          setSending(result.sending ?? null);
           setError(null);
         } else setError(result.error.code);
       })
@@ -104,8 +110,8 @@ export function OrganizationAddresses({
       active = false;
     };
   }, [actions, endpoint, orgSlug, reload]);
-  async function change(input: AddressChange): Promise<string> {
-    if (actions?.change) return (await actions.change(input)).result;
+  async function change(input: AddressChange): Promise<ChangeResult> {
+    if (actions?.change) return actions.change(input);
     const response = await fetch(endpoint, {
       method: "PATCH",
       headers: { "X-CRM-ORG": orgSlug ?? "", "Content-Type": "application/json" },
@@ -114,9 +120,28 @@ export function OrganizationAddresses({
     const result = await response.json();
     if (!response.ok)
       throw new Error(
-        response.status === 400 ? "validation" : (result.message ?? transportErrorCode),
+        response.status === 400 && !(input.action === "sending" && result.code !== "INVALID_DATA")
+          ? "validation"
+          : (result.message ?? transportErrorCode),
       );
-    return result.result;
+    return result;
+  }
+  async function saveSending(next: MailSendingChange) {
+    try {
+      const { sending } = await change(next);
+      if (sending) setSending(sending);
+    } catch (failure) {
+      // Somebody else may have changed it: show what is stored now.
+      setReload((n) => n + 1);
+      const reason = failure instanceof Error ? failure.message : transportErrorCode;
+      throw new Error(
+        reason === "validation"
+          ? t("modules.definitionWrites.validation")
+          : reason === transportErrorCode
+            ? t("modules.definitionWrites.error")
+            : reason,
+      );
+    }
   }
   async function saveSettings(next: SenderSettings) {
     if (busy) return;
@@ -139,7 +164,7 @@ export function OrganizationAddresses({
     setBusy(true);
     setVerification(null);
     try {
-      const outcome = await change({ action: "verify", id });
+      const { result: outcome } = await change({ action: "verify", id });
       if (outcome === "verified") setReload((n) => n + 1);
       else if (Object.hasOwn(verificationMessages, outcome))
         setVerification({ id, outcome: outcome as keyof typeof verificationMessages });
@@ -222,6 +247,9 @@ export function OrganizationAddresses({
       <p className="mt-4 w-fit rounded-md border border-border bg-accent-yellow/10 p-3 text-sm">
         {t("modules.definitionWrites.verificationPending")}
       </p>
+      {actions && sending && error !== "forbidden" && (
+        <MailSending settings={sending} onSave={saveSending} />
+      )}
       {actions && settings && !loading && error !== "forbidden" && (
         <div className="mt-5 space-y-3">
           <Select

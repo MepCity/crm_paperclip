@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+/** The permission everything is asked for under. */
+const NOW = new Date().toISOString();
 const ctx = {
   orgId: "org-example",
   orgSlug: "example",
@@ -27,6 +29,11 @@ vi.mock("@crm/core", async (original) => ({
     }
     return ctx;
   }),
+}));
+
+vi.mock("./permission", () => ({
+  maySendMail: async () => true,
+  assertMaySendMail: async () => {},
 }));
 
 import { getSession } from "@crm/core";
@@ -58,6 +65,7 @@ const postMessage = (
         to: [{ address: "recipient@example.test" }],
         subject: "Test Subject",
         body: "Test Body",
+        permission: NOW,
       }),
     }),
     { params: Promise.resolve({ id: "message-1" }) },
@@ -98,7 +106,8 @@ beforeEach(async () => {
   vi.stubEnv("APP_URL", "http://localhost:3000");
   vi.stubEnv("DATABASE_URL", "postgres://localhost/example");
   vi.stubEnv("APP_SECRET", "x".repeat(40));
-  vi.stubEnv("MAIL_TEST_RECIPIENT", "recipient@example.test");
+  vi.stubEnv("MAIL_TEST_RECIPIENT", "");
+  vi.stubEnv("GMAIL_TEST_ORIGIN", "http://127.0.0.1:8810");
   mockSessionUser = {
     id: ctx.userId,
     email: "user@example.test",
@@ -107,6 +116,14 @@ beforeEach(async () => {
   mockMembers = [];
   // No account exists until somebody connects one.
   const { repository } = await getMailState(ctx);
+  repository.mailSending = async () => ({
+    mode: "open",
+    testAddress: null,
+    askedAt: new Date().toISOString(),
+    since: NOW,
+    isStale: false,
+    isStaleForTest: false,
+  });
   if ((await repository.read(ctx.orgId)).mailboxes.length === 0) {
     await repository.createMailbox(makeBox({ id: "mailbox-demo" }));
   }
@@ -198,6 +215,7 @@ describe("GET /crm/v2.2/mail/mailboxes", () => {
     const response = await getMailboxes();
     expect(await response.json()).toEqual({
       data: [{ id: "mailbox-demo", address: "mailbox@example.test" }],
+      permission: NOW,
     });
   });
 
@@ -249,7 +267,7 @@ describe("GET /crm/v2.2/mail/mailboxes", () => {
     };
     const res = await getMailboxes();
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ data: [] });
+    expect(await res.json()).toEqual({ data: [], permission: NOW });
   });
 
   it("ignores unknown query parameters and does not echo them", async () => {

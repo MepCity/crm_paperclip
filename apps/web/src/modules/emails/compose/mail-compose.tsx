@@ -58,6 +58,7 @@ import {
   type ComposeMailbox,
   type ComposeMailInput,
   type ComposeSenderSelection,
+  type ComposeSendingLimit,
   type ComposeSignature,
   composeAttachmentByteLimit,
   fixtureComposePort,
@@ -68,10 +69,36 @@ import { useDraft } from "./use-draft";
 
 const recipientFields = ["To", "Cc", "Bcc"] as const;
 
+const CHANGED = "mail_sending_changed";
+
+/** Answers that say the request was not taken. */
+const REFUSED = new Set([
+  ...["mail_sending_closed", CHANGED, "recipient_not_allowed", "mail_not_permitted"],
+  ...["permission_denied", "record_locked", "validation"],
+]);
+
+/** An address that becomes a chip is written in another way, but it is the same address. */
+const isSamePart = (part: string, before: unknown, now: unknown) =>
+  before === now ||
+  (["to", "cc", "bcc"].includes(part) &&
+    JSON.stringify(parseRecipientList(String(before))) ===
+      JSON.stringify(parseRecipientList(String(now))));
+
+/** Refusals whose own sentence tells the writer what is wrong. */
+const SHOWN_REASONS = new Set([
+  ...["record_locked", "permission_denied", "mail_sending_closed", "recipient_not_allowed"],
+  ...["mail_sending_changed", "mail_not_permitted", "mail_not_sent", "mail_delivery_unknown"],
+]);
+
 export interface MailComposeProps {
   /** Null while they are being read. */
   mailboxes: readonly ComposeMailbox[] | null;
   senderSelection?: ComposeSenderSelection;
+  sending?: ComposeSendingLimit;
+  /** Names the permission to send that holds now; a click counts under it. */
+  permission?: string;
+  /** The server knows another setting than the one above. */
+  onSendingChanged?: () => void;
   port?: MailComposePort;
   drafts?: MailDraftsPort;
   templates?: EmailTemplatesPort;
@@ -139,6 +166,9 @@ export function MailCompose(props: MailComposeProps) {
 function ComposeWindow({
   mailboxes,
   senderSelection,
+  sending,
+  permission,
+  onSendingChanged,
   port,
   drafts,
   templates,
@@ -190,6 +220,7 @@ function ComposeWindow({
     subject: draft?.subject ?? initialMessage?.subject ?? "",
     bodyHtml: draft?.bodyHtml ?? initialMessage?.bodyHtml ?? "",
     ...(replyToMessageId ? { replyToMessageId } : {}),
+    ...(draft?.request ? { request: draft.request } : {}),
     record: about,
   }));
   const latest = useRef(content);
@@ -240,8 +271,19 @@ function ComposeWindow({
   const signing = useRef(false);
   const locked = pending || uploading !== null;
 
+  /** The writer changed something: the next click asks for another message. */
+  function decided() {
+    const { request: _, ...rest } = latest.current;
+    latest.current = rest;
+  }
+
   function update(part: Partial<DraftContent>) {
     setError("");
+    const isSame = Object.entries(part).every(([name, value]) =>
+      isSamePart(name, latest.current[name as keyof DraftContent], value),
+    );
+    // What the window puts there by itself is no decision of the writer.
+    if (!signing.current && !isSame) decided();
     latest.current = { ...latest.current, ...part };
     setContent(latest.current);
     if (!signing.current) change(latest.current);
@@ -263,6 +305,7 @@ function ComposeWindow({
 
   function chooseSignature(id: string) {
     const signature = signatures.find((item) => item.id === id);
+    decided();
     if (unwritten()) return sign(signature);
     // Words are never replaced: another signature goes to the caret.
     if (signature) editor.current?.insertHtml(`<div>${signature.bodyHtml}</div>`);
@@ -313,6 +356,23 @@ function ComposeWindow({
     return wrong ? null : parsed;
   }
 
+  /**
+   * The request of an earlier click, unless something was decided since. It goes out again exactly
+   * as it was, whatever was loaded or merged meanwhile: the server then knows it by its key, and an
+   * answer that got lost never sends the message twice.
+   */
+  function sentBefore(): ComposeMailInput | null {
+    const { request } = latest.current;
+    if (!request) return null;
+    const sent = JSON.parse(request) as ComposeMailInput;
+    const idsOf = (list: readonly { id: string }[] = []) =>
+      JSON.stringify(list.map((f) => f.id).sort());
+    const isSame =
+      (sent.scheduledAt ?? null) === plan.current &&
+      (sent.separately ?? false) === separately.current &&
+      idsOf(sent.attachments) === idsOf(files);
+    return isSame ? sent : null;
+  }
   /** `confirmed`: the user already agreed to send without a subject or text (A5-12). */
   async function send(confirmed = false) {
     if (busy.current || !mailboxes || needsSenderChoice) return;
@@ -334,8 +394,11 @@ function ComposeWindow({
     setPending(true);
     setError("");
     const body = htmlToPlainText(bodyHtml);
-    const input = {
-      idempotencyKey: id,
+    const from = mailbox && {
+      mailboxId: mailbox.id,
+      from: { address: mailbox.address, ...(mailbox.name ? { name: mailbox.name } : {}) },
+    };
+    const written = {
       to: parsed[0]?.recipients ?? [],
       cc: parsed[1]?.recipients ?? [],
       bcc: parsed[2]?.recipients ?? [],
@@ -350,30 +413,49 @@ function ComposeWindow({
         contentType: resolveAllowedType({ fileName: file.name }).mediaType,
         blobRef: `draft:${id}:${file.id}`,
       })),
-      ...(about ? { record: about } : {}),
       ...(latest.current.replyToMessageId
         ? { replyToMessageId: latest.current.replyToMessageId }
         : {}),
       ...(plan.current ? { scheduledAt: plan.current } : {}),
       ...(separately.current ? { separately: true } : {}),
+      ...from,
+    };
+    const before = sentBefore();
+    const request = before ?? {
+      ...written,
+      idempotencyKey: `${id}-${crypto.randomUUID()}`,
+    };
+    // Without a sender the server refuses it, so the next click may name one.
+    if (from) latest.current = { ...latest.current, request: JSON.stringify(request) };
+    // The click is the request, however long the draft takes to be stored.
+    const input = {
+      ...request,
+      ...(about ? { record: about } : {}),
+      ...(permission ? { permission } : {}),
     };
     // Whatever the answer is, the message is in Drafts first.
     const kept = await store(latest.current);
     try {
-      const from = mailbox && {
-        mailboxId: mailbox.id,
-        from: { address: mailbox.address, ...(mailbox.name ? { name: mailbox.name } : {}) },
-      };
-      const result = await port.send(from ? ({ ...input, ...from } as ComposeMailInput) : input);
+      const result = await port.send(input as ComposeMailInput);
       await discard().catch(() => {});
       onSent(result);
       onClose();
     } catch (failure) {
       const needsConnection = isAppError(failure) && failure.code === "mail_not_connected";
       setConnectionNeeded(needsConnection);
+      // It certainly did not leave. One sent before may have: a refusal says nothing about that one.
+      if (
+        isAppError(failure) &&
+        (failure.code === "mail_not_sent" || (!before && REFUSED.has(failure.code)))
+      ) {
+        decided();
+        change(latest.current);
+      }
+      if (isAppError(failure) && ["mail_sending_closed", CHANGED].includes(failure.code))
+        onSendingChanged?.();
       const reason = needsConnection
         ? t("modules.emails.notConnectedError")
-        : isAppError(failure) && failure.code === "record_locked"
+        : isAppError(failure) && SHOWN_REASONS.has(failure.code)
           ? failure.message
           : t("modules.emails.sendError");
       setError(`${reason} ${t(kept ? "modules.emails.keptInDrafts" : "modules.emails.notKept")}`);
@@ -504,7 +586,10 @@ function ComposeWindow({
                     items={mailboxes}
                     value={mailbox?.id ?? null}
                     placeholder={t("modules.emails.chooseSender")}
-                    onChange={(key) => setMailboxId(String(key))}
+                    onChange={(key) => {
+                      decided();
+                      setMailboxId(String(key));
+                    }}
                     isDisabled={locked}
                   >
                     {(item) => {
@@ -534,6 +619,11 @@ function ComposeWindow({
                 </span>
               </Button>
             </div>
+            {sending === "closed" && (
+              <p role="alert" className="mail-compose-notice text-danger">
+                {t("serverErrors.messages.mailSendingClosed")}
+              </p>
+            )}
             {unavailable && (
               <p role="alert" className="mail-compose-notice">
                 {t("modules.emails.defaultSenderUnavailable")}
@@ -544,7 +634,7 @@ function ComposeWindow({
                 {t("modules.emails.notConnectedNotice")} <MailboxSettingsLink orgSlug={orgSlug} />
               </p>
             )}
-            {orgSlug && mailbox && (
+            {sending === "test" && (
               <p className="mail-compose-notice">{t("modules.emailSettings.googleTrial")}</p>
             )}
             {recipientFields.map((field) => {

@@ -6,10 +6,10 @@ API error codec (`400` validation/conflict, `401` session, `403` ownership,
 
 | Method | Path | Request | Response `data` |
 | --- | --- | --- | --- |
-| GET | `/crm/v2.2/mail/mailboxes` | None (query ignored) | `[{ id, address, name? }]`, with sender policy in the response's `selection` |
+| GET | `/crm/v2.2/mail/mailboxes` | None (query ignored) | `[{ id, address, name? }]`, with sender policy in the response's `selection` and the name of the present permission to send in `permission` |
 | POST | `/crm/v2.2/mail/mailboxes/google/connect` | Optional `{ receive: true }` after showing the notice | `{ url }` |
 | DELETE | `/crm/v2.2/mail/mailboxes/{id}` | None, owner only | 204 |
-| POST | `/crm/v2.2/mail/messages` | Core `composeMailSchema` fields, including `replyToMessageId` for replies. Plain-text `body` replaces `bodyRef`, and optional `bodyHtml` keeps the design. | `{ id, status, scheduledAt }` |
+| POST | `/crm/v2.2/mail/messages` | Core `composeMailSchema` fields, including `replyToMessageId` for replies. Plain-text `body` replaces `bodyRef`, and optional `bodyHtml` keeps the design. `permission` as below. | `{ id, status, scheduledAt }` |
 | PATCH | `/crm/v2.2/mail/messages` | `{ ids, unread?, starred? }`, at least one mark; all or none | `{ ids, unread?, starred? }` |
 | PUT | `/crm/v2.2/mail/messages/{id}/schedule` | `{ scheduledAt }`, in the future | `{ id, scheduledAt }` |
 | DELETE | `/crm/v2.2/mail/messages/{id}/schedule` | None; the message becomes a draft again | `{ draftId }` |
@@ -27,8 +27,8 @@ There is no admin ownership bypass.
 Compose accepts participant arrays from the core contract for `to`, `cc`, and
 `bcc`; it also accepts free-text recipient lists in these three fields. All
 addresses pass through `parseRecipientList` and the outbox recipient guard.
-`MAIL_TEST_RECIPIENT` must hold exactly one allowed test address; an absent or
-invalid value rejects compose. Never commit a real test address. The body cap
+Whom the organization may write to is a setting of its administrators (see "Permission
+to send"). The body cap
 is 1,048,576 UTF-8 bytes. Core limits apply to the combined recipient count
 and total attachment size/type. The application assigns `bodyRef` and resolves
 attachment references from the writer's draft.
@@ -52,6 +52,44 @@ sender's own draft and is kept when the draft is discarded.
 An address that opted out is refused at compose (400) and again before sending
 (`lastError` = `opted_out`), see ADR 0051. `template:<template>:<file>` attachments are
 accepted from the server only (mass e-mail), never from a request.
+
+## Permission to send
+
+`sending.ts` holds the setting on the Organization Emails tab: closed, one test address, or
+everybody. Without a stored choice, or when it cannot be read, nothing is sent. ADR 0009 has the
+rule. The guard runs when a message is written and stored, when a planned time is changed, when the
+job takes the message and before every request to Gmail. A refusal is a 409 `mail_sending_closed`,
+`recipient_not_allowed` or `mail_sending_changed`, or a 403 `mail_not_permitted`, for a person, and the same code is the stored
+reason in the outbox and the histories of automatic work. Work that sends later must pass on when it
+was asked for or came due (`requestedAt`), by the clock of the database; an unknown moment sends
+nothing. Such a moment stays text on its way: a `Date` cuts off the microseconds.
+
+Whoever sends a message (`POST mail/messages`) passes on `permission` from `GET mail/mailboxes`, as
+it was when the person clicked. The server cannot know when that was, so a request without it, or
+with one that cannot be read, counts as from before every permission: 409 `mail_sending_changed`
+while sending is open. A program that calls the API reads `permission` before it sends, too.
+
+The composer keeps the request of a click with the draft (`request`) and sends exactly that one
+again, under the same key, until the writer changes something. What the window fills in by itself,
+such as a font, a signature or the record after a merge, makes no other message of it.
+
+Nothing old leaves by itself after a change: the writer moves a message to Drafts, or the creator
+starts the mass e-mail again. A repeated request that finds a failed message answers 409
+`mail_not_sent`, or `mail_delivery_unknown` when it may have left; the draft stays.
+
+`permission.ts` asks the profile's right to send e-mail from the module, on every way in which a
+person writes; mail without a record needs that right for any module. The outbox stores the right
+with the message (`right`) and its worker asks again.
+
+`MAIL_TEST_RECIPIENT` is an additional brake of the server and never opens anything. When set, only
+that address can be written to, whatever the setting says; when empty, the setting decides. Never
+commit a real address. Outside production nobody can be written to unless the variable is set or
+`GMAIL_TEST_ORIGIN` names a local fake, so that development and tests reach no real mail server.
+A value that names no local origin lets nobody be written to.
+
+Password reset, invitations and two-factor sign-in do not use this outbox and do not depend on it.
+The invitations and reset links that an administrator sends to portal users have a queue of their
+own, but ask the same permission: a refusal is told and the earlier link stays valid.
 
 ## Mass e-mail
 
@@ -141,7 +179,7 @@ Email templates and drafts are stored in PostgreSQL (migration 0025) by
 Configure `GMAIL_OAUTH_CLIENT_ID`, `GMAIL_OAUTH_CLIENT_SECRET` and the existing SecretBox keys.
 The Google client registers `/api/mail/google/callback` at the origin of `APP_URL`. Optional
 `GMAIL_OAUTH_SCOPES` defaults to Gmail send and read-only. Outside production, `GMAIL_TEST_ORIGIN`
-can point the Google endpoints at a loopback fake. The single-recipient guard remains mandatory.
+can point the Google endpoints at a loopback fake. Connecting an account does not permit sending.
 
 Every member can open the personal Email tab. The remaining settings still require
 `emailSettings`. Disconnect retains mail, cancels waiting sends and revokes the grant best effort.

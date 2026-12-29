@@ -212,7 +212,7 @@ describe("personal mailbox", () => {
       <EmailSettingsScreen
         orgSlug="demo"
         initialTab="email-settings"
-        mailboxSettings={{ available: false, mailbox: null }}
+        mailboxSettings={{ available: false, mailbox: null, sending: "test" }}
       />,
     );
     expect(screen.getByRole("button", { name: "Connect with Google" })).toHaveProperty(

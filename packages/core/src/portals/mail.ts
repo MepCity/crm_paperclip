@@ -26,6 +26,11 @@ export interface PortalMail {
 /** ADR 0010 job queue + outbox seam for portal mails (ADR 0019a §5). */
 export interface PortalMailer {
   resolveSender(orgId: string): Promise<PortalMailSender | null>;
+  /**
+   * Refuses what may not be sent to the address now. Asked before a link is made, because a new
+   * one ends the link before it.
+   */
+  assertMaySend?(orgId: string, to: string): Promise<void>;
   /** Called after the token's transaction committed. */
   deliver(orgId: string, mail: PortalMail): Promise<void>;
 }
@@ -86,6 +91,7 @@ export async function organizationSender(orgId: string): Promise<PortalMailSende
 export function createQueuedPortalMailer(options: {
   queue: JobQueue;
   resolveSender?: (orgId: string) => Promise<PortalMailSender | null>;
+  assertMaySend?: PortalMailer["assertMaySend"];
   outbox?: Map<string, PortalMail & { orgId: string }>;
   /** Set once a worker with a mail provider empties the queue. */
   connected?: boolean;
@@ -99,6 +105,7 @@ export function createQueuedPortalMailer(options: {
     outbox,
     connected: options.connected ?? false,
     resolveSender: options.resolveSender ?? organizationSender,
+    ...(options.assertMaySend ? { assertMaySend: options.assertMaySend } : {}),
     async deliver(orgId, mail) {
       outbox.set(`${orgId}:${mail.idempotencyKey}`, { ...mail, orgId });
       await options.queue.enqueue(

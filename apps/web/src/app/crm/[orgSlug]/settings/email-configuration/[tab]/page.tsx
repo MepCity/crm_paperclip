@@ -12,6 +12,7 @@ import { EmailSettingsScreen } from "@/modules/email-settings/email-settings-scr
 import { configurationTabs, googleConnectionResults } from "@/modules/email-settings/port";
 import { googleMailConfig } from "@/server/mail/google-connection";
 import { listConnectedMailboxes, ownPersonalMailbox } from "@/server/mail/mailboxes";
+import { mailSendingNow } from "@/server/mail/sending";
 import {
   deleteSignatureAction,
   saveMailFontAction,
@@ -33,10 +34,11 @@ export default async function EmailConfigurationTabPage({
   const t = await getUiTranslations();
   if (selected.id === "email-settings") {
     const ctx = await requireOrgContext(orgSlug);
-    const [access, user, query] = await Promise.all([
+    const [access, user, query, sending] = await Promise.all([
       getAccessSnapshot(ctx),
       requireUser(`/crm/${orgSlug}`),
       searchParams,
+      mailSendingNow(ctx.orgId),
     ]);
     const mailbox = await ownPersonalMailbox(ctx, user.email);
     return (
@@ -49,6 +51,7 @@ export default async function EmailConfigurationTabPage({
           mailboxSettings={{
             available: !ctx.sandboxOf && googleMailConfig() !== null,
             mailbox,
+            sending: sending.state,
             result: googleConnectionResults.find((value) => value === query.connection),
           }}
         />

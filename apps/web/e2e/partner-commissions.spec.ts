@@ -3,7 +3,7 @@ import { DEFAULT_ORGANIZATION_TIME_ZONE, zonedDay } from "@crm/core/format";
 import { markOrganizationAddressVerified } from "@crm/core/testing";
 import { installApp } from "./support/apps";
 import { signUpNewUser } from "./support/auth";
-import { createOrganization } from "./support/org";
+import { createOrganization, openMailSending } from "./support/org";
 import { createRecord } from "./support/records";
 import { expect, ignoreFailedResponses, test } from "./support/test";
 
@@ -47,6 +47,7 @@ test("partners earn by a plan, are paid, and see only their own commissions", as
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await markOrganizationAddressVerified(slug, "desk@example.test");
+  await openMailSending(page, slug);
   const made = await page.request.post("/crm/v2.1/settings/portals", {
     headers: { "X-CRM-ORG": slug, Origin: new URL(page.url()).origin },
     data: { name: "Partner Portal", slug: portal, defaultLanguage: "en" },

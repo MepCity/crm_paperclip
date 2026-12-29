@@ -41,11 +41,17 @@
     "not_undoable": "Bu içe aktarma geri alınamaz.",
     "sender_choice_disabled": "Yöneticinizin belirlediği göndereni kullanın.",
     "default_sender_unavailable": "Varsayılan organizasyon göndereni kullanılamıyor. Yöneticinizden kontrol etmesini isteyin.",
+    "mail_sending_closed": "E-posta gönderme izni kapalı. Yönetici, Ayarlar > Kanallar > E-posta > Organizasyon E-postaları bölümünden açabilir.",
+    "recipient_not_allowed": "E-posta gönderimi deneme aşamasında: yalnızca izin verilen deneme adresine gönderilebilir, bu alıcıya gönderilemez.",
     "mail_not_connected": "Bağlı bir e-posta hesabı yok.",
     "internal": "Bir sorun oluştu.",
     "address_not_allowed": "Bu kuruluş şu anki adresinizden açılamaz.",
     "second_factor_required": "Bu kuruluş iki adımlı oturum açma istiyor. Hesap güvenliği sayfanızdan kurun.",
-    "password_change_required": "Devam etmeden önce parolanızı değiştirmeniz gerekiyor."
+    "password_change_required": "Devam etmeden önce parolanızı değiştirmeniz gerekiyor.",
+    "mail_sending_changed": "E-posta gönderme izni bu ileti istendikten sonra değişti, bu yüzden ileti gönderilmedi. Hâlâ istiyorsanız yeniden gönderin.",
+    "mail_not_sent": "Bu ileti gönderilmedi. Hâlâ istiyorsanız yeniden gönderin.",
+    "mail_delivery_unknown": "Bu ileti daha önce gönderilmiş olabilir. Yeniden göndermeden önce Gönderilenler ve Zamanlanmış klasörlerine bakın.",
+    "mail_not_permitted": "Gönderenin profilinde bu e-postayı gönderme izni yok, bu yüzden ileti gönderilmedi."
   },
   "field": {
     "invalid": "Bu değer geçerli değil."
@@ -381,6 +387,9 @@
     "mailSenderChoiceDisabled": "Yöneticinizin belirlediği göndereni kullanın.",
     "mailReplyMissingMessageId": "Bu iletinin yanıt için gerekli e-posta kimliği yok.",
     "mailDefaultSenderUnavailable": "Varsayılan organizasyon göndereni kullanılamıyor. Yöneticinizden kontrol etmesini isteyin.",
+    "mailSendingClosed": "E-posta gönderme izni kapalı. Yönetici, Ayarlar > Kanallar > E-posta > Organizasyon E-postaları bölümünden açabilir.",
+    "mailRecipientNotAllowed": "E-posta gönderimi deneme aşamasında: yalnızca izin verilen deneme adresine gönderilebilir, bu alıcıya gönderilemez.",
+    "mailSendingChanged": "Bu ayarı bu sırada başka biri değiştirdi. Kontrol edip yeniden deneyin.",
     "mailCannotDeleteDefault": "Bu adresi silmeden önce farklı bir varsayılan gönderen seçin.",
     "portalSenderNotVerified": "Bu kuruluş için kullanılabilir bir gönderen adresi yok. E-posta ayarlarından, bağlı Google posta kutunuzla bir adresi doğrulayın.",
     "portalSenderMissing": "Portal e-postaları için doğrulanmış gönderen adresi yok.",
@@ -1191,6 +1200,11 @@
     "tagDuplicateInBatch": "Yinelenen etiket adı: {name}.",
     "tagCatalogueFull": "Modül başına en fazla {capacity} etiket eklenebilir.",
     "tagCatalogueLimit": "Modül başına en fazla {capacity} etiket ekleyebilirsiniz. Kalan hak: {remaining}.",
-    "tagNotFound": "Etiket bulunamadı."
+    "tagNotFound": "Etiket bulunamadı.",
+    "mailSendingChangedSince": "E-posta gönderme izni bu ileti istendikten sonra değişti, bu yüzden ileti gönderilmedi. Hâlâ istiyorsanız yeniden gönderin.",
+    "mailNotSent": "Bu ileti gönderilmedi. Hâlâ istiyorsanız yeniden gönderin.",
+    "mailDeliveryUnknown": "Bu ileti daha önce gönderilmiş olabilir. Yeniden göndermeden önce Gönderilenler ve Zamanlanmış klasörlerine bakın.",
+    "mailNotPermitted": "Profilinizde buradan e-posta gönderme izni yok.",
+    "mailNotPermittedSince": "Gönderenin profilinde bu e-postayı gönderme izni yok, bu yüzden ileti gönderilmedi."
   }
 }

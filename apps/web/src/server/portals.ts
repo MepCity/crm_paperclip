@@ -40,6 +40,7 @@ import { getJourneys } from "@/lib/journeys";
 import { visitorLanguage } from "@/lib/public-language";
 import { getSignals } from "@/lib/signals";
 import { incentives } from "@/server/incentives";
+import { recipientGuard } from "@/server/mail/sending";
 
 /**
  * Portal composition (ADR 0019a). Portal handlers read only the portal cookie; member
@@ -55,6 +56,9 @@ let data: PortalDataService | undefined;
 export function getPortalMailer(): ReturnType<typeof createQueuedPortalMailer> {
   mailer ??= createQueuedPortalMailer({
     queue: new InMemoryJobQueue(createPortalMailJobCatalog()),
+    assertMaySend: async (orgId, to) => {
+      await recipientGuard([{ address: to }], orgId);
+    },
   });
   return mailer;
 }

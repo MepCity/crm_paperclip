@@ -206,6 +206,8 @@
   },
   "reason": {
     "default_sender_unavailable": "Varsayılan organizasyon göndereni kullanılamıyor. Yöneticinizden kontrol etmesini isteyin.",
+    "mail_sending_closed": "e-posta gönderme izni kapalı",
+    "recipient_not_allowed": "yalnızca deneme adresine e-posta gönderilebilir",
     "no_mail_account": "bağlı e-posta hesabı yok",
     "delivery_off": "webhook gönderimi kapalı",
     "processing_stopped": "kaydın işlenmesi uyumluluk ayarlarıyla durduruldu",
@@ -227,7 +229,9 @@
     "app_removed": "bu modülün uygulaması yüklü değil",
     "action_gone": "kayıtlı eylem artık yok",
     "circuit_gone": "devre artık yok veya etkin değil",
-    "too_many_runs": "aynı anda çok fazla devre çalışıyordu; başlatılmadı"
+    "too_many_runs": "aynı anda çok fazla devre çalışıyordu; başlatılmadı",
+    "mail_sending_changed": "e-posta gönderme izni bu eylemin zamanı geldikten sonra değişti",
+    "mail_not_permitted": "gönderenin profilinde bu modülden e-posta gönderme izni yok"
   },
   "problems": "Kuralın şu bölümlerini kontrol edin:",
   "problem": {

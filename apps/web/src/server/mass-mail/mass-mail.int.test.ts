@@ -10,7 +10,12 @@ import type { JobHandler } from "@crm/core/jobs";
 import { mergeToken } from "@crm/core/mail/merge";
 import type { MailSendRequest } from "@crm/core/mail/outbox";
 import { createMassMailStore, MASS_MAIL_DAILY_LIMIT } from "@crm/core/mass-mail";
-import { addAccessTestMember, addTestMember, createTestOrganization } from "@crm/core/testing";
+import {
+  addAccessTestMember,
+  addTestMember,
+  createTestOrganization,
+  setTestMailSending,
+} from "@crm/core/testing";
 import { sql } from "@crm/db";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getRecordService } from "@/lib/records";
@@ -33,9 +38,9 @@ import { massMailHandler } from "./worker";
 
 /** What would have left the application. Nothing does. */
 const { left } = vi.hoisted(() => ({ left: [] as MailSendRequest[] }));
-vi.mock("@/server/mail/provider", () => ({
+vi.mock("@/server/mail/provider", async () => ({
   mailProvider: {
-    recipientGuard: () => {},
+    recipientGuard: (await import("@/server/mail/sending")).recipientGuard,
     sender: {
       send: async (request: MailSendRequest) => {
         left.push(request);
@@ -45,13 +50,16 @@ vi.mock("@/server/mail/provider", () => ({
   },
 }));
 beforeEach(() => {
+  // Nobody is written to outside production unless a fake stands in for the mail service.
+  vi.stubEnv("GMAIL_TEST_ORIGIN", "http://127.0.0.1:8810");
   left.length = 0;
 });
 
 const work = (ctx: OrgContext, ...replace: JobHandler[]) => runAppJobs(ctx, { replace });
 
-const connect = (ctx: OrgContext) =>
-  mailState.repository.createMailbox({
+const connect = async (ctx: OrgContext) => {
+  await setTestMailSending(ctx);
+  await mailState.repository.createMailbox({
     organizationId: ctx.orgId,
     id: `box-${ctx.userId}`,
     ownerUserId: ctx.userId,
@@ -61,6 +69,7 @@ const connect = (ctx: OrgContext) =>
     lastSyncAt: null,
     lastError: null,
   });
+};
 const NAME_FIELD: Partial<Record<string, string>> = {
   Cases: "Subject",
   Deals: "Deal_Name",
@@ -497,7 +506,8 @@ describe("who may send and change a mass e-mail", () => {
     expect(await getMassMail(ctx, id)).toMatchObject({
       status: "stopped",
       stopReason: "not_allowed",
-      counts: { sent: 25, waiting: 5 },
+      // The right is asked for again before every message.
+      counts: { sent: 0, waiting: 30 },
     });
   });
 

@@ -10,6 +10,7 @@ import { zonedDay } from "../format";
 import type { FunctionArgument } from "../functions/model";
 import type { Functions } from "../functions/service";
 import { toArgument } from "../functions/values";
+import type { MailSendingRefusal } from "../mail/recipient-policy";
 import { getNotificationService } from "../notifications";
 import type { FieldValue, RecordData, RecordWriteOptions } from "../records/contract";
 import { isSandbox } from "../tenancy";
@@ -27,7 +28,7 @@ import {
 } from "./model";
 import { expandPeople, peopleNames } from "./people";
 import { mergeFields, type RuleRecordsFactory, sameFieldValue } from "./records";
-import type { StoredRun } from "./rows";
+import { requestOf, type StoredRun } from "./rows";
 import { shift } from "./time";
 import { BlockedAddressError, type WebhookSender } from "./webhook";
 
@@ -46,8 +47,12 @@ export type WorkflowMail = (
     subject: string;
     body: string;
     templateId?: string;
+    /** When the action came due, which may be long before a worker does it. */
+    requestedAt: string | null;
   },
-) => Promise<"queued" | "no_mail_account" | "refused" | "default_sender_unavailable">;
+) => Promise<
+  "queued" | "no_mail_account" | "refused" | "default_sender_unavailable" | MailSendingRefusal
+>;
 
 interface Step {
   ctx: OrgContext;
@@ -72,7 +77,7 @@ interface Step {
 /** What the actions that only write records need. */
 interface RecordActionStep
   extends Pick<Step, "ctx" | "record" | "deleted" | "timeZone" | "now" | "taskNoticeSubject"> {
-  run: Pick<StoredRun, "module" | "actorUserId">;
+  run: Pick<StoredRun, "module" | "actorUserId" | "dueAt" | "askedAt">;
   records: Pick<Step["records"], "getModule" | "create" | "update">;
   /** The same task is made once for it. */
   key: string;
@@ -163,7 +168,10 @@ async function createTask(
   return {
     state: "done",
     also: (tx) =>
-      notifyTaskAssignee(tx, step.ctx, run.actorUserId, owner, task.id, step.taskNoticeSubject),
+      notifyTaskAssignee(tx, step.ctx, run.actorUserId, owner, task.id, {
+        subjectFor: step.taskNoticeSubject,
+        requestedAt: requestOf(run),
+      }),
   };
 }
 
@@ -360,10 +368,13 @@ export function performRecordAction(
     key: string;
     timeZone: string;
     now: Date;
+    /** When it was asked for, by the clock of the database. */
+    requestedAt: string | null;
   },
 ): Promise<StepResult> {
-  const { module, key, ...rest } = about;
-  const step = { ...rest, ctx, deleted: false, run: { module, actorUserId: ctx.userId }, key };
+  const { module, key, requestedAt, ...rest } = about;
+  const run = { module, actorUserId: ctx.userId, dueAt: null, askedAt: requestedAt };
+  const step = { ...rest, ctx, deleted: false, run, key };
   return action.kind === "field_update"
     ? update(step, { [action.field]: action.value })
     : createTask(step, action);
@@ -418,6 +429,7 @@ export async function runAction(step: Step): Promise<StepResult> {
           subject: action.subject,
           body: action.body,
           templateId: action.templateId,
+          requestedAt: requestOf(run),
         });
         if (outcome === "queued") return { state: "done", detail: names };
         return {

@@ -49,6 +49,8 @@
   "bellReminderNoTitle": "Hatırlatma",
   "bellStickyNote": "Hatırlatma: bir yapışkan not",
   "bellEmailNotSent": "E-posta gönderilmedi: bağlı bir posta hesabı yok",
+  "bellEmailClosed": "E-posta gönderilmedi: e-posta gönderme izni kapalı",
+  "bellEmailTestOnly": "E-posta gönderilmedi: yalnızca deneme adresine gönderilebilir",
   "bellJourney": "Yolculuk: {title}",
   "bellJourneyNoTitle": "Bir journey size bildirim gönderdi",
   "bellApprovalAssigned": "{actor} onayınız için bir kayıt gönderdi",
@@ -72,5 +74,7 @@
   "bellRegistration": "Bir fırsat kaydı incelemenizi bekliyor",
   "bellMergeReady": "{title} belgeniz indirilmeye hazır.",
   "bellMergeFailed": "Posta birleştirme tamamlanamadı.",
-  "bellWebformAbTest": "“{title}” A/B testinin kazananı belli oldu"
+  "bellWebformAbTest": "“{title}” A/B testinin kazananı belli oldu",
+  "bellEmailChanged": "E-posta gönderilmedi: gönderme izni hatırlatma zamanından sonra değişti",
+  "bellEmailNotAllowed": "E-posta gönderilmedi: profilinizde e-posta gönderme izni yok"
 }

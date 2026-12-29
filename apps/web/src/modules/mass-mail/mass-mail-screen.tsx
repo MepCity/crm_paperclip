@@ -121,6 +121,11 @@ export function MassMailScreen({
           </Button>
         </div>
       ) : null}
+      {state?.sending === "closed" ? (
+        <p role="note" className="text-danger">
+          {t("serverErrors.messages.mailSendingClosed")}
+        </p>
+      ) : null}
       {!state && !error ? <Spinner /> : null}
       {state ? (
         <Tabs className="rounded-lg border border-border bg-surface p-5">
@@ -317,6 +322,9 @@ const REASONS = new Set([
   ...["same_address", "refused", "not_connected", "mailbox_disconnected", "processing_stopped"],
   ...[
     "delivery_unknown",
+    "mail_sending_closed",
+    "mail_sending_changed",
+    "recipient_not_allowed",
     "member_removed",
     "sender_address_changed",
     "sender_choice_disabled",

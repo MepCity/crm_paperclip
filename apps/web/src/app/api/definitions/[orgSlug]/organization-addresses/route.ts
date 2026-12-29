@@ -9,7 +9,12 @@ export const GET = apiRoute(
       const result = await (await definitionPorts()).organizationAddresses.list(ctx);
       if (!result.ok) return result;
       const { organizationSenderSettings } = await import("@/server/mail/organization-addresses");
-      return { ...result, senderSettings: await organizationSenderSettings(ctx) };
+      const { mailSendingSettings } = await import("@/server/mail/sending");
+      return {
+        ...result,
+        senderSettings: await organizationSenderSettings(ctx),
+        sending: await mailSendingSettings(ctx),
+      };
     } catch {
       return { ok: false, error: { code: "unavailable" } };
     }
