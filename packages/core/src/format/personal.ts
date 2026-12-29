@@ -47,6 +47,8 @@ export type DistanceUnit = (typeof DISTANCE_UNITS)[number];
 
 export type NameParts = Partial<Record<NamePart, unknown>>;
 
+/** The field that holds the whole name of a person, made of its parts. */
+export const PERSON_NAME = "Full_Name";
 /** The fields of a record that hold the parts of a person's name. */
 export const NAME_PART_FIELDS = {
   salutation: "Salutation",
@@ -65,6 +67,19 @@ const joined = (parts: NameParts, order: readonly NamePart[]): string =>
     // The choice "-None-" of the salutation is no part of a name.
     .filter((value) => typeof value === "string" && value.length > 0 && value !== "-None-")
     .join(" ");
+
+/** The parts of a name that somebody may read, given the fields they may not. */
+export function partsWithout(
+  fields: Readonly<Record<string, unknown>>,
+  hidden: readonly string[] | ReadonlySet<string>,
+): NameParts {
+  const names = new Set(hidden);
+  return nameParts(
+    Object.fromEntries(
+      Object.values(NAME_PART_FIELDS).map((name) => [name, names.has(name) ? null : fields[name]]),
+    ),
+  );
+}
 
 export function formatPersonName(parts: NameParts, order?: NameOrder | null): string {
   return joined(parts, NAME_ORDERS[order ?? "salutation-first-last"]);

@@ -1,4 +1,4 @@
-import { hiddenWithFormulas } from "./calculated";
+import { formulasOf, hiddenWithFormulas } from "./calculated";
 import type {
   Criteria,
   FieldDataType,
@@ -108,7 +108,10 @@ export function rollupDependents(
   return hiddenWithFormulas(rollups, fields, module);
 }
 
-/** The modules whose records went into the value of a field, directly or through formulas. */
+/**
+ * The modules whose records went into the value of a field, directly or through formulas: those
+ * that a rollup sums up, and those whose names a formula takes from a lookup.
+ */
 export function gatheredFrom(
   fields: readonly FieldDefinition[],
   module: string,
@@ -118,10 +121,49 @@ export function gatheredFrom(
     if (rollup && !rollup.subform)
       byModule.set(rollup.module, (byModule.get(rollup.module) ?? new Set()).add(apiName));
   const found = new Map<string, string[]>();
+  const add = (name: string, source: string) =>
+    found.set(name, [...(found.get(name) ?? []), source]);
   for (const [source, rollups] of byModule)
-    for (const name of hiddenWithFormulas(rollups, fields, module))
-      found.set(name, [...(found.get(name) ?? []), source]);
+    for (const name of hiddenWithFormulas(rollups, fields, module)) add(name, source);
+  for (const link of fields) {
+    if (link.dataType !== "lookup") continue;
+    for (const name of hiddenWithFormulas(new Set([link.apiName]), fields, module))
+      if (name !== link.apiName) for (const source of lookupTargetModules(link)) add(name, source);
+  }
   return found;
+}
+
+/**
+ * Everything that decides how a calculated field is worked out, as one text: its own definition
+ * and those of the fields it uses, here and in other modules. Two values with different texts may
+ * have been made of different things.
+ */
+export function definitionText(
+  name: string,
+  module: string,
+  fieldsOf: (module: string) => readonly FieldDefinition[] | undefined,
+): string {
+  const parts = new Map<string, unknown>();
+  const visit = (of: string, apiName: string) => {
+    const key = `${of}.${apiName}`;
+    if (parts.has(key)) return;
+    const fields = fieldsOf(of) ?? [];
+    const field = fields.find((candidate) => candidate.apiName === apiName);
+    const { formula, rollup } = field ?? {};
+    parts.set(key, [
+      field?.dataType ?? null,
+      field && "id" in field ? field.id : null,
+      formula?.expression ?? null,
+      rollup ?? null,
+    ]);
+    if (rollup)
+      for (const used of rollupFields(rollup)) visit(rollup.subform ? of : rollup.module, used);
+    if (!formula) return;
+    const compiled = formulasOf(fields, of).find(({ field }) => field.apiName === apiName);
+    for (const used of [...(compiled?.formula.uses ?? [])].sort()) visit(of, used);
+  };
+  visit(module, name);
+  return JSON.stringify([...parts]);
 }
 
 /** Whether the rollup of a module still has everything it reads in the other module. */

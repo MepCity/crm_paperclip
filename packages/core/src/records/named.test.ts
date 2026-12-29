@@ -1,9 +1,12 @@
+import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import type { NameOrder, NameSort } from "../format";
+import { buildAccessSnapshot, standardPermissions } from "../access";
+import { NAME_ORDER_IDS, type NameOrder, type NameSort } from "../format";
+import type { OrgContext } from "../tenancy/types";
 import { writeRecordsCsv } from "../transfer/export";
 import { DEFAULT_TRANSFER_LIMITS } from "../transfer/service";
-import type { FieldValue } from "./contract";
-import { createFixtureRecordService } from "./fixture";
+import type { FieldValue, ListQuery, RecordData } from "./contract";
+import { createFixtureRecordService, type FixtureRecordServiceOptions } from "./fixture";
 import { namedRecords } from "./named";
 
 function reader(orgId: string, nameOrder: NameOrder | null, nameSort: NameSort | null = null) {
@@ -15,6 +18,143 @@ function reader(orgId: string, nameOrder: NameOrder | null, nameSort: NameSort |
     ),
   );
 }
+
+describe("names of which the reader may not see a part", () => {
+  const people = [
+    ["Zeynep", "Kaya"],
+    ["Ada", "Kaya"],
+    ["Mert", "Aksoy"],
+  ] as const;
+  const setup = async (hidden: string, nameOrder: NameOrder | null = null) => {
+    const orgId = randomUUID();
+    const owner = reader(orgId, null);
+    const ids: string[] = [];
+    for (const [first, last] of people)
+      ids.push(
+        (await owner.create("Contacts", { First_Name: first, Last_Name: last, Department: "Own" }))
+          .id,
+      );
+    const task = await owner.create("Tasks", {
+      Subject: "Call",
+      Who_Id: { module: "Contacts", id: ids[0] ?? "" },
+    });
+    const ctx: OrgContext = {
+      ...{ orgId, orgSlug: orgId, orgName: orgId, userId: "limited", role: "member" },
+      format: { datePattern: null, clock: null, numberFormat: null, nameOrder, nameSort: null },
+    };
+    const options: FixtureRecordServiceOptions = {
+      access: async () =>
+        buildAccessSnapshot({
+          ...{ orgId, userId: "limited", version: 1, roles: [] },
+          fieldRows: [{ module: "Contacts", field: hidden, access: "hidden" }],
+          profile: { id: "profile", kind: "standard", permissions: standardPermissions() },
+          ...{ members: [], groupMembers: [], rules: [] },
+          defaults: ["Contacts", "Tasks"].map((module) => ({ module, level: "public_read" })),
+        }),
+    };
+    const limited = createFixtureRecordService(ctx, options);
+    const own = { field: "Department", comparator: "equal", value: "Own" } as const;
+    const list = async (module: string, query: Partial<ListQuery> = {}) =>
+      (
+        await namedRecords(limited).list(module, {
+          viewId: (await limited.listViews(module)).find(({ isDefault }) => isDefault)?.id ?? "",
+          page: 1,
+          perPage: 100,
+          ...(module === "Contacts" && !query.filters ? { filters: own } : {}),
+          ...query,
+        })
+      ).records;
+    return { owner, limited, shown: namedRecords(limited), ids, task, list };
+  };
+  const nameOf = ({ fields }: RecordData) => fields.Full_Name;
+
+  it.each([null, ...NAME_ORDER_IDS])(
+    "shows only the other parts, in the order %s",
+    async (order) => {
+      const { shown, limited, ids, task, list } = await setup("First_Name", order);
+      const id = ids[0] ?? "";
+      for (const service of [shown, limited]) {
+        expect((await service.get("Contacts", id)).fields.Full_Name).toBe("Kaya");
+        expect((await service.get("Tasks", task.id)).fields.Who_Id).toMatchObject({ name: "Kaya" });
+      }
+      expect((await list("Contacts")).map(nameOf).sort()).toEqual(["Aksoy", "Kaya", "Kaya"]);
+      const rows = await list("Contacts", { sort: { field: "Full_Name", order: "asc" } });
+      expect(JSON.stringify(rows)).not.toMatch(/Zeynep|Ada|Mert/);
+    },
+  );
+
+  it("keeps the salutation out when that is hidden", async () => {
+    const { owner, shown } = await setup("Salutation");
+    const { id } = await owner.create("Contacts", {
+      Salutation: "Dr.",
+      First_Name: "Ada",
+      Last_Name: "Lovelace",
+    });
+    expect((await shown.get("Contacts", id)).fields.Full_Name).toBe("Ada Lovelace");
+  });
+
+  it("neither finds, compares nor orders by the hidden part", async () => {
+    const { owner, limited, task, list, ids } = await setup("First_Name");
+    expect(await list("Contacts", { search: "Zeynep" })).toEqual([]);
+    expect(await list("Contacts", { search: "Kaya" })).toHaveLength(2);
+    const where = (
+      field: string,
+      comparator: "equal" | "contains" | "starts_with",
+      value: string,
+    ) => ({ filters: { field, comparator, value } }) as const;
+    expect(await list("Contacts", where("Full_Name", "contains", "Zeynep"))).toEqual([]);
+    expect(await list("Contacts", where("Full_Name", "equal", "Zeynep Kaya"))).toEqual([]);
+    expect(await list("Contacts", where("Full_Name", "equal", "Kaya"))).toHaveLength(2);
+    const all = { page: 1, perPage: 100, viewId: "all-tasks" };
+    const { records: known } = await owner.list("Tasks", {
+      ...all,
+      ...where("Who_Id", "equal", "Zeynep Kaya"),
+    });
+    expect(known.map(({ id }) => id)).toEqual([task.id]);
+    expect(await list("Tasks", where("Who_Id", "equal", "Zeynep Kaya"))).toEqual([]);
+    expect((await list("Tasks", where("Who_Id", "equal", "Kaya"))).map(({ id }) => id)).toEqual([
+      task.id,
+    ]);
+    for (const text of ["Zeynep", "Mert"])
+      expect(
+        (await limited.search({ text, modules: ["Contacts", "Tasks"] })).flatMap(
+          ({ records }) => records,
+        ),
+      ).toEqual([]);
+    // Two people with the same last name keep the order that any equal names have.
+    const order = async (field: string) =>
+      (await list("Contacts", { sort: { field, order: "asc" } })).map(({ id }) => id);
+    expect(await order("Full_Name")).toEqual(await order("Last_Name"));
+    expect(ids).toHaveLength(3);
+  });
+
+  it("leaves the hidden part out of the timeline and of files", async () => {
+    const { owner, limited, shown, ids, task } = await setup("First_Name");
+    const id = ids[1] ?? "";
+    await owner.update("Contacts", id, { First_Name: "Adalet", Last_Name: "Demir" });
+    await owner.update("Tasks", task.id, { Who_Id: { module: "Contacts", id } });
+    const lines = [
+      await limited.history.list("Contacts", id, { perPage: 25 }),
+      await limited.history.list("Tasks", task.id, { perPage: 25 }),
+    ];
+    expect(JSON.stringify(lines)).not.toMatch(/Zeynep|Ada|Mert/);
+    expect(JSON.stringify(lines[1])).toContain("Demir");
+    let csv = "";
+    await writeRecordsCsv(
+      shown,
+      { module: "Contacts", ids, fields: { include: ["Full_Name"] } },
+      (await shown.getModule("Contacts")).fields.filter(({ apiName }) => apiName === "Full_Name"),
+      DEFAULT_TRANSFER_LIMITS,
+      {},
+      (text) => {
+        csv += text;
+        return undefined;
+      },
+    );
+    expect(csv).toContain("Aksoy");
+    expect(csv).not.toMatch(/Zeynep|Ada|Mert/);
+  });
+});
 
 describe("names of people as their reader wants them", () => {
   it("reorders the name of a record and of the people it links to, and stores nothing", async () => {

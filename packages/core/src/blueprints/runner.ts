@@ -23,6 +23,7 @@ import type {
   RecordInput,
 } from "../records/contract";
 import { bundleOf } from "../records/fixture/made/store";
+import { hiddenNameParts, withLegibleName } from "../records/fixture/person-names";
 import { matches } from "../records/fixture/query";
 import type { FixtureStore } from "../records/fixture/store";
 import { lockStopsTransition } from "../records/locking";
@@ -584,7 +585,9 @@ export class BlueprintRunner {
       });
       if (!transitions.length) continue;
       const nameField = bundleOf(module)?.displayNameField ?? "";
-      const name = access?.get(nameField) === "hidden" ? null : stored.fields[nameField];
+      const denied = new Set([...(access ?? [])].flatMap(([k, v]) => (v === "hidden" ? [k] : [])));
+      const shown = withLegibleName(stored, hiddenNameParts(nameField, denied));
+      const name = denied.has(nameField) ? null : shown.fields[nameField];
       jobs.push({
         module,
         recordId,

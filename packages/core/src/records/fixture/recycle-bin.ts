@@ -41,6 +41,8 @@ export interface DeletionManifest {
 interface Dependencies {
   picklistRelations?: Parameters<typeof cascadeParents>[3];
   userNames?: () => Promise<ReadonlyMap<string, string>>;
+  /** The name of a record of which the reader sees only a part; undefined for the others. */
+  partialName?: (module: string, id: string) => string | undefined;
   context: OrgContext;
   now: () => Date;
   modules: () => Map<string, FixtureModuleStore>;
@@ -303,7 +305,10 @@ export function fixtureRecycleBinService(deps: Dependencies): RecycleBinService 
       const nameOf = (userId: string) => names.get(userId);
       const entries = [...manifests().values()]
         .filter(visible)
-        .map((item) => item.entry)
+        .map(({ entry }) => ({
+          ...entry,
+          name: deps.partialName?.(entry.module, entry.recordId) ?? entry.name,
+        }))
         .filter(
           (entry) =>
             (!query.module || entry.module === query.module) &&
