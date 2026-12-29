@@ -1,4 +1,4 @@
-import type { RecordData } from "@crm/core/records";
+import type { RecordData, RecordInput } from "@crm/core/records";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -8,6 +8,7 @@ import { LanguageProvider } from "@/i18n/client-provider";
 import { createClientRecordService } from "@/lib/api/client/client-record-service";
 import { ApiProvider } from "@/lib/api/client/provider";
 import { render } from "@/test/render";
+import { loadedStore } from "../../../../../packages/core/src/records/fixture/open-store";
 import { tasksScreenDefinition } from "./definition";
 import { TASKS_FORM_INFORMATION_COLUMNS, tasksFormRules } from "./tasks-form-rules";
 
@@ -54,7 +55,7 @@ function harness(record?: RecordData, language: "en" | "tr" = "en") {
       </ApiProvider>
     </LanguageProvider>,
   );
-  return { service, navigate };
+  return { service, navigate, orgId: ctx.orgId };
 }
 afterEach(() => {
   cleanup();
@@ -223,21 +224,24 @@ test("invalid repeat and reminder numbers prevent saving on the form and at the 
 const storedRepeat = { RRULE: "FREQ=DAILY;INTERVAL=100;COUNT=1000" };
 const storedReminder = { ALARM: "FREQ=NONE;ACTION=POPUP;TRIGGER=-P1D;TIME=9:00" };
 
-test("the service accepts legacy repeat and reminder values and keeps them through an edit", async () => {
-  const { service } = harness();
-  const record = await service.create("Tasks", {
+test("the service keeps legacy repeat and reminder values through an edit", async () => {
+  const { service, orgId } = harness();
+  const { id } = await service.create("Tasks", {
     Subject: "Legacy task",
     Due_Date: "2027-01-26",
     Recurring_Activity: storedRepeat,
-    Remind_At: storedReminder,
   });
-  const edited = await service.update("Tasks", record.id, { Subject: "Updated task" });
-  expect(edited.fields).toMatchObject({
-    Subject: "Updated task",
-    Recurring_Activity: storedRepeat,
-    // The same time in its full form.
-    Remind_At: { ALARM: "FREQ=NONE;ACTION=POPUP;TRIGGER=-P1D;TIME=09:00" },
-  });
+  // As it was stored before the hour of a new reminder got its zero.
+  const rows = loadedStore(orgId)?.modules.get("Tasks")?.records;
+  const row = rows?.get(id);
+  if (!rows || !row) throw new Error("no task");
+  rows.set(id, { ...row, fields: { ...row.fields, Remind_At: storedReminder } });
+  const edits: RecordInput[] = [{ Subject: "Updated task" }, { Remind_At: storedReminder }];
+  for (const edit of edits)
+    expect((await service.update("Tasks", id, edit)).fields).toMatchObject({
+      Recurring_Activity: storedRepeat,
+      Remind_At: storedReminder,
+    });
 });
 
 test("a task form shows legacy repeat and reminder values and saves an unrelated edit", async () => {
