@@ -232,6 +232,14 @@ export async function storedInput(
   throw new Error("Reports unavailable");
 }
 
+/** The name of a report whose modules this person may open; null for any other. */
+export async function readableReportName(ctx: OrgContext, id: string): Promise<string | null> {
+  const [stored, access] = await Promise.all([storedInput(ctx, id), reportAccess(ctx)]);
+  return stored && reportModules(stored.input).every(access.canViewModule)
+    ? stored.input.name
+    : null;
+}
+
 /** Saved definitions offered by the joined-report picker. */
 export async function joinedSources(ctx: OrgContext, module: string) {
   const [{ reports }, access] = await Promise.all([definitionPorts(), reportAccess(ctx)]);

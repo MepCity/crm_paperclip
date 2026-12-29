@@ -12,6 +12,8 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { DELETE as deleteRole } from "@/app/crm/v9/settings/roles/[roleId]/route";
 import { POST as createRole, GET as listRoles } from "@/app/crm/v9/settings/roles/route";
 import { getTransferService } from "@/lib/api/transfer-route";
+import { definitionPorts } from "@/lib/definitions/ports";
+import { runStoredReport } from "@/lib/definitions/reports";
 import { getRecordService } from "@/lib/records";
 import { getRecycleBinService } from "@/lib/recycle-bin";
 import { notingPurge } from "./purge";
@@ -332,8 +334,49 @@ describe("audit log", () => {
       module: "Contacts",
       fields: ["Full_Name", "Last_Name"].map((field) => ({ field, access: "hidden" })),
     });
-    const ctx = await requireOrgContext(reader.headers, org.org.slug);
-    expect((await read(ctx))[1]).toEqual([own.id, null]);
+    const again = () => requireOrgContext(reader.headers, org.org.slug);
+    expect((await read(await again()))[1]).toEqual([own.id, null]);
+
+    // A name in one piece holds only the parts its reader may see.
+    await records.update("Contacts", own.id, { First_Name: "Hidden" });
+    await putFieldPermissions(org.ctx, {
+      profileId: clone.id,
+      module: "Contacts",
+      fields: [{ field: "First_Name", access: "hidden" }],
+    });
+    expect((await read(await again()))[1]).toEqual([own.id, "Own · Phone"]);
+  });
+
+  it("names a report whose values were uncovered to those who may open it", async () => {
+    const [standard] = (await listProfiles(org.ctx)).filter(({ kind }) => kind === "standard");
+    const clone = await cloneProfile(org.ctx, {
+      sourceProfileId: standard?.id ?? "",
+      name: "Security and reports",
+    });
+    const permissions = structuredClone(clone.permissions);
+    permissions.admin.userManagement = true;
+    permissions.modules.Leads.view = false;
+    await updateProfile(org.ctx, { profileId: clone.id, permissions });
+    const reader = await addAccessTestMember(org.ctx, { profile: clone.id });
+    const url = new URL(process.env.DATABASE_URL ?? "");
+    [url.username, url.password] = ["crm_app", "test-runtime"];
+    vi.stubEnv("CRM_DATABASE_URL", url.toString());
+    const { reports } = await definitionPorts();
+    for (const module of ["Contacts", "Leads"] as const) {
+      const report = await reports.create(
+        org.ctx,
+        {
+          ...{ module, name: `Every one of ${module}`, description: "", folder: "Sales" },
+          ...{ columns: ["Full_Name"], criteria: null, grouping: [], aggregates: [], sort: null },
+        },
+        { idempotencyKey: module },
+      );
+      if (!report.ok) throw new Error(report.error.code);
+      await runStoredReport(org.ctx, report.value.id, { uncovered: true });
+    }
+    const names = (await entries({ limit: 50 }, reader.ctx)).map(({ targetName }) => targetName);
+    expect(names).toContain("Every one of Contacts");
+    expect(names).not.toContain("Every one of Leads");
   });
 
   it("stays inside the organization and closed to members without the right", async () => {
