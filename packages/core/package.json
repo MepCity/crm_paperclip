@@ -55,7 +55,6 @@
     "./security/addresses": "./src/security/addresses.ts",
     "./security/qr": "./src/security/qr.ts",
     "./audit-log": "./src/audit-log/index.ts",
-    "./audit-log/deleted-names": "./src/records/fixture/audit-events.ts",
     "./audit-log/model": "./src/audit-log/model.ts",
     "./automation": "./src/automation/index.ts",
     "./automation/model": "./src/automation/model.ts",
