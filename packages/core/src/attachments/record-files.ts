@@ -65,7 +65,7 @@ export async function uploadRecordFile(
         file: [errorText("imageOnly", "Choose a JPG, PNG or GIF image.")],
       });
   }
-  await sweep(ctx, blobs);
+  void sweep(ctx, blobs);
   const kioskRunId = options?.kioskRunId ?? null;
   return storeContentBlob(
     ctx,
@@ -161,13 +161,16 @@ export async function openRecordFile(
       })
     : undefined;
   if (!blob) throw new NotFoundError();
-  await sweep(ctx, blobs);
+  void sweep(ctx, blobs);
   return openContentBlob(ctx, blobs, blob);
 }
 
 const lastSweep = new Map<string, number>();
 
-/** Looks for files nothing uses; at most once an hour per organization, and never in the way. */
+/**
+ * Looks for files nothing uses, at most once an hour per organization. It reads all records, so
+ * nobody waits for it; what goes wrong is only logged.
+ */
 async function sweep(ctx: OrgContext, blobs: BlobStore): Promise<void> {
   const now = Date.now();
   if (now - (lastSweep.get(ctx.orgId) ?? 0) < SWEEP_INTERVAL_MS) return;

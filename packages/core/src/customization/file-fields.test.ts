@@ -214,6 +214,78 @@ describe("image and file fields", () => {
     expect((await service.get("Accounts", id)).fields.Papers).toEqual([paper("p1")]);
   });
 
+  it("are not taken out of a hidden field by their id, on any way into a record", async () => {
+    // The real form of an id, by which the records that hold a file are found.
+    const [p1, p2, p3, fresh] = [1, 2, 3, 4].map(
+      (n) => `file-00000000-0000-4000-8000-00000000000${n}`,
+    ) as [string, string, string, string];
+    const { ctx } = await setup("files-taken");
+    const service = createFixtureRecordService(ctx, uploaded(paper(p1), paper(p2), paper(p3)));
+    await addTestFields(ctx, "Accounts", [files("Secret", "fileupload", 2)]);
+    await addTestFields(ctx, "Leads", [
+      files("Secret", "fileupload", 2),
+      files("Papers", "fileupload", 2),
+    ]);
+    const id = await account(service, "One", { Secret: ids(p1), Papers: ids(p2) });
+    const other = await account(service, "Two", { Secret: ids(p3) });
+    const lead = await service.create("Leads", {
+      ...{ Last_Name: "L", Company: "C", Secret: ids(p1) },
+    });
+    const data: AccessData = {
+      ...{ orgId: ctx.orgId, userId: "rep", version: 1, groupMembers: [], rules: [] },
+      fieldRows: ["Accounts", "Leads"].map((module) => ({
+        ...{ module, field: "Secret", access: "hidden" as const },
+      })),
+      defaults: ["Accounts", "Leads", "Contacts", "Deals"].map((module) => ({
+        ...{ module, level: "public_read_write_delete" as const },
+      })),
+      profile: { id: "p", kind: "standard", permissions: standardPermissions() },
+      roles: [{ id: "r", name: "R", parentRoleId: null, shareWithPeers: false }],
+      members: [{ userId: "rep", roleId: "r", profileId: "p" }],
+    };
+    const gone = ["This file no longer exists. Upload it again."];
+    // Once as somebody else, once as the one who uploaded the files at first.
+    for (const known of [[], [paper(p1), paper(p2), paper(p3), paper(fresh)]]) {
+      const limited = createFixtureRecordService(ctx, {
+        access: async () => buildAccessSnapshot(data),
+        ...uploaded(...known),
+      });
+      const taken = ids(p1);
+      const tries: (() => Promise<unknown>)[] = [
+        () => limited.update("Accounts", id, { Papers: taken }),
+        () => limited.update("Accounts", id, { Papers: taken }, { seen: { Papers: ids(p2) } }),
+        () => limited.update("Accounts", other, { Papers: taken }),
+        () => limited.create("Accounts", { Account_Name: "New", Papers: taken }),
+        () => limited.create("Accounts", { Account_Name: "New", Papers: taken }, { cloneFrom: id }),
+        () =>
+          limited.merge("Accounts", {
+            ...{ masterId: other, duplicateIds: [id], values: { Papers: taken } },
+          }),
+        () =>
+          limited.convertLead(lead.id, {
+            account: { create: { Papers: taken } },
+            contact: { create: {} },
+          }),
+      ];
+      for (const [index, attempt] of tries.entries())
+        expect([index, await errorsOf(attempt())]).toEqual([index, { Papers: gone }]);
+      expect(
+        await errorsOf(
+          limited.update("Accounts", id, { Costs: [{ Item: "a", Receipt: taken }] as never }),
+        ),
+      ).toEqual({ "Costs[0].Receipt": gone });
+      expect(await limited.ownFile(p1)).toBeUndefined();
+      // What they see they may go on using, and what is new too.
+      await limited.update("Accounts", id, { Costs: [{ Item: "a", Receipt: ids(p2) }] as never });
+      if (known.length) {
+        await limited.update("Accounts", id, { Papers: ids(p2, fresh) });
+        expect(await limited.ownFile(fresh)).toEqual(paper(fresh));
+        await limited.update("Accounts", other, { Papers: ids(fresh) });
+      }
+    }
+    expect((await service.get("Accounts", id)).fields.Secret).toEqual([paper(p1)]);
+  });
+
   it("come along when a lead is converted into a field that takes them", async () => {
     const ctx = org("files-convert");
     await addTestFields(ctx, "Leads", every);

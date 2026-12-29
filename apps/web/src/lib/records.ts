@@ -142,6 +142,7 @@ export function getRecordService(
   RecordViewReader & {
     readonly locking: RecordLockingService;
     readonly sharing: RecordSharingService;
+    readonly ownFile: ReturnType<typeof createFixtureRecordService>["ownFile"];
   } {
   return createFixtureRecordService(ctx, {
     ...(coverWriteConflicts === undefined ? {} : { coverWriteConflicts }),

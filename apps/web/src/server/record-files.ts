@@ -1,9 +1,4 @@
-import {
-  LocalDiskBlobStore,
-  openRecordFile,
-  uploadedRecordFiles,
-  uploadRecordFile,
-} from "@crm/core/attachments";
+import { LocalDiskBlobStore, openRecordFile, uploadRecordFile } from "@crm/core/attachments";
 import { errorText, NotFoundError, ValidationError } from "@crm/core/errors";
 import {
   type FieldDefinition,
@@ -75,7 +70,7 @@ export async function readRecordFile(
 
 /**
  * Reads a file of the caller's own wizard draft. What a draft names was never checked, so only a
- * file that the caller uploaded is given out.
+ * file that the caller uploaded, and that no hidden field took over since, is given out.
  */
 export async function readDraftFile(
   ctx: OrgContext,
@@ -90,7 +85,7 @@ export async function readDraftFile(
   const named = filesOf(fields, draft.values as RecordData["fields"]).some(
     ({ id }) => id === fileId,
   );
-  const [file] = named ? await uploadedRecordFiles(ctx, [fileId]) : [];
+  const file = named ? await getRecordService(ctx).ownFile(fileId) : undefined;
   if (!file) throw new NotFoundError();
   return download(ctx, file);
 }
