@@ -229,6 +229,23 @@ describe("expandRecurrence", () => {
       ).toEqual(["2027-03-31T00:00", "2027-04-30T00:00"]);
     });
 
+    it.each([
+      ["BYMONTHDAY=15", "2027-01-15"],
+      ["BYMONTHDAY=29", "2027-01-29"],
+      ["BYDAY=3FR", "2027-01-15"],
+      ["BYMONTHDAY=5", "2027-02-05"],
+    ])("counts a start off the rule as the first of COUNT: %s", (day, second) => {
+      const input = {
+        rrule: `FREQ=MONTHLY;${day};COUNT=2`,
+        start: "2027-01-10T09:00",
+        windowStart: "2027-01-10T00:00",
+        windowEnd: "2028-01-01T00:00",
+      };
+      const later = [`${second}T09:00`];
+      for (const stored of [[], [input.start], [input.start, ...later]])
+        expect(expandRecurrence({ ...input, storedOccurrences: stored })).toEqual(later);
+    });
+
     it("keeps the first date on or after the start and includes a clamped UNTIL day", () => {
       expect(
         expandRecurrence({

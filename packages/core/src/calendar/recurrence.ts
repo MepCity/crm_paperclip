@@ -584,19 +584,6 @@ export function expandRecurrence(input: ExpandRecurrenceInput): string[] {
   } else if (rule.freq === "MONTHLY") {
     let m = 0;
     const byMonthDay = monthlyDay(rule, start.day);
-    const storedMonths = new Map<string, string>();
-    let lastStoredMonth = "";
-    if ((byMonthDay ?? 0) > 28) {
-      // Keep the scheduled months of existing series. Their dates may have been generated
-      // before short months were clamped, and those rows already occupy slots in COUNT.
-      for (const wall of input.storedOccurrences ?? []) {
-        const month = wall.slice(0, 7);
-        const first = storedMonths.get(month);
-        if (first) generatedCount++;
-        if (!first || wall < first) storedMonths.set(month, wall);
-        if (month > lastStoredMonth) lastStoredMonth = month;
-      }
-    }
 
     const dayOf = (year: number, month: number): number | null => {
       if (rule.monthlyByDay)
@@ -606,6 +593,25 @@ export function expandRecurrence(input: ExpandRecurrenceInput): string[] {
       if (rule.skipShortMonths && byMonthDay > last) return null;
       return byMonthDay === -1 ? last : Math.min(byMonthDay, last);
     };
+    // As with weeks, a start on another day than the rule's is the first one that COUNT counts.
+    // It is no date of the rule: its own record is there already.
+    const startsOff = dayOf(start.year, start.month) !== start.day;
+    if (startsOff) generatedCount++;
+    const storedMonths = new Map<string, string>();
+    let lastStoredMonth = "";
+    if ((byMonthDay ?? 0) > 28) {
+      // Keep the scheduled months of existing series. Their dates may have been generated
+      // before short months were clamped, and those rows already occupy slots in COUNT.
+      for (const wall of input.storedOccurrences ?? []) {
+        if (startsOff && wall.slice(0, 10) === start.iso.slice(0, 10)) continue;
+        const month = wall.slice(0, 7);
+        const first = storedMonths.get(month);
+        if (first) generatedCount++;
+        if (!first || wall < first) storedMonths.set(month, wall);
+        if (month > lastStoredMonth) lastStoredMonth = month;
+      }
+    }
+
     const missed = (wall: string) => input.missed?.(wall) ?? false;
     // Series from before short months were clamped show by a short month they left out although
     // it was still to come. Up to there no short month was a date of theirs.
