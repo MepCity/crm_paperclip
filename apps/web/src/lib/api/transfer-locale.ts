@@ -278,10 +278,6 @@ export function createTransferLocale(
     optionLabel: (module, field, option) => optionText(language, module, field, option),
     lineIdLabel: t("records.transfer.lineId"),
     lineIdAliases: [turkish.records.transfer.lineId],
-    refusedReasons: [
-      english.records.transfer.refusedReason,
-      turkish.records.transfer.refusedReason,
-    ],
     parentIdAliases: [turkish.records.transfer.parentId],
     recordIdLabel: t("records.transfer.recordId" as MessageKey),
     idColumnLabel: (label) => `${label} ${t("records.transfer.idSuffix" as MessageKey)}`,

@@ -150,17 +150,21 @@ interface ImportSource {
 /** An upload that is read back is the same as before: JSON makes an object of its cell kinds. */
 const sourceText = (source: ImportSource) =>
   JSON.stringify(source, (_key, value) => (value instanceof Uint8Array ? [...value] : value));
-const withKinds = (upload: Upload): Upload =>
-  upload.kinds
-    ? { ...upload, kinds: upload.kinds.map((row) => Uint8Array.from(Object.values(row))) }
-    : upload;
+/** An older version may have stored cells of spaces alone. */
+const storedUpload = (upload: Upload): Upload => ({
+  ...upload,
+  rows: upload.rows.map((row) => row.map(withoutBlank)),
+  ...(upload.kinds && {
+    kinds: upload.kinds.map((row) => Uint8Array.from(Object.values(row))),
+  }),
+});
 function sourceOf(text: string): ImportSource {
   const { upload, dependents, ...source } = JSON.parse(text) as ImportSource;
   return {
     ...source,
-    upload: withKinds(upload),
+    upload: storedUpload(upload),
     ...(dependents
-      ? { dependents: dependents.map((one) => ({ ...one, upload: withKinds(one.upload) })) }
+      ? { dependents: dependents.map((one) => ({ ...one, upload: storedUpload(one.upload) })) }
       : {}),
   };
 }
@@ -568,7 +572,7 @@ export function createTransferService(deps: TransferDependencies): TransferServi
         fields,
         !dependent,
       );
-      if (source.headers.length > limits.columns && !hasReasons(source.headers, locale))
+      if (source.headers.length > limits.columns && !hasReasons(source))
         throw new AppError("too_many_columns", "Too many columns.");
       if (dependent)
         fields.push({

@@ -1,7 +1,6 @@
-import type { FormatOptions } from "@crm/core/format";
+import { type FormatOptions, numberSeparators } from "@crm/core/format";
 import { serializeExactCsv } from "@crm/core/transfer/csv";
-import { shownCell } from "@crm/core/transfer/shown-cell";
-import { TEXT_CELL } from "@crm/core/transfer/source-table";
+import { NUMBER_CELL, REASON_END, uniqueHeaders } from "@crm/core/transfer/source-table";
 import { IMPORT_FILE_LIMITS } from "@crm/core/transfer/types";
 import { fitsXlsx, serializeXlsx, sourceCell, XLSX_MIME } from "@crm/core/transfer/xlsx";
 import { english, type MessageKey } from "@/i18n/catalogs";
@@ -118,10 +117,10 @@ export function refusedRowsTable(
       reasons.set(row.parentRow ?? row.row, field ? `${why} (${field})` : why);
     }
   return {
-    headers: [...refused.headers, t("records.transfer.refusedReason")],
+    headers: uniqueHeaders([...refused.headers, t("records.transfer.refusedReason")]),
     rows: refused.rows.map((entry) => ({
       ...entry,
-      cells: [...entry.cells, reasons.get(entry.row) ?? ""],
+      cells: [...entry.cells, `${reasons.get(entry.row) ?? ""}${REASON_END}`],
     })),
   };
 }
@@ -148,10 +147,15 @@ export function refusedRowsFile(
     if (body.length <= IMPORT_FILE_LIMITS.fileBytes)
       return { name: `${name}.xlsx`, type: XLSX_MIME, body };
   }
+  // A date keeps its seconds with the year first, which every import reads; of a number only the
+  // decimal sign is the person's own.
+  const { decimal } = numberSeparators(format);
   const csv = serializeExactCsv(
     headers,
     rows.map(({ cells, kinds }) =>
-      cells.map((text, column) => shownCell(text, kinds?.[column] ?? TEXT_CELL, format)),
+      cells.map((text, column) =>
+        kinds?.[column] === NUMBER_CELL ? text.replace(".", decimal) : text,
+      ),
     ),
   );
   const body = new TextEncoder().encode(`\ufeff${csv}`);

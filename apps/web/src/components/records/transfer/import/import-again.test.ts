@@ -1,12 +1,14 @@
 import { randomUUID } from "node:crypto";
+import { type FormatOptions, parseNumberInput } from "@crm/core/format";
 import type { FieldValue, RecordInput } from "@crm/core/records";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
-import { serializeExactCsv } from "@crm/core/transfer/csv";
-import type {
-  ImportJob,
-  ImportPreview,
-  ImportSettings,
-  TransferModule,
+import { parseCsv, serializeExactCsv } from "@crm/core/transfer/csv";
+import {
+  IMPORT_FILE_LIMITS,
+  type ImportJob,
+  type ImportPreview,
+  type ImportSettings,
+  type TransferModule,
 } from "@crm/core/transfer/types";
 import { serializeXlsx, sourceCell } from "@crm/core/transfer/xlsx";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -43,7 +45,7 @@ function organization(limits = WHOLE) {
   const store = createMemoryTransferStore();
   const records = createFixtureRecordService(ctx);
   /** `failAt`: the part after whose rows this server dies. */
-  const server = (failAt?: number, late = 0) =>
+  const server = (failAt?: number, late = 0, kept = (source: string) => source) =>
     createTransferService({
       records: (context) => createFixtureRecordService(context),
       authorize: async () => {},
@@ -57,7 +59,8 @@ function organization(limits = WHOLE) {
         ...store,
         async storePart(...input) {
           if (input[2].part === failAt) throw new Error("The server died");
-          return store.storePart(...input);
+          const [ctx, id, progress, writer, source] = input;
+          return store.storePart(ctx, id, progress, writer, source && kept(source));
         },
         async releaseImport(...input) {
           if (failAt === undefined) await store.releaseImport(...input);
@@ -112,9 +115,18 @@ function organization(limits = WHOLE) {
       clock.mockRestore();
     }
   };
-  const refused = async (job: ImportJob): Promise<File & { rows: Row[]; missing: number }> => {
+  /** The file of the refused rows; `asCsv` as if the spreadsheet of them were too large. */
+  const refused = async (
+    job: ImportJob,
+    { asCsv = false, format = FORMAT as FormatOptions } = {},
+  ): Promise<File & { rows: Row[]; missing: number }> => {
     const rows = await server().refusedRows(ctx, job.id);
-    const file = refusedRowsFile(rows, job, t, FORMAT);
+    const limits: { fileBytes: number } = IMPORT_FILE_LIMITS;
+    const { fileBytes } = limits;
+    if (asCsv) limits.fileBytes = 0;
+    const file = refusedRowsFile(rows, job, t, format);
+    limits.fileBytes = fileBytes;
+    expect(file.name.endsWith(".csv") || !asCsv).toBe(true);
     return { ...file, rows: rows.rows.map(({ cells }) => cells), missing: rows.missing ?? 0 };
   };
   const all = async (module: string) => {
@@ -261,6 +273,45 @@ describe("an import that another server goes on with", () => {
   );
 });
 
+it("cleans the cells of an import that an older version began", async () => {
+  const { ctx, records, server } = organization(PARTS);
+  const names = ["a", "b", "c", "d"].map((name) => `${name}@example.test`);
+  const ids: string[] = [];
+  for (const Email of names) {
+    const lead = { Email, Last_Name: "L", Company: "C", Description: "KEEP" };
+    ids.push((await records.create("Leads", lead)).id);
+  }
+  const rows = names.map((name) => [name, "  "]);
+  const first = server(2, 0, (source) => {
+    const old = JSON.parse(source);
+    return JSON.stringify({ ...old, upload: { ...old.upload, rows } });
+  });
+  const upload = await first.previewImport(ctx, "Leads", {
+    ...{ name: "rows.csv", charset: "UTF-8" },
+    bytes: new TextEncoder().encode(serializeExactCsv(["Email", "Description"], rows)),
+  });
+  let now = 0;
+  const clock = vi.spyOn(performance, "now").mockImplementation(() => {
+    now += 1_000;
+    return now;
+  });
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  await expect(
+    first.runImport(ctx, "Leads", upload.uploadId, {
+      ...{ mode: "update", matchField: "Email", ignoreEmptyOnUpdate: true, defaults: [] },
+      mapping: upload.suggestedMapping,
+    }),
+  ).rejects.toMatchObject({ code: "import_unconfirmed" });
+  log.mockRestore();
+  const second = server(undefined, 120_000);
+  await vi.waitFor(async () => {
+    const [job] = await second.listImports(ctx);
+    expect(job?.counts.updated).toBe(4);
+  });
+  clock.mockRestore();
+  for (const id of ids) expect((await records.get("Leads", id)).fields.Description).toBe("KEEP");
+});
+
 describe("the file of the rows that were not taken", () => {
   it("holds every row there is room for and says how many there was none for", async () => {
     const { run, refused } = organization();
@@ -296,6 +347,63 @@ describe("the file of the rows that were not taken", () => {
     }
     const wide = csv([...headers, "One more"], [Array<string>(501).fill("x")]);
     await expect(preview("Leads", wide)).rejects.toMatchObject({ code: "too_many_columns" });
+  });
+
+  it.each([0, 4, 499])("keeps a column of the file with the name of its own: %i", async (named) => {
+    const { run, refused, preview } = organization();
+    const headers = Array.from({ length: 500 }, (_, index) =>
+      index === named ? "Aktarılmama nedeni" : `Column ${index}`,
+    );
+    const mapping = [{ column: 250, field: "Last_Name" }];
+    const defaults = [{ field: "Company", value: "C" }];
+    const row = headers.map((_, index) => (index === 250 ? "" : `x${index}`));
+    let file = await refused(await run("Leads", csv(headers, [row]), { mapping, defaults }));
+    for (const asCsv of [false, true, false]) {
+      expect(file.rows).toEqual([row]);
+      expect((await preview("Leads", file)).headers).toEqual([
+        ...headers,
+        "Aktarılmama nedeni (2)",
+      ]);
+      file = await refused(await run("Leads", file, { mapping, defaults }), { asCsv });
+    }
+    // What somebody wrote there themselves is theirs.
+    const small = csv(["Last_Name", "Aktarılmama nedeni"], [["", "mine"]]);
+    const kept = await refused(
+      await run("Leads", small, { mapping: [{ column: 0, field: "Last_Name" }], defaults }),
+    );
+    expect(kept.rows).toEqual([["", "mine"]]);
+  });
+
+  it.each([
+    { ...FORMAT, hour12: false },
+    { ...FORMAT, hour12: true, datePattern: "MM/dd/yyyy" },
+    { ...FORMAT, decimalSeparator: ".", groupSeparator: "," },
+  ] as FormatOptions[])("loses nothing of a time or a number as text: %j", async (format) => {
+    const { run, refused } = organization();
+    const rows = [
+      ["", "2025-03-04T14:22:47", "2027-01-02", "1.234"],
+      ["", "2025-12-04T02:00:09", "2027-11-12", "12345678901.25"],
+    ];
+    const headers = ["Last_Name", "Created_Time", "Date", "Number"];
+    const job = await run(
+      "Leads",
+      xlsx(headers, rows, [
+        [0, 2, 2, 1],
+        [0, 2, 2, 1],
+      ]),
+      {
+        mapping: [{ column: 0, field: "Last_Name" }],
+        defaults: [{ field: "Company", value: "C" }],
+      },
+    );
+    const { body } = await refused(job, { asCsv: true, format });
+    const read = parseCsv(body as Uint8Array, {
+      ...{ charset: "UTF-8", maxColumns: 9, maxRows: 9 },
+    });
+    expect(read.rows.map((cells) => cells.slice(1, 3))).toEqual(rows.map((row) => row.slice(1, 3)));
+    expect(read.rows.map(([, , , text = ""]) => parseNumberInput(text, format))).toEqual(
+      [1.234, 12345678901.25].map((value) => ({ kind: "number", value })),
+    );
   });
 
   it("is never larger than a file that can be uploaded", async () => {
@@ -373,8 +481,17 @@ describe("random rows", () => {
       ["x".repeat(LONG), 0],
       ["1", 1],
     ],
+    Created_Time: [
+      ["2025-03-04T14:22:47", 2],
+      ["2025-12-04T02:00:09", 2],
+      ["2025-05-06", 2],
+      ["04.03.2025 10:20:33", 0],
+    ],
   };
   const headers = Object.keys(COLUMNS);
+  /** A column nobody maps, which is called like the one that says why a row was not taken. */
+  const NAMESAKE = "Aktarılmama nedeni";
+  const NOTES = ["", "Zorunlu alan boş", "mine"];
 
   function randomFile(random: () => number) {
     const pick = <T>(from: readonly T[]) => from[Math.floor(random() * from.length)] as T;
@@ -386,13 +503,17 @@ describe("random rows", () => {
     const rows = cells.map((row) => row.map(([text]) => text));
     // A text file says nothing of its kinds: its numbers and dates are as people write them.
     const typed = random() < 0.6 && !rows.flat().some((text) => text.length >= LONG);
-    return typed
+    const at = Math.floor(random() * 2) * headers.length;
+    const names = headers.toSpliced(at, 0, NAMESAKE);
+    const notes = rows.map((row) => row.toSpliced(at, 0, pick(NOTES)));
+    const file = typed
       ? xlsx(
-          headers,
-          rows,
-          cells.map((row) => row.map(([, kind]) => kind)),
+          names,
+          notes,
+          cells.map((row) => row.map(([, kind]): number => kind).toSpliced(at, 0, 0)),
         )
-      : csv(headers, rows);
+      : csv(names, notes);
+    return { ...file, at };
   }
 
   const DEFAULTS: Record<string, string> = {
@@ -401,8 +522,8 @@ describe("random rows", () => {
     Closing_Date: "05.06.2028",
     Stage: "Qualification",
   };
-  const settingsOf = (given: readonly string[], more: Partial<ImportSettings>) => ({
-    mapping: headers.map((field, column) => ({ field, column })),
+  const settingsOf = (at: number, given: readonly string[], more: Partial<ImportSettings>) => ({
+    mapping: headers.map((field, column) => ({ field, column: column < at ? column : column + 1 })),
     defaults: given.map((field) => ({ field, value: DEFAULTS[field] ?? "" })),
     ...more,
   });
@@ -413,11 +534,16 @@ describe("random rows", () => {
       await made.records.create("Accounts", { Account_Name });
     return made;
   }
-  const deals = async ({ all }: Organization) =>
+  /** Without a column of its own a record is of now. A CSV file has dates in one notation only. */
+  const deals = async ({ all }: Organization, asCsv = false) =>
     (await all("Deals"))
       .map(({ fields }) =>
         JSON.stringify(
-          headers.map((name) => (name === "Account_Name" ? !!fields[name] : fields[name])),
+          headers.map((name) => {
+            if (name === "Account_Name") return !!fields[name];
+            if (name === "Created_Time" && !String(fields[name]).startsWith("2025")) return "now";
+            return name === "Next_Step" && asCsv ? !!fields[name] : fields[name];
+          }),
         ),
       )
       .sort();
@@ -429,7 +555,8 @@ describe("random rows", () => {
       const file = randomFile(random);
       const matchField = random() < 0.5 ? null : "Deal_Name";
       const given = headers.filter((field) => field in DEFAULTS && random() < 0.7);
-      const settings = settingsOf(given, { matchField });
+      const { at } = file;
+      const settings = settingsOf(at, given, { matchField });
       const result = async (limits: typeof WHOLE, failAt?: number) => {
         const made = await people(limits);
         const {
@@ -448,19 +575,25 @@ describe("random rows", () => {
       // The rows without a required value are taken once there is a default for it.
       const every = Object.keys(DEFAULTS);
       const atOnce = await people(WHOLE);
-      await atOnce.run("Deals", file, settingsOf(every, { matchField: null }));
-      const inTwo = await people(WHOLE);
-      const job = await inTwo.run("Deals", file, settingsOf(given, { matchField: null }));
-      if (job.refusedKept) {
-        refusedSome++;
-        const left = await inTwo.refused(job);
-        const again = settingsOf(every, { matchField: null });
-        await inTwo.run("Deals", left, again);
+      await atOnce.run("Deals", file, settingsOf(at, every, { matchField: null }));
+      for (const asCsv of [false, true]) {
+        const inTwo = await people(WHOLE);
+        const job = await inTwo.run("Deals", file, settingsOf(at, given, { matchField: null }));
+        if (job.refusedKept) {
+          refusedSome++;
+          const left = await inTwo.refused(job, { asCsv });
+          for (const row of left.rows) {
+            expect(row).toHaveLength(headers.length + 1);
+            expect(NOTES).toContain(row[at]);
+          }
+          const again = settingsOf(at, every, { matchField: null });
+          await inTwo.run("Deals", left, again);
+        }
+        expect(await deals(inTwo, asCsv), `seed ${seed}, refused rows, CSV: ${asCsv}`).toEqual(
+          await deals(atOnce, asCsv),
+        );
       }
-      expect(await deals(inTwo), `seed ${seed}, from the refused rows`).toEqual(
-        await deals(atOnce),
-      );
     }
-    expect(refusedSome).toBeGreaterThan(10);
-  }, 120_000);
+    expect(refusedSome).toBeGreaterThan(20);
+  }, 240_000);
 });

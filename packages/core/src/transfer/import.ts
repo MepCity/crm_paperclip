@@ -1357,7 +1357,7 @@ export async function startImport(
   // The reasons of the last time make room for the new ones, unless somebody uses the column.
   const reasons = upload.headers.length - 1;
   const width =
-    hasReasons(upload.headers, locale) &&
+    hasReasons(upload) &&
     !settings.mapping.some(({ column, field }) => column === reasons && field !== null)
       ? reasons
       : upload.headers.length;

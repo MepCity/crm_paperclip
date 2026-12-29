@@ -312,8 +312,6 @@ export interface TransferLocale {
   recordIdLabel: string;
   lineIdLabel?: string;
   lineIdAliases?: readonly string[];
-  /** The headers, in every language, of the column with the reasons in a file of refused rows. */
-  refusedReasons?: readonly string[];
   parentIdAliases?: readonly string[];
   /** Header of the companion id column written next to a name column. */
   idColumnLabel(label: string): string;
