@@ -153,6 +153,8 @@ function endTurnsAtOnce() {
 }
 /** Longer than any import, so that it is stored in one part. */
 const ONE_PART = { partMs: 1e12, sharedPartMs: 1e12 };
+/** With `endTurnsAtOnce` every row ends its part, as on a machine that is slow enough. */
+const PART_PER_ROW = { partMs: 1, sharedPartMs: 1 };
 const turn = () => new Promise<void>((resolve) => setImmediate(resolve));
 
 describe("the size of an import", () => {
@@ -374,7 +376,7 @@ describe("an import in several parts", () => {
     const whole = await result(ONE_PART);
     expect(whole.job.counts).toMatchObject({ created: 10, updated: 1 });
     expect(whole.refused?.rows.length).toBeGreaterThan(2);
-    expect(await result({ partMs: 1, sharedPartMs: 1 })).toEqual(whole);
+    expect(await result(PART_PER_ROW)).toEqual(whole);
   });
 });
 
@@ -470,7 +472,13 @@ it("imports 5,000 quotes with four lines each within the per-record budget", asy
   expect(Math.min(...ratios)).toBeLessThanOrEqual(4 / 3);
 }, 45_000);
 
-it("finds the one of an account among very many of the same name, without reading them all", async () => {
+// How many parts there are must not depend on the speed of the machine. The first row of a part
+// asks again what a name stands for (13 modules here), but the names are not read again.
+const SPLITS = [
+  ["one part", ONE_PART, 150],
+  ["a part for each row", PART_PER_ROW, 180],
+] as const;
+it.each(SPLITS)("finds one among very many of the same name in %s", async (_, limits, most) => {
   const many = 50_000;
   const calls: string[] = [];
   const counted = (context: OrgContext) => {
@@ -486,7 +494,8 @@ it("finds the one of an account among very many of the same name, without readin
     };
     return service;
   };
-  const { ctx, records, transfers } = await organization("Contacts", { records: counted });
+  const options = { records: counted, limits };
+  const { ctx, records, transfers } = await organization("Contacts", options);
   const wanted = await records.create("Accounts", { Account_Name: "Wanted" });
   const person = await records.create("Contacts", {
     ...{ First_Name: "Ada", Last_Name: "Same" },
@@ -514,6 +523,7 @@ it("finds the one of an account among very many of the same name, without readin
     charset: "UTF-8",
   });
   calls.length = 0;
+  endTurnsAtOnce();
   const job = await transfers.runImport(ctx, "Tasks", preview.uploadId, {
     ...{ mode: "add", ignoreEmptyOnUpdate: false, defaults: [] },
     mapping: preview.suggestedMapping,
@@ -527,5 +537,5 @@ it("finds the one of an account among very many of the same name, without readin
   );
   expect(calls.filter((call) => call === "get").length).toBeLessThan(50);
   // One read of the names, 500 of them at a time, and a few questions.
-  expect(calls.filter((call) => call === "list").length).toBeLessThan(150);
+  expect(calls.filter((call) => call === "list").length).toBeLessThan(most);
 });
