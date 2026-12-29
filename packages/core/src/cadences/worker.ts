@@ -415,9 +415,15 @@ export async function executeCadenceStep(
             outcome = "skipped";
             outcomeReason = "no_mail_account";
           } else {
-            const outbox = createMailOutbox(writer, params.deps.outboxOptions);
+            const requestedAt = enrollment.nextDueAt?.toISOString();
+            const outbox = createMailOutbox(writer, {
+              ...params.deps.outboxOptions,
+              ...(requestedAt ? { requestedAt } : {}),
+            });
             // Said before anything about the sender.
-            await params.deps.outboxOptions.recipientGuard?.([{ address: email }], ctx.orgId);
+            await params.deps.outboxOptions.recipientGuard?.([{ address: email }], ctx.orgId, {
+              at: requestedAt,
+            });
             const mailRepo = params.deps.mailRepository ?? params.deps.outboxOptions.repository;
             const sender = await automaticSender(
               mailRepo,

@@ -7,6 +7,7 @@ import { getAccessSnapshot } from "../access/context";
 import { getDb } from "../database";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors";
 import { InMemoryJobQueue } from "../jobs/memory";
+import { mailSendingError } from "../mail/recipient-policy";
 import { createFixtureRecordService } from "../records/fixture";
 import type { OrgContext } from "../tenancy/types";
 import {
@@ -49,12 +50,13 @@ function ip(): string {
   return `10.${b[0]}.${b[1]}.${b[2]}`;
 }
 
-async function setup(options: { sender?: boolean } = {}) {
+async function setup(options: { sender?: boolean; assertMaySend?: () => Promise<void> } = {}) {
   const { ctx } = await createTestOrganization();
   const queue = new InMemoryJobQueue(createPortalMailJobCatalog());
   const mailer = createQueuedPortalMailer({
     queue,
     resolveSender: async () => (options.sender === false ? null : SENDER),
+    ...(options.assertMaySend ? { assertMaySend: options.assertMaySend } : {}),
   });
   const admin = createPortalAdminService({ mailer, appUrl: "https://crm.example.test" });
   const auth = createPortalAuthService({ mailer, appUrl: "https://crm.example.test" });
@@ -264,6 +266,38 @@ describe("portal tokens (invite / reset)", () => {
     expect(again).toMatchObject({ ok: false, status: 410 });
     const [identity] = await env.admin.listIdentities(env.ctx);
     expect(identity?.status).toBe("active");
+  });
+
+  it("keeps the old link and tells the administrator when a new one may not be sent", async () => {
+    let refusal: "mail_sending_closed" | null = null;
+    const env = await setup({
+      assertMaySend: async () => {
+        if (refusal) throw mailSendingError(refusal);
+      },
+    });
+    const invited = {
+      contactId: await contact(env.ctx, "closed@example.test"),
+      userTypeId: env.userType.id,
+    };
+    refusal = "mail_sending_closed";
+    await expect(env.admin.invite(env.ctx, invited)).rejects.toMatchObject({ code: refusal });
+    expect(await env.admin.listIdentities(env.ctx)).toEqual([]);
+    refusal = null;
+    const { id } = await env.admin.invite(env.ctx, invited);
+    refusal = "mail_sending_closed";
+    await expect(env.admin.reinvite(env.ctx, id)).rejects.toMatchObject({ code: refusal });
+    const token = lastToken(env, "accept");
+    expect(
+      await env.auth.acceptInvitation(env.slug, { token, password: PASSWORD }, { ip: ip() }),
+    ).toMatchObject({ ok: true });
+    refusal = null;
+    await env.admin.sendReset(env.ctx, id);
+    refusal = "mail_sending_closed";
+    await expect(env.admin.sendReset(env.ctx, id)).rejects.toMatchObject({ code: refusal });
+    const reset = lastToken(env, "reset");
+    expect(
+      await env.auth.completeReset(env.slug, { token: reset, password: OTHER }, { ip: ip() }),
+    ).toMatchObject({ ok: true });
   });
 
   it("rejects expired, superseded and wrong-kind tokens", async () => {

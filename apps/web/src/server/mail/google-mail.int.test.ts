@@ -112,7 +112,7 @@ function fakeGoogle() {
     lostAnswer: false,
     sendId: undefined as string | undefined,
     sentThreadId: undefined as string | undefined,
-    beforeSend: async () => {},
+    beforeSend: async (): Promise<Response | undefined> => undefined,
     beforeProfile: async () => {},
     beforeRefresh: async () => {},
   };
@@ -175,7 +175,8 @@ function fakeGoogle() {
         calls.threads.push(threadId);
         calls.sends.push(Buffer.from(raw, "base64url").toString("utf8"));
         if (grant.lostAnswer) throw new Error(`${providerBody} ${access}`);
-        await grant.beforeSend();
+        const refused = await grant.beforeSend();
+        if (refused) return refused;
         return Response.json({
           id:
             grant.sendId ??
@@ -628,6 +629,25 @@ it("delivers the stored body, Turkish subject and private draft attachment with 
   expect(await repository.findOutboxItem(ctx.orgId, item.key)).toMatchObject({ status: "sent" });
 });
 
+it("sends nothing with a new token after sending was closed during the first request", async () => {
+  const google = fakeGoogle();
+  const { ctx, admin } = await createTestOrganization();
+  await connectMailbox(admin, ctx.orgSlug);
+  const [box] = await repository.mailboxesOf(ctx.orgId, ctx.userId);
+  if (!box) throw new Error("Missing stored mailbox");
+  const { key } = await queueMail(admin, ctx.orgSlug, box.id);
+  google.grant.beforeSend = async () => {
+    await setTestMailSending(ctx, "closed");
+    return new Response("{}", { status: 401 });
+  };
+  await work(ctx.orgId);
+  expect(google.calls.sends).toHaveLength(1);
+  expect(await repository.findOutboxItem(ctx.orgId, key)).toMatchObject({
+    status: "failed",
+    lastError: "mail_sending_closed",
+  });
+});
+
 it("marks auth revocation, reconnects on the same id and never retries a lost send response", async () => {
   const google = fakeGoogle();
   const errors = vi.spyOn(console, "error");
@@ -746,6 +766,7 @@ it("puts workflow e-mail through the same connected mailbox and recipient guard"
     module: "Leads",
     recordId: null,
     recipients: [admin.user.id],
+    requestedAt: new Date().toISOString(),
     subject,
     body: text,
   };
@@ -1164,6 +1185,7 @@ it("uses the mailbox owner's display name for a sticky note and an activity remi
       record: task,
       to: [{ userId: ctx.userId, address: user.user.email }],
       idempotencyKey: randomUUID(),
+      requestedAt: new Date().toISOString(),
     }),
   ).toBe("queued");
 
@@ -1303,6 +1325,7 @@ it("uses the policy for automated customer mail while staff activity reminders k
       idempotencyKey: workflow,
       module: "Leads",
       recordId: null,
+      requestedAt: new Date().toISOString(),
       recipients: [ctx.userId],
       subject,
       body: text,
@@ -1352,6 +1375,7 @@ it("uses the policy for automated customer mail while staff activity reminders k
       record,
       to: [{ userId: ctx.userId, address: admin.user.email }],
       idempotencyKey: reminder,
+      requestedAt: new Date().toISOString(),
     }),
   ).toBe("queued");
   await runAppJobs(ctx, { replace: [handler] });

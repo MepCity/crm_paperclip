@@ -316,7 +316,11 @@ export function NotificationBell({ orgSlug }: { orgSlug: string }) {
                             ? "feeds.bellEmailClosed"
                             : item.subject.emailReason === "recipient_not_allowed"
                               ? "feeds.bellEmailTestOnly"
-                              : "feeds.bellEmailNotSent",
+                              : item.subject.emailReason === "mail_sending_changed"
+                                ? "feeds.bellEmailChanged"
+                                : item.subject.emailReason === "not_allowed"
+                                  ? "feeds.bellEmailNotAllowed"
+                                  : "feeds.bellEmailNotSent",
                         )}
                       </span>
                     ) : null}

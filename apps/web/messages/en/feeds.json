@@ -74,5 +74,7 @@
   "bellRegistration": "A deal registration is waiting for your review",
   "bellMergeReady": "Your document {title} is ready to download.",
   "bellMergeFailed": "The mail merge could not be finished.",
-  "bellWebformAbTest": "The A/B test “{title}” has a winner"
+  "bellWebformAbTest": "The A/B test “{title}” has a winner",
+  "bellEmailChanged": "The email was not sent: the permission to send was changed after the reminder was due",
+  "bellEmailNotAllowed": "The email was not sent: your profile may not send email"
 }

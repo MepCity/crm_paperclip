@@ -3,15 +3,19 @@ import { mayHearOf } from "../access/team-people";
 import { defaultLanguage, type InterfaceLanguage } from "../default-language";
 import { JobCatalog, PostgresJobQueue } from "../jobs";
 import { createMailOutbox, mailSendJobDefinition } from "../mail/outbox";
+import { type MailSendingRefusal, mailSendingRefusal } from "../mail/recipient-policy";
+import { guardRecipients } from "../mail/sending";
 import { createPostgresMailRepository } from "../mail/storage";
 import { getNotificationService } from "../notifications";
 import { isRestricted } from "../records/restrictions";
 import { isSandbox, withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
 
-const outbox = {
-  repository: createPostgresMailRepository(),
+const repository = createPostgresMailRepository();
+const outbox: Parameters<typeof createMailOutbox>[1] = {
+  repository,
   queue: new PostgresJobQueue(new JobCatalog([mailSendJobDefinition])),
+  recipientGuard: (...asked) => guardRecipients(repository, ...asked),
 };
 
 export type TaskNoticeSubject = (
@@ -25,7 +29,9 @@ export async function queueTaskNotice(
   recordId: string,
   kind: "assigned" | "reminder",
   subjectFor: TaskNoticeSubject,
-): Promise<"queued" | "queued_without_sender" | "not_sent"> {
+  /** When it came due; now without it. */
+  requestedAt?: string,
+): Promise<"queued" | "queued_without_sender" | "not_sent" | MailSendingRefusal> {
   if (ctx.sandboxOf || (await isSandbox(ctx.orgId))) return "not_sent";
   return withOrg(ctx, async (tx) => {
     if (!(await mayHearOf(tx, ctx.orgId, "Tasks", [owner])).length) return "not_sent";
@@ -45,13 +51,15 @@ export async function queueTaskNotice(
     const path = `/crm/${encodeURIComponent(member.slug)}/tab/Tasks/${encodeURIComponent(recordId)}`;
     const link = process.env.APP_URL ? new URL(path, process.env.APP_URL).href : path;
     try {
-      return await createMailOutbox(ctx, outbox).queueSystemNotice(
+      return await createMailOutbox(ctx, { ...outbox, requestedAt }).queueSystemNotice(
         member.email,
         subject,
         `${subject}\n\n${link}`,
       );
     } catch (error) {
       if (isRestricted(error)) return "not_sent";
+      const refusal = mailSendingRefusal(error);
+      if (refusal) return refusal;
       throw error;
     }
   });

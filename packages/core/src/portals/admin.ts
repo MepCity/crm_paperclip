@@ -631,6 +631,7 @@ export function createPortalAdminService(deps: PortalAdminDeps = {}) {
             })
             .returning();
           if (!row) throw new Error("Identity insert failed");
+          await deps.mailer?.assertMaySend?.(ctx.orgId, email);
           const issued = await issueToken(tx, row, "invite", ctx.userId, now);
           await recordPortalEvent(tx, {
             orgId: ctx.orgId,
@@ -686,6 +687,7 @@ export function createPortalAdminService(deps: PortalAdminDeps = {}) {
             )
             .returning();
           if (!row) throw new NotFoundError();
+          await deps.mailer?.assertMaySend?.(ctx.orgId, email);
           const issued = await issueToken(tx, row, "invite", ctx.userId, now);
           await recordPortalEvent(tx, {
             orgId: ctx.orgId,
@@ -720,6 +722,7 @@ export function createPortalAdminService(deps: PortalAdminDeps = {}) {
         const identity = await identityRow(tx, ctx.orgId, identityId);
         if (identity.status !== "active")
           throw new ConflictError("Only active portal users can get a reset link.");
+        await deps.mailer?.assertMaySend?.(ctx.orgId, identity.email);
         const issued = await issueToken(tx, identity, "reset", ctx.userId, now);
         await recordPortalEvent(tx, {
           orgId: ctx.orgId,

@@ -1,6 +1,6 @@
 import { schema } from "@crm/db";
 import { and, eq, sql } from "drizzle-orm";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import type { AccessSnapshot } from "../access/types";
 import { getDb } from "../database";
 import { ConflictError, ForbiddenError, NotFoundError } from "../errors";
@@ -8,12 +8,13 @@ import { DEFAULT_ORGANIZATION_TIME_ZONE, zonedDay } from "../format";
 import { InMemoryJobQueue } from "../jobs";
 import { createMailJobCatalog } from "../mail/outbox";
 import { mailSendingError } from "../mail/recipient-policy";
+import { guardRecipients } from "../mail/sending";
 import { createPostgresMailRepository } from "../mail/storage";
 import type { RecordService } from "../records";
 import type { ActorRef } from "../records/contract";
 import { createFixtureRecordService } from "../records/fixture";
 import { setOrganizationTimeZone } from "../tenancy";
-import { createTestOrganization } from "../testing";
+import { createTestOrganization, setTestMailSending } from "../testing";
 import { createJourneysService } from "./service";
 import type { JourneyState, JourneyTransition } from "./types";
 import {
@@ -756,6 +757,61 @@ describe("journeys backend integration", () => {
       sql`SELECT outcome, outcome_reason FROM journey_due_actions WHERE organization_id = ${ctx.orgId}`,
     );
     expect(rows).toEqual([{ outcome: "skipped", outcome_reason: "mail_sending_closed" }]);
+  });
+
+  it("does not send the email of an action that came due before sending was opened", async () => {
+    vi.stubEnv("GMAIL_TEST_ORIGIN", "http://127.0.0.1:8810");
+    onTestFinished(() => void vi.unstubAllEnvs());
+    const { ctx } = await createTestOrganization();
+    const records = createFixtureRecordService(ctx);
+    const repository = createPostgresMailRepository();
+    const deps = makeJourneyDeps(records, {
+      outboxOptions: {
+        repository,
+        queue: new InMemoryJobQueue(createMailJobCatalog()),
+        sender: { send: async () => ({ status: "unknown" }) },
+        canReadRecord: () => false,
+        recordAddressLookup: { findByAddress: async () => [] },
+        recipientGuard: (...asked) => guardRecipients(repository, ...asked),
+      },
+    });
+    const service = createJourneysService(deps);
+    const journey = await service.createJourney(ctx, { name: "Later", module: "Leads" });
+    const timing = { amount: 1, unit: "days" as const };
+    await service.updateJourneyDraft(ctx, journey.id, {
+      states: [
+        {
+          ...{ id: "start", name: "Start", isStart: true, deadline: null },
+          actions: [{ id: "welcome", kind: "email", timing, templateId: "template" }],
+        },
+      ],
+      transitions: [],
+    });
+    await service.publishJourney(ctx, journey.id);
+    const lead = await records.create("Leads", {
+      ...{ Last_Name: "Example", Company: "Example", Email: "recipient@example.test" },
+    });
+    await service.enterActiveJourneys(ctx, { module: "Leads", recordId: lead.id, record: lead });
+    await setTestMailSending(ctx);
+    await getDb().execute(sql`UPDATE mail_sender_settings SET sending_since = now()
+      WHERE organization_id = ${ctx.orgId}`);
+    const {
+      rows: [due],
+    } = await getDb().execute(sql`UPDATE journey_due_actions SET due_at = now() - interval '1 hour'
+      WHERE organization_id = ${ctx.orgId} RETURNING id, instance_id, state_id, action_id, generation`);
+    const result = await executeJourneyDueAction(ctx, {
+      dueActionId: String(due?.id),
+      instanceId: String(due?.instance_id),
+      stateId: String(due?.state_id),
+      actionId: String(due?.action_id),
+      generation: Number(due?.generation),
+      deps,
+    });
+    expect(result).toMatchObject({ outcome: "skipped" });
+    const { rows } = await getDb().execute(
+      sql`SELECT outcome_reason FROM journey_due_actions WHERE organization_id = ${ctx.orgId}`,
+    );
+    expect(rows).toEqual([{ outcome_reason: "mail_sending_changed" }]);
   });
 
   it("writes a journey email with the connected mailbox owner's display name", async () => {

@@ -501,6 +501,7 @@ describe("health data", () => {
         record: task,
         to: [{ userId: ctx.userId, address: null }],
         idempotencyKey,
+        requestedAt: new Date().toISOString(),
       });
     expect(await remind("before")).toBe("queued");
     await health(ctx, { enabled: true, thirdParty: true });

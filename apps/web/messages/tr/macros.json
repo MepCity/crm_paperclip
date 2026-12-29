@@ -150,7 +150,9 @@
     "no_mailbox": "Bağlı bir e-posta hesabınız yok",
     "sandbox": "Korumalı Alandan e-posta gönderilmez",
     "refused": "Modülün bir kuralı bu değere izin vermiyor",
-    "error": "Bir hata oluştu"
+    "error": "Bir hata oluştu",
+    "mail_sending_changed": "E-posta gönderme izni makro başlatıldıktan sonra değişti",
+    "no_send": "Profilinizde bu modülden e-posta gönderme izni yok"
   },
   "task": {
     "createTitle": "Görev Oluştur",

@@ -70,7 +70,10 @@ import { useDraft } from "./use-draft";
 const recipientFields = ["To", "Cc", "Bcc"] as const;
 
 /** Refusals whose own sentence tells the writer what is wrong. */
-const SHOWN_REASONS = new Set(["record_locked", "mail_sending_closed", "recipient_not_allowed"]);
+const SHOWN_REASONS = new Set([
+  ...["record_locked", "permission_denied", "mail_sending_closed", "recipient_not_allowed"],
+  ...["mail_sending_changed", "mail_not_sent", "mail_delivery_unknown"],
+]);
 
 export interface MailComposeProps {
   /** Null while they are being read. */
@@ -319,6 +322,11 @@ function ComposeWindow({
     return wrong ? null : parsed;
   }
 
+  /**
+   * Names the next attempt after one that certainly did not leave. A repeated request keeps its
+   * key, so that an answer that got lost never sends the message twice.
+   */
+  const attempt = useRef(0);
   /** `confirmed`: the user already agreed to send without a subject or text (A5-12). */
   async function send(confirmed = false) {
     if (busy.current || !mailboxes || needsSenderChoice) return;
@@ -341,7 +349,7 @@ function ComposeWindow({
     setError("");
     const body = htmlToPlainText(bodyHtml);
     const input = {
-      idempotencyKey: id,
+      idempotencyKey: attempt.current ? `${id}-${attempt.current}` : id,
       to: parsed[0]?.recipients ?? [],
       cc: parsed[1]?.recipients ?? [],
       bcc: parsed[2]?.recipients ?? [],
@@ -377,6 +385,7 @@ function ComposeWindow({
     } catch (failure) {
       const needsConnection = isAppError(failure) && failure.code === "mail_not_connected";
       setConnectionNeeded(needsConnection);
+      if (isAppError(failure) && failure.code === "mail_not_sent") attempt.current += 1;
       const reason = needsConnection
         ? t("modules.emails.notConnectedError")
         : isAppError(failure) && SHOWN_REASONS.has(failure.code)

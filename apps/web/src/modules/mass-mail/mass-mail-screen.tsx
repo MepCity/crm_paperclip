@@ -323,6 +323,8 @@ const REASONS = new Set([
   ...[
     "delivery_unknown",
     "mail_sending_closed",
+    "mail_sending_changed",
+    "recipient_not_allowed",
     "member_removed",
     "sender_address_changed",
     "sender_choice_disabled",

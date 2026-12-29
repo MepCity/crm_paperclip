@@ -135,6 +135,8 @@ interface Occurrence {
   /** Empty for a write by the system: then a rule acts for whoever saved it last. */
   actorUserId: string;
   chain: Chain;
+  /** When a date rule came due; an event is due when it happens. */
+  dueAt?: Date;
 }
 
 /** Rules may trigger each other this deep, and one original change may start this many runs. */
@@ -577,7 +579,8 @@ export class AutomationEngine {
               ${trigger}, ${branchIndex}, ${status}, ${reason},
               ${JSON.stringify(actions)}::jsonb,
               ${snapshot}::jsonb, ${scheduled?.id ?? null},
-              ${due?.toISOString() ?? null}::timestamptz, ${occurrence.actorUserId || rule.updatedBy},
+              ${(due ?? (scheduled ? null : occurrence.dueAt))?.toISOString() ?? null}::timestamptz,
+              ${occurrence.actorUserId || rule.updatedBy},
               ${chain.rootId}, ${JSON.stringify([...chain.path, rule.id])}::jsonb,
               ${now.toISOString()}::timestamptz,
               ${stopped ? now.toISOString() : null}::timestamptz)
@@ -854,6 +857,7 @@ export class AutomationEngine {
           changed: new Set(),
           actorUserId: rule.updatedBy,
           chain: { rootId: randomUUID(), path: [] },
+          dueAt: new Date(due),
         });
         await this.runAll(ctx, runs);
       }

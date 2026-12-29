@@ -2,7 +2,6 @@ import { systemOrgContext, withOrg } from "@crm/core";
 import type { MailParticipant } from "@crm/core/mail";
 import { createGmailConnector, createGmailMailSender } from "@crm/core/mail/gmail";
 import type { MailRejected, MailSender, MailSendRequest } from "@crm/core/mail/outbox";
-import { mailSendingRefusal } from "@crm/core/mail/recipient-policy";
 import { mailSenderName } from "@crm/core/mail/sender-name";
 import { mailSenderPolicy, senderPolicyFailure } from "@crm/core/mail/sender-policy";
 import { normalizeMailAddress } from "@crm/core/mail/service";
@@ -142,12 +141,7 @@ const sender: Required<MailSender> = {
             return rejected(MAILBOX_DISCONNECTED);
           if (current.from.name !== from.name || current.from.address !== from.address)
             return { status: "rejected", reason: "sender_changed", retryable: true };
-          // The setting may have been closed since the message was prepared.
-          const { to, cc, bcc } = request.message;
-          await recipientGuard([...to, ...cc, ...bcc], organizationId);
         } catch (cause) {
-          const refusal = mailSendingRefusal(cause);
-          if (refusal) return rejected(refusal);
           return { status: "rejected", reason: "mailbox_unavailable", retryable: true, cause };
         }
         const result = await prepared.send();

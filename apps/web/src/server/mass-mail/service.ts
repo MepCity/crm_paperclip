@@ -11,7 +11,7 @@ import {
   ValidationError,
 } from "@crm/core/errors";
 import { optedOutAddresses } from "@crm/core/mail/opt-out";
-import { mailSendingRefusal } from "@crm/core/mail/recipient-policy";
+import { type MailSendingRefusal, mailSendingRefusal } from "@crm/core/mail/recipient-policy";
 import { organizationAddressId } from "@crm/core/mail/sender-name";
 import { senderPolicyError, senderPolicyFailure } from "@crm/core/mail/sender-policy";
 import { type MailParticipant, mailParticipantSchema } from "@crm/core/mail/types";
@@ -152,7 +152,9 @@ function refusalOf(sending: Awaited<ReturnType<typeof mailSendingNow>>, address:
   }
 }
 /** The reason a list of recipients has for a message the setting holds back. */
-export function sendingSkip(error: unknown): "mail_sending_closed" | "test_only" | undefined {
+export function sendingSkip(
+  error: unknown,
+): Exclude<MailSendingRefusal, "recipient_not_allowed"> | "test_only" | undefined {
   const refusal = mailSendingRefusal(error);
   return refusal === "recipient_not_allowed" ? "test_only" : refusal;
 }
@@ -220,7 +222,7 @@ const createSchema = z.strictObject({
 export async function createMassMail(ctx: OrgContext, module: ModuleApiName, input: unknown) {
   await assertMaySend(ctx, module);
   await assertNotSandbox(ctx.orgId);
-  await assertMailSendingOpen(ctx.orgId);
+  const askedAt = await assertMailSendingOpen(ctx.orgId);
   const { audience, templateId, mailboxId, scheduledAt } = parseInput(createSchema, input);
   await addressField(getRecordService(ctx), module);
   const sender = await senderOf(ctx, mailboxId);
@@ -242,6 +244,7 @@ export async function createMassMail(ctx: OrgContext, module: ModuleApiName, inp
     mailboxId: sender.mailboxId,
     scheduledAt,
     audience: "ids" in audience ? audience : { ...audience, name },
+    askedAt,
   });
   await templates.markUsed(template.id);
   return { id };
@@ -253,7 +256,15 @@ const shown = (
   names: ReadonlyMap<string, string>,
   isAdmin: boolean,
 ) => {
-  const { viewId, mailboxId: _, generation: __, createdBy, templateId, ...rest } = mail;
+  const {
+    viewId,
+    mailboxId: _,
+    generation: __,
+    requestedAt: ___,
+    createdBy,
+    templateId,
+    ...rest
+  } = mail;
   return {
     ...rest,
     isList: viewId !== null,
@@ -297,12 +308,13 @@ const changeSchema = z.union([
 export async function changeMassMail(ctx: OrgContext, id: string, input: unknown) {
   const change = parseInput(changeSchema, input);
   await open(ctx, id);
-  if ("scheduledAt" in change || change.action === "start") {
+  if ("action" in change && change.action === "stop") await massMails.stop(ctx, id);
+  else {
     await assertNotSandbox(ctx.orgId);
-    await assertMailSendingOpen(ctx.orgId);
+    const askedAt = await assertMailSendingOpen(ctx.orgId);
+    if ("scheduledAt" in change) await massMails.reschedule(ctx, id, change.scheduledAt, askedAt);
+    else await massMails.start(ctx, id, askedAt);
   }
-  if ("scheduledAt" in change) await massMails.reschedule(ctx, id, change.scheduledAt);
-  else await massMails[change.action](ctx, id);
   return getMassMail(ctx, id);
 }
 export async function removeMassMail(ctx: OrgContext, id: string): Promise<void> {

@@ -755,17 +755,42 @@ test("says on opening that sending is closed or in trial", () => {
   expect(screen.queryByText(/Trial stage|switched off/)).toBeNull();
 });
 
-test.each(["mail_sending_closed", "recipient_not_allowed"] as const)(
-  "shows the sentence of the server for %s and keeps the draft",
-  async (code) => {
-    const { drafts, onClose } = setup({
-      send: vi.fn().mockRejectedValue(new AppError(code, `Reason ${code}.`)),
-    });
-    fill("To", "person@example.test");
-    fillSubjectAndText();
-    fireEvent.click(screen.getByRole("button", { name: "Send" }));
-    expect((await screen.findByRole("alert")).textContent).toContain(`Reason ${code}.`);
-    expect(await drafts.list()).toHaveLength(1);
-    expect(onClose).not.toHaveBeenCalled();
-  },
-);
+test.each([
+  "mail_sending_closed",
+  "recipient_not_allowed",
+  "mail_sending_changed",
+  "permission_denied",
+] as const)("shows the sentence of the server for %s and keeps the draft", async (code) => {
+  const { drafts, onClose } = setup({
+    send: vi.fn().mockRejectedValue(new AppError(code, `Reason ${code}.`)),
+  });
+  fill("To", "person@example.test");
+  fillSubjectAndText();
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  expect((await screen.findByRole("alert")).textContent).toContain(`Reason ${code}.`);
+  expect(await drafts.list()).toHaveLength(1);
+  expect(onClose).not.toHaveBeenCalled();
+});
+
+test("gives an attempt after a message that did not leave its own key, and only then", async () => {
+  const send = vi
+    .fn()
+    .mockRejectedValueOnce(new Error("The answer got lost."))
+    .mockRejectedValueOnce(new AppError("mail_not_sent", "Not sent."))
+    .mockRejectedValueOnce(new AppError("mail_delivery_unknown", "Perhaps sent."))
+    .mockRejectedValue(new AppError("mail_delivery_unknown", "Perhaps sent."));
+  const { drafts, onClose } = setup({ send });
+  fill("To", "person@example.test");
+  fillSubjectAndText();
+  for (const [at, text] of ["", "Not sent.", "Perhaps sent.", "Perhaps sent."].entries()) {
+    fireEvent.click(await screen.findByRole("button", { name: "Send" }));
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(at + 1));
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toContain(text));
+  }
+  const keys = send.mock.calls.map(([input]) => input.idempotencyKey);
+  expect(keys[1]).toBe(keys[0]);
+  expect(keys[2]).toBe(`${keys[0]}-1`);
+  expect(keys[3]).toBe(keys[2]);
+  expect(await drafts.list()).toHaveLength(1);
+  expect(onClose).not.toHaveBeenCalled();
+});

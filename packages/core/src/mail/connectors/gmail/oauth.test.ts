@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { expect, it, vi } from "vitest";
+import { mailServerLimit } from "../../sending";
 import {
   createGmailHttpTransport,
   finishGoogleAuthorization,
@@ -119,12 +120,33 @@ it("revokes a grant when storing it fails and emits no exception or provider det
   }
 });
 
+it.each(["invalid", "http://localhost.example.test:8081", "http://other@localhost:8081"])(
+  "asks nobody while the fake outside production is named wrongly: %s",
+  async (GMAIL_TEST_ORIGIN) => {
+    const environment = { NODE_ENV: "development", GMAIL_TEST_ORIGIN };
+    const fake = vi.fn<typeof fetch>(async () => Response.json({ id: "message" }));
+    const transport = createGmailHttpTransport(environment, fake);
+    const url = `${gmailEndpoints.api}/messages/send`;
+    await expect(transport({ url, method: "POST", headers: {} })).rejects.toThrow();
+    expect(fake).not.toHaveBeenCalled();
+    // The check before it reads the same variable the same way.
+    expect(mailServerLimit(environment)).toBe("");
+    expect(mailServerLimit({ ...environment, MAIL_TEST_RECIPIENT: "test@example.test" })).toBe("");
+  },
+);
+it("limits a server to its test address, and outside production to nobody", () => {
+  expect(mailServerLimit({ NODE_ENV: "development" })).toBe("");
+  const fake = { GMAIL_TEST_ORIGIN: "http://localhost:8081" };
+  expect(mailServerLimit({ NODE_ENV: "development", ...fake })).toBeNull();
+  expect(mailServerLimit({ NODE_ENV: "production" })).toBeNull();
+  const one = { MAIL_TEST_RECIPIENT: "test@example.test" };
+  expect(mailServerLimit({ NODE_ENV: "production", ...one })).toBe(one.MAIL_TEST_RECIPIENT);
+});
 it.each([
   ["development", "http://localhost:8081", "http://localhost:8081"],
   ["test", "http://127.0.0.1:8081/path", "http://127.0.0.1:8081"],
   ["production", "http://localhost:8081", null],
-  ["test", "http://localhost.example.test:8081", null],
-  ["test", "http://other@localhost:8081", null],
+  ["test", "", null],
 ] as const)(
   "controls endpoint overrides in %s with %s",
   async (NODE_ENV, GMAIL_TEST_ORIGIN, expected) => {

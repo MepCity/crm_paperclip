@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { createAesGcmSecretBox } from "../../../secrets/secret-box";
 import { composeMime, envelopeRecipients } from "../../mime";
 import type { MailSendRequest } from "../../outbox";
+import { mailSendingError } from "../../recipient-policy";
 import { createGmailConnector, createInMemoryCredentialStore } from "./gmail-connector";
 import { createGmailMailSender, type GmailMailSenderOptions } from "./sender";
 import type { HttpRequest, HttpResponse } from "./transport";
@@ -36,7 +37,9 @@ const response = (status: number, body: unknown): HttpResponse => ({
 });
 async function setup(
   send: (req: HttpRequest, attempt: number) => HttpResponse | Promise<HttpResponse>,
-  overrides: Partial<Pick<GmailMailSenderOptions, "resolveMailbox" | "loadContent">> = {},
+  overrides: Partial<
+    Pick<GmailMailSenderOptions, "resolveMailbox" | "loadContent" | "recipientGuard">
+  > = {},
 ) {
   const calls: HttpRequest[] = [];
   let refreshes = 0;
@@ -58,10 +61,10 @@ async function setup(
     connector,
     resolveMailbox: async () => mailbox,
     loadContent: async () => ({ text: "Private body", attachments: [] }),
-    ...overrides,
     recipientGuard: (recipients) => {
       guarded.push(recipients.map((r) => r.address));
     },
+    ...overrides,
   });
   return { sender, calls, guarded };
 }
@@ -122,6 +125,46 @@ describe("Gmail MailSender", () => {
     expect(calls).toHaveLength(4);
     expect(calls[3]?.headers.authorization).toBe("Bearer access-2");
     expect(calls[1]?.body).toBe(calls[3]?.body);
+  });
+  it("asks for the permission before every request, also the one after a new token", async () => {
+    let refusal: Error | undefined;
+    const asked: unknown[] = [];
+    const recipientGuard: GmailMailSenderOptions["recipientGuard"] = (_people, _org, when) => {
+      asked.push(when);
+      if (refusal) throw refusal;
+    };
+    const { sender, calls } = await setup(
+      (_, n) => {
+        refusal = mailSendingError("mail_sending_closed");
+        return response(n === 1 ? 401 : 200, { id: "sent" });
+      },
+      { recipientGuard },
+    );
+    const at = "2026-01-01T00:00:00Z";
+    expect(await sender.send({ ...request, requestedAt: at })).toEqual({
+      status: "rejected",
+      reason: "mail_sending_closed",
+      retryable: false,
+    });
+    expect(calls.filter(({ url }) => url.endsWith("/messages/send"))).toHaveLength(1);
+    // When it is taken, before the first request, and before the second one.
+    expect(asked).toEqual([{ at }, { at }, { at }]);
+  });
+  it("makes no second request while the permission cannot be read, and leaves no doubt", async () => {
+    let failing = false;
+    const { sender, calls } = await setup(
+      () => {
+        failing = true;
+        return response(401, {});
+      },
+      {
+        recipientGuard: () => {
+          if (failing) throw new Error("away");
+        },
+      },
+    );
+    expect(await sender.send(request)).toMatchObject({ status: "rejected", retryable: true });
+    expect(calls.filter(({ url }) => url.endsWith("/messages/send"))).toHaveLength(1);
   });
   it.each([
     [401, "auth_revoked", false],

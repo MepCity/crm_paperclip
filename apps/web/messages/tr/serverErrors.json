@@ -47,7 +47,10 @@
     "internal": "Bir sorun oluştu.",
     "address_not_allowed": "Bu kuruluş şu anki adresinizden açılamaz.",
     "second_factor_required": "Bu kuruluş iki adımlı oturum açma istiyor. Hesap güvenliği sayfanızdan kurun.",
-    "password_change_required": "Devam etmeden önce parolanızı değiştirmeniz gerekiyor."
+    "password_change_required": "Devam etmeden önce parolanızı değiştirmeniz gerekiyor.",
+    "mail_sending_changed": "E-posta gönderme izni bu ileti istendikten sonra değişti, bu yüzden ileti gönderilmedi. Hâlâ istiyorsanız yeniden gönderin.",
+    "mail_not_sent": "Bu ileti gönderilmedi. Hâlâ istiyorsanız yeniden gönderin.",
+    "mail_delivery_unknown": "Bu ileti daha önce gönderilmiş olabilir. Yeniden göndermeden önce Gönderilenler ve Zamanlanmış klasörlerine bakın."
   },
   "field": {
     "invalid": "Bu değer geçerli değil."
@@ -1196,6 +1199,10 @@
     "tagDuplicateInBatch": "Yinelenen etiket adı: {name}.",
     "tagCatalogueFull": "Modül başına en fazla {capacity} etiket eklenebilir.",
     "tagCatalogueLimit": "Modül başına en fazla {capacity} etiket ekleyebilirsiniz. Kalan hak: {remaining}.",
-    "tagNotFound": "Etiket bulunamadı."
+    "tagNotFound": "Etiket bulunamadı.",
+    "mailSendingChangedSince": "E-posta gönderme izni bu ileti istendikten sonra değişti, bu yüzden ileti gönderilmedi. Hâlâ istiyorsanız yeniden gönderin.",
+    "mailNotSent": "Bu ileti gönderilmedi. Hâlâ istiyorsanız yeniden gönderin.",
+    "mailDeliveryUnknown": "Bu ileti daha önce gönderilmiş olabilir. Yeniden göndermeden önce Gönderilenler ve Zamanlanmış klasörlerine bakın.",
+    "mailNotPermitted": "Profilinizde buradan e-posta gönderme izni yok."
   }
 }

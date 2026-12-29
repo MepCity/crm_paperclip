@@ -39,8 +39,9 @@ export interface StickyNoteDeps {
   /** Hands the reminder to the owner's own mail. */
   sendMail: (
     ctx: OrgContext,
-    mail: { text: string; idempotencyKey: string },
-  ) => Promise<"queued" | "not_sent" | MailSendingRefusal>;
+    /** `requestedAt`: when the reminder was due. */
+    mail: { text: string; idempotencyKey: string; requestedAt: string },
+  ) => Promise<"queued" | "not_sent" | "not_allowed" | MailSendingRefusal>;
   now?: () => Date;
 }
 
@@ -207,7 +208,11 @@ export class StickyNotes {
       const owner = String(row.user_id);
       const mail = await this.deps.sendMail(
         { ...systemOrgContext(orgId), userId: owner },
-        { text: String(row.plain), idempotencyKey: jobKey("sticky", noteId, dueRef) },
+        {
+          text: String(row.plain),
+          idempotencyKey: jobKey("sticky", noteId, dueRef),
+          requestedAt: new Date(row.remind_at as string).toISOString(),
+        },
       );
       await notifications.notify(tx, orgId, {
         recipients: [owner],

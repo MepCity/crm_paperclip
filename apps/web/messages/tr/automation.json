@@ -229,7 +229,8 @@
     "app_removed": "bu modülün uygulaması yüklü değil",
     "action_gone": "kayıtlı eylem artık yok",
     "circuit_gone": "devre artık yok veya etkin değil",
-    "too_many_runs": "aynı anda çok fazla devre çalışıyordu; başlatılmadı"
+    "too_many_runs": "aynı anda çok fazla devre çalışıyordu; başlatılmadı",
+    "mail_sending_changed": "e-posta gönderme izni bu eylemin zamanı geldikten sonra değişti"
   },
   "problems": "Kuralın şu bölümlerini kontrol edin:",
   "problem": {

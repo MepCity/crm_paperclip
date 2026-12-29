@@ -35,7 +35,7 @@ export const recordModules: Record<MailRecordName, MailRecordModule> = {
   Vendors: "vendors",
   Cases: "cases",
 };
-const mailRecordNames = Object.keys(recordModules) as MailRecordName[];
+export const mailRecordNames = Object.keys(recordModules) as MailRecordName[];
 export const isMailRecordName = (name: string | undefined): name is MailRecordName =>
   mailRecordNames.some((known) => known === name);
 
@@ -92,6 +92,7 @@ const sendFailures = {
   [MAILBOX_DISCONNECTED]: "mailbox_disconnected",
   mail_sending_closed: "mail_sending_closed",
   recipient_not_allowed: "recipient_not_allowed",
+  mail_sending_changed: "mail_sending_changed",
   sender_address_changed: "sender_address_changed",
   sender_choice_disabled: "sender_choice_disabled",
   organization_sender_deleted: "organization_sender_deleted",

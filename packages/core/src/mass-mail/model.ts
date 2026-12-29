@@ -23,6 +23,7 @@ export type MassMailStop =
   | "not_allowed"
   | "no_mailbox"
   | "mail_sending_closed"
+  | "mail_sending_changed"
   | "sender_choice_disabled"
   | "organization_sender_deleted"
   | "organization_sender_forbidden"
@@ -40,6 +41,7 @@ export type MassMailSkip =
   | "locked"
   | "test_only"
   | "mail_sending_closed"
+  | "mail_sending_changed"
   /** An earlier record of the same mass e-mail has the address. */
   | "same_address"
   | "limit"
@@ -71,6 +73,8 @@ export interface MassMail {
   finishedAt: string | null;
   createdBy: string;
   createdAt: string;
+  /** When its creator last asked for it: created, planned anew or started it. */
+  requestedAt: string | null;
   generation: number;
   counts: MassMailCounts;
 }

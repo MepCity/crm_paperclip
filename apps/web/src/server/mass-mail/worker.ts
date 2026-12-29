@@ -2,6 +2,7 @@ import { memberContext, type OrgContext } from "@crm/core";
 import { isAppError, NotFoundError } from "@crm/core/errors";
 import type { JobHandler } from "@crm/core/jobs";
 import type { EmailTemplateContent } from "@crm/core/mail";
+import { mailSendingRefusal } from "@crm/core/mail/recipient-policy";
 import { organizationAddressId } from "@crm/core/mail/sender-name";
 import { MASS_MAIL_JOB_KIND, type MassMail, type MassMailStop } from "@crm/core/mass-mail";
 import { organizationSenderFailure } from "@/server/mail/provider";
@@ -40,12 +41,22 @@ async function audienceOf(ctx: OrgContext, mail: MassMail): Promise<string[] | n
   }
 }
 
+/** The permission to send ended: the others wait, and only its creator can start it again. */
+function haltOf(error: unknown): Halt | undefined {
+  const refusal = mailSendingRefusal(error);
+  return refusal && refusal !== "recipient_not_allowed" ? new Halt(refusal) : undefined;
+}
+
 /** The sender as they are now: still a member, allowed to send, with their account and template. */
 async function senderNow(orgId: string, mail: MassMail) {
   const ctx = await memberContext(orgId, mail.createdBy);
   if (!ctx) throw new Halt("not_a_member");
   if (!(await maySend(ctx, mail.module))) throw new Halt("not_allowed");
-  if ((await mailSendingNow(orgId)).state === "closed") throw new Halt("mail_sending_closed");
+  try {
+    (await mailSendingNow(orgId, { at: mail.requestedAt })).assertOpen();
+  } catch (error) {
+    throw haltOf(error) ?? error;
+  }
   const sender = await senderOf(ctx, mail.mailboxId, true).catch((error: unknown) => {
     if (isAppError(error) && error.code === "sender_choice_disabled") throw new Halt(error.code);
     throw error;
@@ -67,7 +78,11 @@ async function send(orgId: string, mail: MassMail, checkpoint: () => Promise<voi
     if (!batch.length) return massMails.finish(mail, ctx.orgId);
     // A long one takes a while: rights that were taken away meanwhile count from the next batch.
     const { ctx: now, sender, template } = await senderNow(orgId, mail);
-    const prepare = await openTemplateWriter(now, { template, sender });
+    const prepare = await openTemplateWriter(now, {
+      template,
+      sender,
+      requestedAt: mail.requestedAt,
+    });
     const verdicts = await sortOut(
       now,
       mail.module,
@@ -76,7 +91,6 @@ async function send(orgId: string, mail: MassMail, checkpoint: () => Promise<voi
     for (const { position, recordId } of batch) {
       await checkpoint();
       const verdict = (recordId && verdicts.get(recordId)) || { skip: "not_visible" as const };
-      // Closed meanwhile: the others keep waiting, and only its creator can start it again.
       if ("skip" in verdict && verdict.skip === "mail_sending_closed") throw new Halt(verdict.skip);
       const settle = (what: Parameters<typeof massMails.settle>[3]) =>
         massMails.settle(mail, ctx.orgId, position, what);
@@ -89,9 +103,9 @@ async function send(orgId: string, mail: MassMail, checkpoint: () => Promise<voi
           result = await settle({ address: verdict.address, write });
         } catch (error) {
           if (!isRefusedMessage(error)) throw error;
-          const skip = sendingSkip(error);
-          if (skip === "mail_sending_closed") throw new Halt(skip);
-          result = await settle({ skip: skip ?? "refused" });
+          const halt = haltOf(error);
+          if (halt) throw halt;
+          result = await settle({ skip: sendingSkip(error) ?? "refused" });
         }
       }
       if (result === "over") return;

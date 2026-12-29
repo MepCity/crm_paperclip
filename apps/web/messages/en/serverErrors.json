@@ -47,7 +47,10 @@
     "internal": "Something went wrong.",
     "address_not_allowed": "This organization cannot be opened from your present address.",
     "second_factor_required": "This organization asks for two-step sign-in. Set it up in your account security.",
-    "password_change_required": "Your password has to be changed before you go on."
+    "password_change_required": "Your password has to be changed before you go on.",
+    "mail_sending_changed": "The permission to send email was changed after this message was requested, so it was not sent. Send it again if you still want to.",
+    "mail_not_sent": "This message was not sent. Send it again if you still want to.",
+    "mail_delivery_unknown": "This message may have been sent already. Look in Sent and Scheduled before you send it again."
   },
   "field": {
     "invalid": "This value is not valid."
@@ -1196,6 +1199,10 @@
     "tagDuplicateInBatch": "Duplicate tag name: {name}.",
     "tagCatalogueFull": "The module tag catalogue is full (maximum {capacity}).",
     "tagCatalogueLimit": "You can have at most {capacity} tags per module. {remaining} remaining.",
-    "tagNotFound": "Tag not found."
+    "tagNotFound": "Tag not found.",
+    "mailSendingChangedSince": "The permission to send email was changed after this message was requested, so it was not sent. Send it again if you still want to.",
+    "mailNotSent": "This message was not sent. Send it again if you still want to.",
+    "mailDeliveryUnknown": "This message may have been sent already. Look in Sent and Scheduled before you send it again.",
+    "mailNotPermitted": "Your profile does not have the permission to send email here."
   }
 }

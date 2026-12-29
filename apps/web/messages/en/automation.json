@@ -229,7 +229,8 @@
     "app_removed": "the app of this module is not installed",
     "action_gone": "the saved action is gone",
     "circuit_gone": "the circuit is gone or switched off",
-    "too_many_runs": "too many circuits were running; it was not started"
+    "too_many_runs": "too many circuits were running; it was not started",
+    "mail_sending_changed": "the permission to send email was changed after this action was due"
   },
   "problems": "Check these parts of the rule:",
   "problem": {

@@ -304,7 +304,8 @@
     "loadingMessage": "İleti yükleniyor…",
     "actionFailed": "İşlem yapılamadı. Lütfen tekrar deneyin.",
     "stateOptedOut": "Gönderilmedi: abonelikten çıkmış",
-    "stateOptedOutHelp": "Bu kişi e-posta almak istemediğini bildirdi. İleti gönderilmedi."
+    "stateOptedOutHelp": "Bu kişi e-posta almak istemediğini bildirdi. İleti gönderilmedi.",
+    "stateSendingChanged": "Gönderme izni sonradan değişti"
   },
   "calendar": {
     "calendar": "Takvim",
@@ -322,7 +323,11 @@
     "day": "Gün",
     "week": "Hafta",
     "month": "Ay",
-    "viewNames": { "day": "gün", "week": "hafta", "month": "ay" },
+    "viewNames": {
+      "day": "gün",
+      "week": "hafta",
+      "month": "ay"
+    },
     "morning": "ÖÖ",
     "afternoon": "ÖS",
     "today": "Bugün",

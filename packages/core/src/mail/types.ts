@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { MailSending } from "./recipient-policy";
+import type { MailAsked, MailSendingReading } from "./recipient-policy";
 import type { MailSenderPolicy } from "./sender-policy";
 
 const id = z.string().min(1).max(256);
@@ -141,6 +141,8 @@ export const outboxItemSchema = z
     /** A safe public reason, never a raw provider error or secret. */
     lastError: z.string().nullable(),
     scheduledAt: instant.nullable(),
+    /** When it was asked for, to the microsecond; compared with when the permission began. */
+    requestedAt: z.string().max(40).nullable().optional(),
   })
   .strict();
 export type OutboxItem = z.infer<typeof outboxItemSchema>;
@@ -268,7 +270,7 @@ export interface OrganizationMailSender {
 
 export interface MailRepository {
   /** Whom the organization may write to; undefined when nothing is stored. */
-  mailSending?(organizationId: string): Promise<MailSending | undefined>;
+  mailSending?(organizationId: string, asked?: MailAsked): Promise<MailSendingReading | undefined>;
   senderPolicy?(organizationId: string, userId: string): Promise<MailSenderPolicy | undefined>;
   replyOrganizationSender?(
     organizationId: string,
@@ -378,7 +380,12 @@ export interface MailRepository {
       Partial<
         Pick<
           OutboxItem,
-          "attempts" | "lastError" | "scheduledAt" | "deliveryMailboxId" | "deliveryMailboxAddress"
+          | "attempts"
+          | "lastError"
+          | "scheduledAt"
+          | "requestedAt"
+          | "deliveryMailboxId"
+          | "deliveryMailboxAddress"
         >
       >,
     planned?: OutboxItem["scheduledAt"],

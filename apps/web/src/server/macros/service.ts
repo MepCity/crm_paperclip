@@ -33,6 +33,7 @@ import { loadCurrencyFormats, loadOrganizationFormat } from "@/lib/format-settin
 import { getRecordService } from "@/lib/records";
 import { jobQueue } from "@/server/automation/queue";
 import { automationRecords } from "@/server/automation/records";
+import { maySendMail } from "@/server/mail/permission";
 import { mailSendingNow } from "@/server/mail/sending";
 import { getTemplateStore, recordTexts } from "@/server/mail/templates";
 import { senderOf } from "@/server/mass-mail/service";
@@ -148,6 +149,7 @@ export async function planMacro(
       case "create_task":
         return action.ownerId === null || people.has(action.ownerId) ? null : "owner_gone";
       case "email": {
+        if (!(await maySendMail(ctx, module))) return "no_send";
         const mine = await templateFor(ctx, module, action.templateId);
         const template =
           mine ?? (lender ? await templateFor(lender, module, action.templateId) : null);

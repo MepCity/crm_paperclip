@@ -201,6 +201,8 @@ export interface ExecuteTransitionParams {
   record?: RecordData;
   /** Origin of the write behind this move, null for a person's; undefined keeps the stored one. */
   cause?: WriteOrigin | null;
+  /** When the move came due, for the mail it sends; now without it. */
+  requestedAt?: string;
 }
 
 export type TransitionExecutionResult =
@@ -312,6 +314,8 @@ export async function executeActionEffect(
   record: RecordData,
   ownerId: string,
   deps?: JourneysWorkerDeps,
+  /** When the action came due; now without it. */
+  requestedAt?: string,
 ): Promise<{ outcome: "completed" | "skipped"; outcomeReason?: string }> {
   const now = deps?.now?.() ?? new Date();
   // 1. Re-check owner is an active member
@@ -410,9 +414,12 @@ export async function executeActionEffect(
       }
       const options = deps?.outboxOptions ?? (await deps?.outboxOptionsFor?.());
       if (!options) return { outcome: "skipped", outcomeReason: "no_mail_account" };
-      const outbox = createMailOutbox(writer, options);
+      const outbox = createMailOutbox(writer, {
+        ...options,
+        ...(requestedAt ? { requestedAt } : {}),
+      });
       // Said before anything about the sender.
-      await options.recipientGuard?.([{ address: email }], ctx.orgId);
+      await options.recipientGuard?.([{ address: email }], ctx.orgId, { at: requestedAt });
       const mailRepo = deps?.mailRepository ?? options.repository;
       const sender = await automaticSender(mailRepo, ctx.orgId, ownerId, async () => {
         const [user] = await tx
@@ -696,7 +703,16 @@ export async function executeJourneyTransition(
     const transitionActions = transition.actions ?? [];
     for (const action of transitionActions) {
       if (record) {
-        await executeActionEffect(tx, ctx, instance, action, record, ownerId, params.deps);
+        await executeActionEffect(
+          tx,
+          ctx,
+          instance,
+          action,
+          record,
+          ownerId,
+          params.deps,
+          params.requestedAt,
+        );
       }
     }
 
@@ -776,6 +792,7 @@ export async function executeJourneyTransition(
           record,
           ownerId,
           params.deps,
+          params.requestedAt,
         );
         await tx
           .update(schema.journeyDueActions)
@@ -1033,6 +1050,7 @@ export async function executeJourneyDueAction(
           eventId: `deadline_${dueAction.id}`,
           generation: instance.generation,
           deps: params.deps,
+          requestedAt: dueAction.dueAt.toISOString(),
         });
 
         await tx
@@ -1093,6 +1111,7 @@ export async function executeJourneyDueAction(
           eventId: `date_${dueAction.id}`,
           generation: instance.generation,
           deps: params.deps,
+          requestedAt: dueAction.dueAt.toISOString(),
         });
 
         await tx
@@ -1202,6 +1221,7 @@ export async function executeJourneyDueAction(
       record,
       ownerId,
       params.deps,
+      dueAction.dueAt.toISOString(),
     );
 
     await tx
@@ -1387,6 +1407,7 @@ export function createJourneyTransitionHandler(deps: JourneysWorkerDeps) {
             generation: gen,
             jobFence: c.fence,
             deps,
+            requestedAt: new Date(c.job.createdAt).toISOString(),
           },
         );
         if (result.status === "aborted" && result.reason === "fence_lease_lost") {

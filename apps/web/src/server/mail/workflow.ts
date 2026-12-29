@@ -1,5 +1,4 @@
 import { isSandbox, listMembers } from "@crm/core";
-import { getAccessSnapshot } from "@crm/core/access";
 import { type AutomationEngineOptions, mergeFields } from "@crm/core/automation";
 import { outgoingFields } from "@crm/core/compliance";
 import { isAppError } from "@crm/core/errors";
@@ -9,6 +8,7 @@ import { mailSendingRefusal } from "@crm/core/mail/recipient-policy";
 import { automaticSender } from "@crm/core/mail/sender-policy";
 import type { ModuleApiName } from "@crm/core/records";
 import { getRecordService } from "@/lib/records";
+import { maySendMail } from "./permission";
 import { mailProvider } from "./provider";
 import { isMailRecordName, recordModules } from "./service";
 import { fillTemplate, getTemplateStore, templateSendAttachments } from "./templates";
@@ -26,14 +26,13 @@ export const sendWorkflowMail: NonNullable<AutomationEngineOptions["sendMail"]> 
     const owner = members.find(({ userId }) => userId === actor.userId);
     if (!owner) return "no_mail_account";
     const ctx = { ...actor, role: owner.role };
-    const access = await getAccessSnapshot(ctx);
-    const allowed: readonly string[] = access.permissions.email.send;
-    if (access.profileKind !== "administrator" && !allowed.includes(input.module)) return "refused";
+    if (!(await maySendMail(ctx, input.module))) return "refused";
     const recipients = new Set(input.recipients);
     const to = members.flatMap(({ userId, email }) =>
       recipients.has(userId) ? [{ address: email }] : [],
     );
-    await mailProvider.recipientGuard(to, actor.orgId);
+    const { requestedAt } = input;
+    await mailProvider.recipientGuard(to, actor.orgId, { at: requestedAt });
     // Without a sender nothing can be sent, whoever the recipients are.
     const { reason } = await automaticSender(
       source.repository,
@@ -42,7 +41,7 @@ export const sendWorkflowMail: NonNullable<AutomationEngineOptions["sendMail"]> 
       async () => owner.email,
     );
     if (reason === "no_mail_account" || reason === "default_sender_unavailable") return reason;
-    const outbox = createMailOutbox(ctx, { ...source, ...mailProvider });
+    const outbox = createMailOutbox(ctx, { ...source, ...mailProvider, requestedAt });
     const records = getRecordService(ctx);
     const module = input.module as ModuleApiName;
     const record = input.recordId ? await records.get(module, input.recordId) : null;

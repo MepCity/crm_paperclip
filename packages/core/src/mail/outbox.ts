@@ -18,7 +18,7 @@ import { withOrg } from "../tenancy";
 import type { OrgContext } from "../tenancy/types";
 import { buildImportNotifyEmail } from "../transfer/notify-email";
 import type { ImportJob } from "../transfer/types";
-import { mailSendingRefusal } from "./recipient-policy";
+import { type MailAsked, mailSendingRefusal } from "./recipient-policy";
 import { replyHeaders } from "./reply";
 import { mailSenderName, organizationAddressId } from "./sender-name";
 import {
@@ -84,6 +84,8 @@ export interface MailSendRequest {
   messageId: string;
   organizationAddressId?: string;
   internalSender?: true;
+  /** When the mail was asked for, for the last checks of the permission. */
+  requestedAt?: string | null;
   /** Stable intent key (the outbox id): use it as the provider idempotency key if supported. */
   idempotencyKey: string;
   message: Pick<MailMessage, "subject" | "from" | "to" | "cc" | "bcc" | "summary" | "bodyRef"> & {
@@ -152,14 +154,19 @@ export interface OutboxOptions extends MailServiceOptions {
     message: MailMessage,
     links: readonly { module: string; recordId: string }[],
   ) => Promise<void>;
+  /** When the mail was asked for or came due; the moment of the call without it. */
+  requestedAt?: string | null;
   /**
-   * Throws a `mailSendingError` when the organization may not write to these people. Asked with
-   * every envelope recipient when a message is written and again when it is sent.
+   * Throws a `mailSendingError` when the organization may not write to these people, or not any
+   * more since the mail was asked for; answers that moment. Asked with every envelope recipient
+   * when a message is written, when it is stored, when it is taken to be sent, and before every
+   * request to the provider.
    */
   recipientGuard?: (
     recipients: readonly MailParticipant[],
     organizationId: string,
-  ) => void | Promise<void>;
+    asked?: MailAsked,
+  ) => string | undefined | Promise<string | undefined>;
 }
 
 const opaque = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/);
@@ -293,12 +300,19 @@ export function createMailOutbox(
     });
   }
 
+  /** Refuses at once what may not be sent, and says when the mail was asked for. */
+  const askedNow = async ({ to, cc, bcc }: Pick<MailMessage, "to" | "cc" | "bcc">) =>
+    (await options.recipientGuard?.([...to, ...cc, ...bcc], ctx.orgId, {
+      ...(options.requestedAt === undefined ? {} : { at: options.requestedAt }),
+    })) ?? null;
+
   async function store(
     body: z.output<typeof composeMailSchema> & { mailboxId: string },
     content: MailBody | undefined,
     record: MailRecordRef | undefined,
     addressId?: string,
     replyTo?: MailMessage,
+    requestedAt?: string | null,
   ): Promise<OutboxItem> {
     const outboxId = body.idempotencyKey;
     if (body.replyToMessageId && (!replyTo || replyTo.mailboxId !== body.mailboxId))
@@ -333,6 +347,11 @@ export function createMailOutbox(
       attachments: body.attachments.map((a) => [a.id, a.name, a.size, a.contentType, a.blobRef]),
     });
     let draftId = `${outboxId}-draft`;
+    if (!existing)
+      await options.recipientGuard?.([...body.to, ...body.cc, ...body.bcc], ctx.orgId, {
+        at: requestedAt ?? null,
+        hold: true,
+      });
     if (existing) {
       const stored = await repo.findMessage(ctx.orgId, existing.messageId);
       const files = (await repo.attachments(ctx.orgId, [existing.messageId])).map((a) => [
@@ -406,6 +425,7 @@ export function createMailOutbox(
       nextAttemptAt: null,
       lastError: null,
       scheduledAt: body.scheduledAt,
+      requestedAt: requestedAt ?? null,
     };
     if (!existing) await repo.putOutboxItem(item);
     if (!existing && record)
@@ -458,13 +478,14 @@ export function createMailOutbox(
         }),
         mailboxId: SYSTEM_NOTICE_MAILBOX,
       };
+      const requestedAt = await askedNow(message);
       await assertMayReceive(ctx, message);
       await withOrg(ctx, async (tx) => {
         await tx.execute(sql`INSERT INTO mail_mailboxes
           (organization_id, id, status, sync_window_days, folders)
           VALUES (${ctx.orgId}, ${SYSTEM_NOTICE_MAILBOX}, 'disconnected', 30, ARRAY['draft'])
           ON CONFLICT DO NOTHING`);
-        await store(message, { body }, undefined);
+        await store(message, { body }, undefined, undefined, undefined, requestedAt);
       });
       return systemNoticeTransport.sender ? "queued" : "queued_without_sender";
     },
@@ -508,7 +529,7 @@ export function createMailOutbox(
       ) {
         throw invalid("attachments", "Attachments exceed the 20 MB limit.", "limit");
       }
-      await options.recipientGuard?.(recipients, ctx.orgId);
+      const requestedAt = await askedNow(body);
       await assertMayReceive(ctx, body);
       return repo.transaction(ctx.orgId, mailboxOwnerKey(ctx.userId), async () => {
         const policy = options.internalSender
@@ -573,7 +594,14 @@ export function createMailOutbox(
           body.from = { address, ...(name ? { name } : {}) };
         }
         return repo.transaction(ctx.orgId, body.idempotencyKey, () =>
-          store({ ...body, mailboxId }, content, record, addressId ?? undefined, replyTo),
+          store(
+            { ...body, mailboxId },
+            content,
+            record,
+            addressId ?? undefined,
+            replyTo,
+            requestedAt,
+          ),
         );
       });
     },
@@ -611,12 +639,18 @@ export function createMailOutbox(
           scheduledAt: [errorText("mailTimePassed", "Choose a time in the future.")],
         });
       return own(messageId, async (item, message) => {
-        await options.recipientGuard?.([...message.to, ...message.cc, ...message.bcc], ctx.orgId);
+        // Asked for anew by its writer, under the permission of now.
+        const requestedAt =
+          (await options.recipientGuard?.(
+            [...message.to, ...message.cc, ...message.bcc],
+            ctx.orgId,
+            { hold: true },
+          )) ?? null;
         const moved = await repo.moveOutboxItem(
           ctx.orgId,
           item.id,
           ["queued"],
-          { status: "queued", scheduledAt: new Date(at).toISOString() },
+          { status: "queued", scheduledAt: new Date(at).toISOString(), requestedAt },
           item.scheduledAt,
         );
         if (!moved) throw late();
@@ -823,16 +857,29 @@ export function createMailSendHandler(options: OutboxOptions) {
         );
         return;
       }
-      const recipients = [...draft.to, ...draft.cc, ...draft.bcc];
-      try {
-        await options.recipientGuard?.(recipients, c.organizationId);
-      } catch (error) {
+      const requestedAt = item.requestedAt ?? null;
+      const permitted = async <T>(hold: boolean, work: () => Promise<T>): Promise<T> => {
+        try {
+          await options.recipientGuard?.(
+            [...draft.to, ...draft.cc, ...draft.bcc],
+            c.organizationId,
+            { at: requestedAt, hold },
+          );
+        } catch (error) {
+          // Without a refusal the setting could not be read: the message waits for another try.
+          throw mailSendingRefusal(error)
+            ? error
+            : new JobExecutionError({ code: "transient", retryable: true }, error);
+        }
+        return work();
+      };
+      const refused = async (error: unknown): Promise<never> => {
         const refusal = mailSendingRefusal(error);
-        // The setting could not be read: nothing leaves, and the message waits for another try.
-        if (!refusal) throw new JobExecutionError({ code: "transient", retryable: true }, error);
+        if (!refusal) throw error;
         await move(c, item.id, ["queued"], "failed", refusal);
         throw new JobExecutionError({ code: "permanent", retryable: false });
-      }
+      };
+      await permitted(false, async () => {}).catch(refused);
       // The consent of a person can end between writing and sending.
       try {
         await assertMayReceive({ orgId: c.organizationId }, draft);
@@ -862,6 +909,7 @@ export function createMailSendHandler(options: OutboxOptions) {
           ? { organizationAddressId: item.organizationAddressId }
           : {}),
         ...(item.internalSender ? { internalSender: true } : {}),
+        requestedAt,
         messageId: draft.id,
         message: {
           subject: draft.subject,
@@ -893,23 +941,30 @@ export function createMailSendHandler(options: OutboxOptions) {
       await c.checkpoint();
       // Persist `sending` BEFORE the effect so a crash leaves evidence of a possible send. Of two
       // workers with the same item only one gets it, and none once it was given another time.
-      const sending = await repo.moveOutboxItem(
-        c.organizationId,
-        item.id,
-        ["queued"],
-        {
-          status: "sending",
-          attempts: item.attempts + 1,
-          lastError: null,
-          ...(prepared?.deliveryMailbox
-            ? {
-                deliveryMailboxId: prepared.deliveryMailbox.id,
-                deliveryMailboxAddress: prepared.deliveryMailbox.address,
-              }
-            : {}),
-        },
-        item.scheduledAt,
-      );
+      // The permission is held meanwhile: a change of it comes before this or finds it `sending`.
+      const sending = await repo
+        .transaction(c.organizationId, randomUUID(), () =>
+          permitted(true, () =>
+            repo.moveOutboxItem(
+              c.organizationId,
+              item.id,
+              ["queued"],
+              {
+                status: "sending",
+                attempts: item.attempts + 1,
+                lastError: null,
+                ...(prepared?.deliveryMailbox
+                  ? {
+                      deliveryMailboxId: prepared.deliveryMailbox.id,
+                      deliveryMailboxAddress: prepared.deliveryMailbox.address,
+                    }
+                  : {}),
+              },
+              item.scheduledAt,
+            ),
+          ),
+        )
+        .catch(refused);
       if (!sending) return;
       let result: Awaited<ReturnType<MailSender["send"]>>;
       try {

@@ -22,6 +22,8 @@ export interface ReminderMail {
   record: RecordData;
   to: readonly { userId: string | null; address: string | null }[];
   idempotencyKey: string;
+  /** When the reminder was due. */
+  requestedAt: string;
 }
 
 export interface ActivityAutomationDeps {
@@ -179,12 +181,13 @@ export async function deliverReminder(
           record,
           to: byMail,
           idempotencyKey: jobKey("reminder", recordId, slot, dueRef),
+          requestedAt: new Date(due).toISOString(),
         })) ?? "not_sent")
       : null;
     const isHandedOver = mail === "queued" || mail === "queued_without_sender";
     const emailUnavailable = mail !== null && mail !== "queued";
     const refusal =
-      mail === "mail_sending_closed" || mail === "recipient_not_allowed" ? mail : null;
+      mail === null || mail === "not_sent" || isHandedOver ? null : (mail as MailSendingRefusal);
     if (mail)
       await tx
         .update(schema.activityReminders)

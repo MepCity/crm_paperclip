@@ -29,6 +29,11 @@ vi.mock("@crm/core", async (original) => ({
   }),
 }));
 
+vi.mock("./permission", () => ({
+  maySendMail: async () => true,
+  assertMaySendMail: async () => {},
+}));
+
 import { getSession } from "@crm/core";
 import { createInMemoryMailRepository } from "@crm/core/mail";
 import { GET } from "@/app/crm/v2.2/mail/mailboxes/route";
@@ -108,7 +113,12 @@ beforeEach(async () => {
   mockMembers = [];
   // No account exists until somebody connects one.
   const { repository } = await getMailState(ctx);
-  repository.mailSending = async () => ({ mode: "open", testAddress: null });
+  repository.mailSending = async () => ({
+    mode: "open",
+    testAddress: null,
+    askedAt: new Date().toISOString(),
+    isStale: false,
+  });
   if ((await repository.read(ctx.orgId)).mailboxes.length === 0) {
     await repository.createMailbox(makeBox({ id: "mailbox-demo" }));
   }

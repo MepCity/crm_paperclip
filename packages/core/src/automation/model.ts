@@ -361,6 +361,7 @@ export type RunReason =
   | "default_sender_unavailable"
   | "mail_sending_closed"
   | "recipient_not_allowed"
+  | "mail_sending_changed"
   | "no_mail_account"
   | "delivery_off"
   | "processing_stopped"

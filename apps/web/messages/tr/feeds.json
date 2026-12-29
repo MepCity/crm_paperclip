@@ -74,5 +74,7 @@
   "bellRegistration": "Bir fırsat kaydı incelemenizi bekliyor",
   "bellMergeReady": "{title} belgeniz indirilmeye hazır.",
   "bellMergeFailed": "Posta birleştirme tamamlanamadı.",
-  "bellWebformAbTest": "“{title}” A/B testinin kazananı belli oldu"
+  "bellWebformAbTest": "“{title}” A/B testinin kazananı belli oldu",
+  "bellEmailChanged": "E-posta gönderilmedi: gönderme izni hatırlatma zamanından sonra değişti",
+  "bellEmailNotAllowed": "E-posta gönderilmedi: profilinizde e-posta gönderme izni yok"
 }

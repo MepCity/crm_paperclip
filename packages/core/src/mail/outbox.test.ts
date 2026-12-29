@@ -74,7 +74,7 @@ async function setup(
     subject: "Hi",
     ...over,
   });
-  async function runNext(guard?: () => void) {
+  async function runNext(guard?: () => undefined) {
     const [job] = await queue.claim({ workerId: "w", limit: 1, leaseMs: 60000 });
     if (!job) throw new Error("no job");
     const c = {
@@ -351,7 +351,10 @@ describe("mail outbox compose", () => {
     const s = await setup();
     const guarded = createMailOutbox(ctx(), {
       ...s.options,
-      recipientGuard: (r) => assertRecipientAllowed(r, ["ok@example.test"]),
+      recipientGuard: (r) => {
+        assertRecipientAllowed(r, ["ok@example.test"]);
+        return undefined;
+      },
     });
     await expect(guarded.compose(s.mail())).rejects.toMatchObject({
       code: "recipient_not_allowed",

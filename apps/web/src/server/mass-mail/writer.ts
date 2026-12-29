@@ -44,10 +44,13 @@ export async function openTemplateWriter(
     template,
     sender,
     owner = ctx,
+    requestedAt,
   }: {
     template: EmailTemplateContent;
     sender: NonNullable<Awaited<ReturnType<typeof senderOf>>>;
     owner?: OrgContext;
+    /** When the work was asked for; null when nobody knows, which sends nothing. */
+    requestedAt: string | null;
   },
 ) {
   const content = { ...template, bodyHtml: await withWayOut(ctx, template.bodyHtml) };
@@ -55,6 +58,7 @@ export async function openTemplateWriter(
     ...(await mailWriteSource.create(ctx)),
     ...(await mailStates.open(ctx)),
     ...mailProvider,
+    requestedAt,
   });
   const attachments = await templateSendAttachments(owner, template.id);
   /** Fills in the record; the answer puts the message into the outbox and gives its id. */

@@ -304,7 +304,8 @@
     "loadingMessage": "Loading message…",
     "actionFailed": "This could not be done. Please try again.",
     "stateOptedOut": "Not sent: unsubscribed",
-    "stateOptedOutHelp": "This person has unsubscribed from e-mails. The message was not sent."
+    "stateOptedOutHelp": "This person has unsubscribed from e-mails. The message was not sent.",
+    "stateSendingChanged": "The permission to send was changed since"
   },
   "calendar": {
     "calendar": "Calendar",
@@ -322,7 +323,11 @@
     "day": "Day",
     "week": "Week",
     "month": "Month",
-    "viewNames": { "day": "day", "week": "week", "month": "month" },
+    "viewNames": {
+      "day": "day",
+      "week": "week",
+      "month": "month"
+    },
     "morning": "AM",
     "afternoon": "PM",
     "today": "Today",

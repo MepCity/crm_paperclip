@@ -61,6 +61,7 @@ async function openBench(orgId: string, run: MacroRun): Promise<Bench> {
             template: email.template,
             sender: email.sender,
             owner: email.owner,
+            requestedAt: run.createdAt,
           })
         : null,
     timeZone: await getOrganizationTimeZone(orgId),

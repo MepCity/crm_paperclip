@@ -150,7 +150,9 @@
     "no_mailbox": "You have no connected mail account",
     "sandbox": "Nothing is sent from a sandbox",
     "refused": "A rule of the module does not allow this value",
-    "error": "An error occurred"
+    "error": "An error occurred",
+    "mail_sending_changed": "The permission to send email was changed after the macro was started",
+    "no_send": "Your profile may not send email from this module"
   },
   "task": {
     "createTitle": "Create Task",

@@ -286,7 +286,7 @@ it("keeps what waits for the test address, and sends nothing left over from a cl
   await set("open");
   expect((await outbox(ctx))[0]).toMatchObject({
     status: "failed",
-    last_error: "mail_sending_closed",
+    last_error: "mail_sending_changed",
   });
   await runAppJobs(ctx);
   expect(left).toEqual([]);
@@ -299,6 +299,7 @@ it("says why to mass email, workflows and reminders", async () => {
   const workflow = () =>
     sendWorkflowMail(ctx, {
       idempotencyKey: crypto.randomUUID(),
+      requestedAt: new Date().toISOString(),
       module: "Leads",
       recordId: null,
       recipients: [ctx.userId],

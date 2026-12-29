@@ -165,6 +165,12 @@ it("keeps planned, sent and stopped apart and shows the result of each record", 
           reason: "something_new",
           record: { id: "8", name: "Iki" },
         },
+        {
+          position: 4,
+          state: "not_sent" as const,
+          reason: "recipient_not_allowed",
+          record: { id: "9", name: "Uc" },
+        },
       ],
       next: null,
     })),
@@ -192,6 +198,7 @@ it("keeps planned, sent and stopped apart and shows the result of each record", 
   results.getByText("Gizli ya da silinmiş kayıt");
   results.getByText("Dışarıda bırakıldı: Abonelikten çıkmış");
   results.getByText("Gönderilemedi: Gönderilmedi");
+  results.getByText("Gönderilemedi: Yalnızca deneme adresine yazılabilir");
 });
 
 it("chooses an organization sender for mass email", async () => {

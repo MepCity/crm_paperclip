@@ -47,6 +47,8 @@ export type WorkflowMail = (
     subject: string;
     body: string;
     templateId?: string;
+    /** When the action came due, which may be long before a worker does it. */
+    requestedAt: string;
   },
 ) => Promise<
   "queued" | "no_mail_account" | "refused" | "default_sender_unavailable" | MailSendingRefusal
@@ -421,6 +423,7 @@ export async function runAction(step: Step): Promise<StepResult> {
           subject: action.subject,
           body: action.body,
           templateId: action.templateId,
+          requestedAt: run.dueAt ?? run.createdAt,
         });
         if (outcome === "queued") return { state: "done", detail: names };
         return {

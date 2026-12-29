@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { AppError, errorText, isAppError } from "../errors";
+import { AppError, type ErrorText, errorText, isAppError } from "../errors";
 import { normalizeMailAddress } from "./service";
 import { type MailParticipant, type MailRepository, mailParticipantSchema } from "./types";
 
@@ -8,9 +8,26 @@ export type MailSending =
   | { mode: "closed" | "open"; testAddress: string | null }
   | { mode: "test"; testAddress: string };
 /** Also the stored reason of a message that was held back. */
-export type MailSendingRefusal = "mail_sending_closed" | "recipient_not_allowed";
+export type MailSendingRefusal =
+  | "mail_sending_closed"
+  | "recipient_not_allowed"
+  /** The permission it was asked for under has ended; there may be another one since. */
+  | "mail_sending_changed";
+/** The setting as one mail finds it. */
+export type MailSendingReading = MailSending & {
+  /** When the mail was asked for, to be stored with it and given again before it is sent. */
+  askedAt: string;
+  /** Asked for before the present permission began. */
+  isStale: boolean;
+};
+/** `at`: when the mail was asked for or came due; now without it, and null when nobody knows. */
+export interface MailAsked {
+  at?: string | null;
+  /** Keeps the setting as it is until the surrounding transaction ends. */
+  hold?: boolean;
+}
 
-const REFUSALS = {
+const REFUSALS: Record<MailSendingRefusal, ErrorText> = {
   mail_sending_closed: errorText(
     "mailSendingClosed",
     "Sending email is switched off. An administrator can switch it on in Settings > Channels > Email > Organization Emails.",
@@ -18,6 +35,10 @@ const REFUSALS = {
   recipient_not_allowed: errorText(
     "mailRecipientNotAllowed",
     "Sending email is in its trial stage: only the allowed test address can be written to, not this recipient.",
+  ),
+  mail_sending_changed: errorText(
+    "mailSendingChangedSince",
+    "The permission to send email was changed after this message was requested, so it was not sent. Send it again if you still want to.",
   ),
 };
 export const mailSendingError = (refusal: MailSendingRefusal) =>
@@ -29,12 +50,23 @@ export const mailSendingRefusal = (error: unknown): MailSendingRefusal | undefin
     ? (error.code as MailSendingRefusal)
     : undefined;
 
-/** Nothing leaves an organization without a stored choice, or a store that knows of none. */
+/**
+ * The setting for one mail. Nothing leaves an organization without a stored choice, or a store
+ * that knows of none.
+ */
 export async function mailSending(
   repository: Pick<MailRepository, "mailSending">,
   organizationId: string,
-): Promise<MailSending> {
-  return (await repository.mailSending?.(organizationId)) ?? { mode: "closed", testAddress: null };
+  asked?: MailAsked,
+): Promise<MailSendingReading> {
+  return (
+    (await repository.mailSending?.(organizationId, asked)) ?? {
+      mode: "closed",
+      testAddress: null,
+      askedAt: new Date().toISOString(),
+      isStale: true,
+    }
+  );
 }
 
 /**
@@ -42,7 +74,7 @@ export async function mailSending(
  * including Cc and Bcc. `limit` narrows it further: the only address this server may write to.
  */
 export function assertSendingAllowed(
-  sending: MailSending,
+  sending: MailSending & { isStale?: boolean },
   recipients: readonly (string | MailParticipant)[],
   limit?: string | null,
 ): void {
@@ -50,6 +82,7 @@ export function assertSendingAllowed(
     throw mailSendingError("mail_sending_closed");
   if (sending.mode === "test") assertRecipientAllowed(recipients, [sending.testAddress]);
   if (typeof limit === "string") assertRecipientAllowed(recipients, [limit]);
+  if (sending.isStale) throw mailSendingError("mail_sending_changed");
 }
 
 /** Refuses unless the list holds one address and every recipient is that address. */

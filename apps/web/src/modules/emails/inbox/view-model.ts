@@ -19,6 +19,7 @@ export const emailSendStates = [
   "organization_sender_forbidden",
   "mail_sending_closed",
   "recipient_not_allowed",
+  "mail_sending_changed",
   "unknown",
 ] as const;
 export type EmailSendState = (typeof emailSendStates)[number];

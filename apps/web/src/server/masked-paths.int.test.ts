@@ -11,7 +11,12 @@ import { mergeToken } from "@crm/core/mail/merge";
 import { maskingSettings, saveMaskingSettings } from "@crm/core/masking";
 import { type MaskingInput, NO_MASKING } from "@crm/core/masking/model";
 import type { Criteria } from "@crm/core/records";
-import { addAccessTestMember, createTestOrganization, installTestApps } from "@crm/core/testing";
+import {
+  addAccessTestMember,
+  createTestOrganization,
+  installTestApps,
+  setTestMailSending,
+} from "@crm/core/testing";
 import { beforeAll, describe, expect, it } from "vitest";
 import { getTransferService } from "@/lib/api/transfer-route";
 import { getApprovals } from "@/lib/approvals";
@@ -581,6 +586,7 @@ it("a mass e-mail has no address for somebody who only sees the mask of it", asy
     });
     return [...(await sortOut(ctx, "Contacts", [contact])).values()];
   };
+  await setTestMailSending(owner.ctx);
   expect(await verdict(denied)).toEqual([{ skip: "no_address" }]);
   // Development writes to one test address alone, which is asked only when there is an address.
   expect(await verdict(trusted)).toEqual([{ skip: "test_only" }]);

@@ -89,7 +89,9 @@
     "sender_choice_disabled": "Yöneticinizin belirlediği göndereni kullanın.",
     "organization_sender_deleted": "Organizasyon e-posta adresi silindi",
     "organization_sender_forbidden": "Oluşturan kişi bu organizasyon e-posta adresinden artık gönderim yapamıyor",
-    "other": "Gönderilmedi"
+    "other": "Gönderilmedi",
+    "mail_sending_changed": "Gönderme izni sonradan değişti",
+    "recipient_not_allowed": "Yalnızca deneme adresine yazılabilir"
   },
   "screen": {
     "title": "{module}: Toplu E-postalar",
@@ -139,7 +141,8 @@
     "template_gone": "Şablon silinmiş ya da oluşturan kişi artık göremiyor",
     "list_gone": "Liste görünümü silinmiş ya da oluşturan kişi artık göremiyor",
     "too_many": "Listede 5.000’den fazla kayıt var",
-    "failed": "Bir hata oluştu; yeniden başlatın"
+    "failed": "Bir hata oluştu; yeniden başlatın",
+    "mail_sending_changed": "Gönderme izni sonradan değişti"
   },
   "results": {
     "record": "Kayıt",

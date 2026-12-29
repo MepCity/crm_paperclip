@@ -1793,7 +1793,9 @@ describe("cadences backend integration", () => {
         deps: makeCadenceDeps(records, {
           outboxOptions: {
             ...outboxOptions,
-            recipientGuard: () => {
+            recipientGuard: (_people, _org, asked) => {
+              // Judged by when the step came due, not by when a worker does it.
+              expect(asked).toEqual({ at: held.nextDueAt });
               throw mailSendingError(refusal);
             },
           },

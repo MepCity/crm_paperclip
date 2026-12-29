@@ -35,6 +35,11 @@ vi.mock("@/lib/records", async (original) => ({
   getRecordService: () => ({ locking: { assertAllowed: async () => {} } }),
 }));
 
+vi.mock("./permission", () => ({
+  maySendMail: async () => true,
+  assertMaySendMail: async () => {},
+}));
+
 import { getSession } from "@crm/core";
 import { errorText, ValidationError } from "@crm/core/errors";
 import { MAX_OUTBOUND_ATTACHMENT_BYTES, MAX_OUTBOUND_RECIPIENTS } from "@crm/core/mail/outbox";
@@ -91,6 +96,12 @@ const link = (body: unknown, id = "message-demo-1") =>
     { params: Promise.resolve({ id }) },
   );
 
+const reading = (mode: "open" | "closed") => ({
+  mode,
+  testAddress: null,
+  askedAt: new Date().toISOString(),
+  isStale: false,
+});
 beforeEach(async () => {
   vi.stubEnv("APP_URL", "http://localhost:3000");
   vi.stubEnv("DATABASE_URL", "postgres://localhost/example");
@@ -100,7 +111,7 @@ beforeEach(async () => {
   state = await createMailState(actor, { includeMessages: true });
   putBody = vi.spyOn(state.repository, "putBody");
   canReadRecord = vi.fn(async () => true);
-  state.repository.mailSending = async () => ({ mode: "open", testAddress: null });
+  state.repository.mailSending = async () => reading("open");
   vi.spyOn(mailStates, "open").mockImplementation(async () => state);
   vi.spyOn(mailWriteSource, "create").mockImplementation(async () => ({
     ...state,
@@ -177,7 +188,7 @@ describe("mail write HTTP routes", () => {
     ).toHaveLength(0);
   });
   it("asks for one message to each recipient when several would share an unsubscribe link", async () => {
-    vi.spyOn(mailProvider, "recipientGuard").mockImplementation(async () => {});
+    vi.spyOn(mailProvider, "recipientGuard").mockResolvedValue(new Date().toISOString());
     const message = {
       ...payload(),
       bodyHtml: '<p><a href="${Unsubscribe.Default}">Leave</a></p>',
@@ -306,7 +317,7 @@ describe("mail write HTTP routes", () => {
     expect((await call()).status).toBe(200);
   });
   it.each([
-    ["closed", async () => ({ mode: "closed" as const, testAddress: null }), 409],
+    ["closed", async () => reading("closed"), 409],
     ["never chosen", async () => undefined, 409],
     ["unreadable", async () => Promise.reject(new Error("database")), 500],
   ])("sends nothing while the permission is %s", async (_name, mailSending, status) => {

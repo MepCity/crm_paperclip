@@ -15,6 +15,7 @@ const REASONS: Record<string, MessageKey> = {
   template_unavailable: "modules.cadences.reasons.template_unavailable",
   recipient_not_allowed: "modules.cadences.reasons.recipient_not_allowed",
   mail_sending_closed: "automation.reason.mail_sending_closed",
+  mail_sending_changed: "automation.reason.mail_sending_changed",
   default_sender_unavailable: "modules.emails.defaultSenderUnavailable",
   no_mail_account: "modules.cadences.reasons.no_mail_account",
   missing_email: "modules.cadences.reasons.missing_email",

@@ -89,7 +89,9 @@
     "sender_choice_disabled": "Use the sender set by your administrator.",
     "organization_sender_deleted": "The organization email address was deleted",
     "organization_sender_forbidden": "Its creator can no longer send from this organization email address",
-    "other": "Not sent"
+    "other": "Not sent",
+    "mail_sending_changed": "The permission to send was changed since",
+    "recipient_not_allowed": "Only the test address may be written to"
   },
   "screen": {
     "title": "{module}: Mass Emails",
@@ -139,7 +141,8 @@
     "template_gone": "The template is gone or no longer visible to its creator",
     "list_gone": "The list view is gone or no longer visible to its creator",
     "too_many": "The list has more than 5,000 records",
-    "failed": "An error occurred; start it again"
+    "failed": "An error occurred; start it again",
+    "mail_sending_changed": "The permission to send was changed since"
   },
   "results": {
     "record": "Record",

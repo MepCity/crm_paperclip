@@ -61,11 +61,13 @@ const stateLabels = {
   organization_sender_forbidden: "modules.emails.stateOrganizationSenderForbidden",
   mail_sending_closed: "modules.emails.stateSendingClosed",
   recipient_not_allowed: "modules.emails.stateRecipientNotAllowed",
+  mail_sending_changed: "modules.emails.stateSendingChanged",
 } as const;
 
 const stateHelp = {
   mail_sending_closed: "serverErrors.messages.mailSendingClosed",
   recipient_not_allowed: "serverErrors.messages.mailRecipientNotAllowed",
+  mail_sending_changed: "serverErrors.messages.mailSendingChangedSince",
   stopped: "modules.emails.stateStoppedHelp",
   opted_out: "modules.emails.stateOptedOutHelp",
   unknown: "modules.emails.stateUnknownHelp",
@@ -404,6 +406,7 @@ export function ConversationView({
           state === "opted_out" ||
           state === "mail_sending_closed" ||
           state === "recipient_not_allowed" ||
+          state === "mail_sending_changed" ||
           state === "sender_address_changed" ||
           state === "sender_choice_disabled" ||
           state === "organization_sender_deleted" ||
