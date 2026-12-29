@@ -1093,6 +1093,7 @@ describe("activity automation", () => {
               status: schema.activitySeries.status,
               rule: schema.activitySeries.rule,
               template: schema.activitySeries.template,
+              updatedAt: schema.activitySeries.updatedAt,
             })
             .from(schema.activitySeries)
             .where(eq(schema.activitySeries.organizationId, ctx.orgId)),
@@ -1103,6 +1104,7 @@ describe("activity automation", () => {
             .orderBy(schema.activityOccurrences.occursAtWall),
         }));
       const kept = await tables();
+      at(new Date(now.getTime() + 60_000).toISOString());
       const own = recordsWith({
         writeObserver: {
           ...activityWriteObserver(ctx, deps),
@@ -1125,11 +1127,11 @@ describe("activity automation", () => {
         () => deleteFromHere(deps, ctx.orgId, own, "Tasks", third),
       ];
       await records.update("Tasks", third, { Description: "Mine" });
-      const now = await titled("Tasks", "Write offer");
+      const current = await titled("Tasks", "Write offer");
       for (const attempt of tries) {
         await expect(attempt()).rejects.toThrow("no approval request");
         expect(await tables()).toEqual(kept);
-        expect(await titled("Tasks", "Write offer")).toEqual(now);
+        expect(await titled("Tasks", "Write offer")).toEqual(current);
       }
     });
 

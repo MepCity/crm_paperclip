@@ -458,6 +458,9 @@ type Found = NonNullable<Awaited<ReturnType<typeof occurrenceOf>>>;
 const seriesRow = ({ organizationId, id }: Pick<Series, "organizationId" | "id">) =>
   sql`organization_id = ${organizationId}::uuid AND id = ${id}::uuid`;
 
+const changedAt = ({ updatedAt }: Series) =>
+  sql`updated_at = ${updatedAt.toISOString()}::timestamptz`;
+
 /** Ends an active series; undone, it is active again. */
 const endOf = (series: Series, now: Date): SeriesStep => ({
   change: sql`UPDATE activity_series SET status = 'ended',
@@ -465,7 +468,8 @@ const endOf = (series: Series, now: Date): SeriesStep => ({
     WHERE ${seriesRow(series)} AND status = 'active'`,
   undo:
     series.status === "active"
-      ? sql`UPDATE activity_series SET status = 'active' WHERE ${seriesRow(series)}
+      ? sql`UPDATE activity_series SET status = 'active', ${changedAt(series)}
+          WHERE ${seriesRow(series)}
           AND status = 'ended'`
       : sql`SELECT 1`,
 });
@@ -769,7 +773,8 @@ export async function applyToUpcoming(
               starts_at_wall = ${start}, updated_at = ${clock(deps).toISOString()}::timestamptz
             WHERE ${sameSeries(series)}`,
         undo: sql`UPDATE activity_series SET template = ${JSON.stringify(series.template)}::jsonb,
-            starts_at_wall = ${series.startsAtWall} WHERE ${seriesRow(series)}`,
+            starts_at_wall = ${series.startsAtWall}, ${changedAt(series)}
+            WHERE ${seriesRow(series)}`,
         must: true,
       },
     ]);
