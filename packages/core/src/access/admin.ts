@@ -52,7 +52,7 @@ import {
   loadAccessState,
   withinOwnRights,
 } from "./rank";
-import { roleReferenced } from "./role-usage";
+import { copyRoleShares, roleReferenced } from "./role-usage";
 import { bumpAccessVersion } from "./seed";
 import { loadPeople, loadTerritories } from "./store";
 import {
@@ -854,6 +854,7 @@ export async function deleteRole(
         ),
       );
     for (const kind of ["role", "role_and_subordinates"] as const) {
+    await copyRoleShares(tx, ctx.orgId, row.id, transferRoleId);
       // Re-point group members, dropping the ones that would duplicate an existing member.
       const old = await tx
         .select()
