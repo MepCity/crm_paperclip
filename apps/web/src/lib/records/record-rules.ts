@@ -28,7 +28,7 @@ export function ruleMessages(
     rules,
     { id: "", fields: after },
     before && { id: "", fields: before },
-    { userId, timeZone, ...(fiscalYear ? { fiscalYear } : {}), now: new Date() },
+    { userId, timeZone, ...(fiscalYear ? { fiscalYear } : {}), now: new Date(), stored: true },
     new Map(metadata.fields.map((field) => [field.apiName, field])),
   ))
     messages[field] = messages[field] ? `${messages[field]} ${message}` : message;
@@ -47,7 +47,7 @@ export function recordLayoutState(
   return layoutState(
     metadata.layoutRules,
     { id: "", fields: values },
-    { userId, timeZone, ...(fiscalYear ? { fiscalYear } : {}), now: new Date() },
+    { userId, timeZone, ...(fiscalYear ? { fiscalYear } : {}), now: new Date(), stored: true },
     new Map(metadata.fields.map((field) => [field.apiName, field])),
   );
 }

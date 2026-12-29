@@ -10,6 +10,7 @@ import {
 } from "../../format";
 import { compareText, containsText, foldCase, hasWordStart, sameText, searchKey } from "../../text";
 import { isAllDayValue, storedInstant } from "../activities";
+import { isCheckbox, storedValue } from "../checkboxes";
 import { commentsText, isCommentList } from "../comments";
 import type {
   Comparator,
@@ -202,6 +203,8 @@ export interface CriteriaRuntime {
   timeZone?: string;
   /** Decides the fiscal years and quarters; the calendar year when omitted. */
   fiscalYear?: FiscalYearSettings | undefined;
+  /** The records are compared as they are stored: a checkbox without a value is an unticked one. */
+  stored?: true;
 }
 
 type Bounds = readonly [number, number] | null;
@@ -709,6 +712,15 @@ export function matches(
   }
   if (definition && isMultiLookup(definition))
     return matchesLinks(record, criteria, runtime, definition);
+  if (
+    runtime.stored &&
+    definition &&
+    isCheckbox(definition) &&
+    record.fields[criteria.field] == null
+  )
+    return criteria.comparator === "equal"
+      ? criteria.value === false
+      : criteria.comparator === "is_not_empty";
   const raw = plainText(fields.get(criteria.field), record.fields[criteria.field]);
   if (isChoiceList(fields.get(criteria.field))) {
     const chosen = Array.isArray(raw) ? raw : [];
@@ -957,7 +969,8 @@ function sortKeys(
     return value;
   };
   return (record) =>
-    nameKey?.(sort.field, record) || normalize(plainText(field, record.fields[sort.field]));
+    nameKey?.(sort.field, record) ||
+    normalize(plainText(field, storedValue(field, record.fields[sort.field])));
 }
 /** Records without a value come last in both directions. */
 function compareKeys(left: SortKey, right: SortKey, direction: number): number {

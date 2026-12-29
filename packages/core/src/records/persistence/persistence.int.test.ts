@@ -344,6 +344,39 @@ describe("restart", () => {
     ).not.toContain("Account_Name");
   });
 
+  it("reads a stored empty checkbox as unticked and stores it with the next save only", async () => {
+    install(false);
+    const ctx = context();
+    const { id } = await service(ctx).create("Leads", lead("Old"));
+    const box = async () =>
+      (
+        await admin.query(
+          `select data->'fields'->'Email_Opt_Out' as value, xmin::text from record_store_entries
+            where organization_id = $1 and module = 'Leads' and entry_key = $2 and kind = 'record'`,
+          [ctx.orgId, id],
+        )
+      ).rows[0];
+    expect((await box()).value).toBe(false);
+    await admin.query(
+      `update record_store_entries set data = jsonb_set(data, '{fields,Email_Opt_Out}', 'null')
+        where organization_id = $1 and module = 'Leads' and entry_key = $2 and kind = 'record'`,
+      [ctx.orgId, id],
+    );
+    const before = await box();
+    restart();
+    const filters = { field: "Email_Opt_Out", comparator: "equal", value: false } as const;
+    expect(await service(ctx).count("Leads", { viewId: "all-leads", filters })).toBe(1);
+    await service(ctx).create("Leads", lead("Another"));
+    expect(await box()).toEqual(before);
+    await service(ctx).update("Leads", id, { City: "A" });
+    expect((await box()).value).toBe(false);
+    const { events } = await createFixtureRecordHistoryService(ctx).list("Leads", id, {
+      perPage: 25,
+    });
+    expect(events).toHaveLength(2);
+    expect(JSON.stringify(events)).not.toContain("Email_Opt_Out");
+  });
+
   it("starts empty without the synthetic records", async () => {
     install(false);
     const ctx = context();

@@ -198,7 +198,12 @@ export function ruleScore(
   fields: Fields,
   signals: SignalCounts | undefined,
 ): ScoreParts {
-  const runtime = { userId: "", now: new Date(0), timeZone: rule.timeZone };
+  const runtime = {
+    userId: "",
+    now: new Date(0),
+    timeZone: rule.timeZone,
+    stored: true,
+  } as const;
   let positive = 0;
   let negative = 0;
   for (const { tree, points } of fieldRulesOf(rule)) {

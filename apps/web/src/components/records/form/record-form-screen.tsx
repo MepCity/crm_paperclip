@@ -597,7 +597,7 @@ function LoadedRecordForm({
                 ]),
               ),
             },
-            { userId: currentUserId, now: new Date(), timeZone: orgFormat.timeZone },
+            { userId: currentUserId, now: new Date(), timeZone: orgFormat.timeZone, stored: true },
             byName,
           ),
           fields,

@@ -81,7 +81,7 @@ export function useWizardForm(
   const reader: WizardReader = {
     mode,
     profileId: use.profileId,
-    runtime: { ...form.runtime, now: now.current },
+    runtime: { ...form.runtime, now: now.current, stored: true },
     fields: byName,
     companions,
     base: stored ?? {},

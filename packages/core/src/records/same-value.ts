@@ -7,6 +7,9 @@ export function canonicalJson(value: unknown): string {
   );
 }
 
+/** The same for two stored values of a field; only a checkbox holds `false`, or nothing for it. */
+export const sameStored = (a: unknown, b: unknown): boolean => sameValue(a ?? false, b ?? false);
+
 export function sameValue(a: unknown, b: unknown): boolean {
   return a === b || canonicalJson(a) === canonicalJson(b);
 }

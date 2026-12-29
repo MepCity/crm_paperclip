@@ -907,7 +907,7 @@ describe("interim fixture policies (not reference parity)", () => {
     const records = ["100", "99", "1000"].map((id) => ({ id, fields: { id } })) as RecordData[];
     expect(sortById(records).map((record) => record.id)).toEqual(["99", "100", "1000"]);
   });
-  it("sorts booleans, numbers and module references by value and leaves empty values last", async () => {
+  it("sorts booleans, numbers and module references by value, empty ones last and boxes nobody ticked as unticked", async () => {
     const service = make();
     const marker = randomUUID().slice(0, 20);
     const a = await service.create(
@@ -929,6 +929,7 @@ describe("interim fixture policies (not reference parity)", () => {
       }),
     );
     const c = await service.create("Leads", input({ Company: marker }));
+    const unticked = [b.id, c.id].sort();
     for (const field of ["Email_Opt_Out", "Connected_To__s", "Annual_Revenue"]) {
       for (const order of ["asc", "desc"] as const)
         expect(
@@ -941,7 +942,15 @@ describe("interim fixture policies (not reference parity)", () => {
               sort: { field, order },
             })
           ).records.map((record) => record.id),
-        ).toEqual(order === "asc" ? [b.id, a.id, c.id] : [a.id, b.id, c.id]);
+        ).toEqual(
+          field === "Email_Opt_Out"
+            ? order === "asc"
+              ? [...unticked.toReversed(), a.id]
+              : [a.id, ...unticked.toReversed()]
+            : order === "asc"
+              ? [b.id, a.id, c.id]
+              : [a.id, b.id, c.id],
+        );
     }
     const dateRows = await service.list("Leads", {
       viewId: "all-leads",

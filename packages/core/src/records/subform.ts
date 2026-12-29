@@ -1,3 +1,4 @@
+import { storedValue } from "./checkboxes";
 import type {
   FieldDataType,
   FieldDefinition,
@@ -147,10 +148,11 @@ export const isBlankRow = (row: SubformRow): boolean =>
 export function shownRows(field: FieldDefinition, value: FieldValue | undefined): SubformRow[] {
   const { subform } = field;
   if (!subform) return [];
-  const names = subform.columns.map((column) => column.apiName);
   const shown = (id: string | undefined, row: SubformRow | undefined, given = {}): SubformRow => ({
     ...(id === undefined ? {} : { id }),
-    ...Object.fromEntries(names.map((name) => [name, row?.[name] ?? null])),
+    ...Object.fromEntries(
+      subform.columns.map((column) => [column.apiName, storedValue(column, row?.[column.apiName])]),
+    ),
     ...given,
   });
   const stored = subformRows(value);

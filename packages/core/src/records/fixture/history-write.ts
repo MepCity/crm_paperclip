@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { LAST_ACTIVITY_TIME } from "../../activity-automation/record-activity";
+import { storedValue } from "../checkboxes";
 import { isCommentList, recordComments } from "../comments";
 import type {
   FieldDefinition,
@@ -74,8 +75,8 @@ export function historyChanges(
 ): HistoryChange[] {
   return bundle.metadata.fields.flatMap((field): HistoryChange[] => {
     if (audit.has(field.apiName)) return [];
-    const old = before.fields[field.apiName] ?? null;
-    const next = after.fields[field.apiName] ?? null;
+    const old = storedValue(field, before.fields[field.apiName]);
+    const next = storedValue(field, after.fields[field.apiName]);
     if (sameValue(comparable(old), comparable(next))) return [];
     if (field.subform) {
       const rows = rowChanges(field, old, next, (a, b) => sameValue(comparable(a), comparable(b)));

@@ -46,7 +46,7 @@ export function tester(criteria: RuleCriteria | null, fields: Fields, now: Date,
   const tree = criteriaTree(criteria);
   if (!tree) return () => true;
   const usable = namesIn(tree).every((name) => isStored(fields.get(name)));
-  const runtime = { userId: "", now, timeZone };
+  const runtime = { userId: "", now, timeZone, stored: true } as const;
   return (record: RecordData) => usable && matches(record, tree, runtime, fields);
 }
 

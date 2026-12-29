@@ -56,6 +56,7 @@ function writeKey(field: Compared, given: FieldValue | undefined, rowCell = fals
   const { apiName, dataType } = field;
   const set = unordered.has(dataType) || setFields.has(apiName);
   const key = (value: FieldValue | undefined): unknown => {
+    if (value == null && dataType === "boolean") return false;
     if (value == null || value === "" || (Array.isArray(value) && !value.length)) return null;
     if (set && Array.isArray(value)) {
       const items = value.map((item: JsonValue) =>

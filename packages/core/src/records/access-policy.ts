@@ -19,7 +19,7 @@ import type { Criteria, FieldValue, SortSpec } from "./contract";
 import { listedAccess } from "./deal-team";
 import { PROCESSING_STOPPED } from "./restrictions";
 import type { Dependencies } from "./rollup";
-import { sameValue } from "./same-value";
+import { sameStored } from "./same-value";
 import { isTerritoryModule, territoryFieldOf } from "./territories";
 
 export type AdminKey =
@@ -410,7 +410,7 @@ export function createRecordAccessChecker(
       const readOnly = checker.readOnlyFields(module);
       for (const [name, value] of Object.entries(input)) {
         if (hidden.has(name)) throw new ForbiddenError(undefined, "field_forbidden");
-        if (readOnly.has(name) && !sameValue(value ?? null, stored?.[name] ?? null))
+        if (readOnly.has(name) && !(stored ? sameStored(value, stored[name]) : value == null))
           throw new ForbiddenError(undefined, "field_forbidden");
       }
     },

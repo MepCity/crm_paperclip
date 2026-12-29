@@ -1,5 +1,6 @@
 import { errorText, NotFoundError, ValidationError } from "../errors";
 import { findsText } from "../text";
+import { storedValue } from "./checkboxes";
 import type { Criteria, FieldDefinition, FieldValue, RecordData, SortSpec } from "./contract";
 import { isJsonObject } from "./json";
 import { isMadeModule } from "./made-modules";
@@ -228,12 +229,12 @@ function sanitize(
 function filterView(
   source: PortalSelectSource,
   record: RecordData,
-  columns: readonly string[],
+  columns: ReadonlyMap<string, FieldDefinition>,
   bindings: Bindings,
 ): RecordData {
   const fields: Record<string, FieldValue> = { id: record.id };
-  for (const column of columns) {
-    const value = record.fields[column] ?? null;
+  for (const [column, definition] of columns) {
+    const value = storedValue(definition, record.fields[column]);
     if (isJsonObject(value) && typeof value.module === "string" && typeof value.id === "string") {
       const target = source.get(value.module, value.id);
       fields[column] =
@@ -289,7 +290,7 @@ export function evaluatePortalSelect(
       )
         continue;
     }
-    const view = filterView(source, record, [...projected.keys()], bindings);
+    const view = filterView(source, record, projected, bindings);
     if (query.filters && !source.matches(view, query.filters, projected)) continue;
     if (needle) {
       const hit = (query.search?.fields ?? []).some((name) => {
@@ -309,8 +310,13 @@ export function evaluatePortalSelect(
     records: page.map((view) => {
       const record = source.get(query.module, view.id) as RecordData;
       const fields: Record<string, PortalFieldValue> = {};
-      for (const [name] of projected)
-        fields[name] = sanitize(source, query, bindings, record.fields[name] ?? null);
+      for (const [name, definition] of projected)
+        fields[name] = sanitize(
+          source,
+          query,
+          bindings,
+          storedValue(definition, record.fields[name]),
+        );
       return { id: view.id, fields };
     }),
     page: query.page,

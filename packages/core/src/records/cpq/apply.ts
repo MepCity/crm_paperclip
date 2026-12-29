@@ -3,7 +3,7 @@ import type { FieldDefinition, FieldValue, RecordData } from "../contract";
 import { Decimal } from "../decimal";
 import { type CriteriaRuntime, matches } from "../fixture/query";
 import type { LineItemInput } from "../line-items";
-import { sameValue } from "../same-value";
+import { sameStored } from "../same-value";
 import {
   type CpqRule,
   documentCriteriaFields,
@@ -54,7 +54,7 @@ function fits(
   if (!criteria) return true;
   if (criteria.rows.some(({ field }) => !fields.has(field))) return false;
   const record: RecordData = { id: "", fields: values };
-  return matches(record, criteriaFromPattern(criteria), runtime, fields);
+  return matches(record, criteriaFromPattern(criteria), { ...runtime, stored: true }, fields);
 }
 
 /** Answers the conditions of rules for one document and its lines. */
@@ -125,7 +125,7 @@ export function documentChanged(
 ): boolean {
   if (!previous) return false;
   const asked = new Set(rules.flatMap(({ criteria }) => criteria?.rows.map((r) => r.field) ?? []));
-  return [...asked].some((name) => !sameValue(document[name] ?? null, previous[name] ?? null));
+  return [...asked].some((name) => !sameStored(document[name], previous[name]));
 }
 
 export const lineProduct = (line: StoredLine): string | null => {

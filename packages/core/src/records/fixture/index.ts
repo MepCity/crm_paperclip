@@ -83,6 +83,7 @@ import {
 } from "../booking";
 import { formulasOf, withFormulas } from "../calculated";
 import { validateCampaignFilter } from "../campaigns";
+import { checkboxNames, newCheckboxes, withCheckboxes } from "../checkboxes";
 import { isCommentList } from "../comments";
 import type {
   ActorRef,
@@ -2336,7 +2337,8 @@ export function createFixtureRecordService(
             },
           }
         : publicRecord;
-    const computed = bundle.readRecord?.(activeRecord, now, readSettings()) ?? activeRecord;
+    const told = withStoredCheckboxes(module, activeRecord);
+    const computed = bundle.readRecord?.(told, now, readSettings()) ?? told;
     const resolved = resolveRecordReferences(
       bundle.metadata.fields.some((field) => field.apiName === "Tag")
         ? projectTags(moduleStore(module), computed)
@@ -2402,6 +2404,7 @@ export function createFixtureRecordService(
     const viewer = masked ? reader : undefined;
     const times = { now: now.toISOString(), today: zonedDay(now, orgTimeZone) };
     const runtime = { userId: ctx.userId, now, timeZone: orgTimeZone, fiscalYear };
+    const asStored = { ...runtime, stored: true } as const;
     for (const field of summed) {
       const { rollup } = field;
       if (!rollup || skip?.has(field.apiName)) continue;
@@ -2410,7 +2413,7 @@ export function createFixtureRecordService(
       const children: RecordData["fields"][] = [];
       if (rollup.subform) {
         for (const row of subformRows(record.fields[rollup.field]))
-          if (!criteria || matches({ id: record.id, fields: row }, criteria, runtime, known))
+          if (!criteria || matches({ id: record.id, fields: row }, criteria, asStored, known))
             children.push(row);
         fields[field.apiName] = rollupValue(field, children, record.fields, times);
         continue;
@@ -2462,6 +2465,20 @@ export function createFixtureRecordService(
       clock(),
       true,
     );
+  // An empty value in a history was not recorded, or is kept from this reader.
+  const storedCheckboxes = (module: string): { stored?: true } =>
+    isPicklistHistoryModule(module) ? {} : { stored: true };
+  /** The checkboxes of a module, which hold false where nothing is stored. */
+  const checkboxesOf = (module: string): readonly string[] =>
+    isPicklistHistoryModule(module) ? [] : checkboxNames(bundleFor(module).metadata.fields);
+  const withStoredCheckboxes = (module: string, record: RecordData): RecordData => {
+    const fields = withCheckboxes(record.fields, checkboxesOf(module));
+    return fields === record.fields ? record : { ...record, fields };
+  };
+  /** Whoever saves a record leaves no checkbox empty in it, also one that was before. */
+  const settleCheckboxes = (bundle: EffectiveBundle, fields: Record<string, FieldValue>) => {
+    for (const name of checkboxNames(bundle.metadata.fields)) fields[name] ??= false;
+  };
   /** Records from before the second currency are amounts in the home currency. */
   const currencyBefore = (bundle: EffectiveBundle): Record<string, FieldValue> =>
     bundle.metadata.fields.some((field) => field.apiName === CURRENCY_FIELD && !field.custom)
@@ -2842,10 +2859,17 @@ export function createFixtureRecordService(
   const observedAtomic = async <T>(
     operation: FixtureHistoryOperation,
     write: () => T,
-    observed: (result: T) => readonly ObservedWrite[],
+    writesOf: (result: T) => readonly ObservedWrite[],
     writeOptions?: RecordWriteOptions,
     moved: () => RecordMoves = () => ({ deleted: [], restored: [] }),
   ): Promise<T> => {
+    // Whoever hears of a write gets the record as it is read; nothing stored is no change to false.
+    const observed = (result: T): readonly ObservedWrite[] =>
+      writesOf(result).map((one) => ({
+        ...one,
+        record: withStoredCheckboxes(one.module, one.record),
+        previous: one.previous && withStoredCheckboxes(one.module, one.previous),
+      }));
     const once = (companion?: CompanionStore<T>) =>
       observedWrite(operation, write, observed, writeOptions, moved, companion);
     try {
@@ -3025,8 +3049,8 @@ export function createFixtureRecordService(
     ...(conversion ? { conversion } : {}),
     module,
     kind,
-    record: copy(withScores(module, record)),
-    previous: previous && withScores(module, previous, true),
+    record: copy(withScores(module, withStoredCheckboxes(module, record))),
+    previous: previous && withScores(module, withStoredCheckboxes(module, previous), true),
     ...(merged ? { merged } : {}),
     ...(options?.transition && takesTransition(module, record.id)
       ? { transition: options.transition.event }
@@ -3481,6 +3505,9 @@ export function createFixtureRecordService(
       // Reading a record as a whole costs far more than comparing what is stored as it is shown.
       const plain = plainFields(relation.module);
       const asStored = row.criteria.every(({ field }) => plain.has(field));
+      const runtime = asStored
+        ? { ...runtimeCtx, ...storedCheckboxes(relation.module) }
+        : runtimeCtx;
       const parents = new Set<string>();
       for (const child of moduleStore(relation.module).records.values()) {
         const parentIds = links.flatMap((field) => relatedParentIds(module, child.fields[field]));
@@ -3497,7 +3524,7 @@ export function createFixtureRecordService(
         if (row.criteria.length) {
           if (parentIds.every((id) => parents.has(id))) continue;
           const resolved = asStored ? child : resolveRead(relation.module, child, now);
-          if (!row.criteria.every((c) => matches(resolved, c, runtimeCtx, childFields))) continue;
+          if (!row.criteria.every((c) => matches(resolved, c, runtime, childFields))) continue;
         }
         for (const id of parentIds) parents.add(id);
       }
@@ -3560,6 +3587,7 @@ export function createFixtureRecordService(
       ...Object.fromEntries(bundle.added.map((field) => [field.apiName, null])),
       ...currencyBefore(bundle),
     };
+    const checkboxes = checkboxesOf(module).filter((name) => part.names.has(name));
     const skip = reader?.hiddenFields(module);
     const calculation = { now: now.getTime(), timeZone: orgTimeZone, ...(skip ? { skip } : {}) };
     const legible = legibleIn(module);
@@ -3569,6 +3597,7 @@ export function createFixtureRecordService(
       for (const name of part.names)
         if (Object.hasOwn(stored, name)) fields[name] = stored[name] as FieldValue;
         else if (Object.hasOwn(missing, name)) fields[name] = missing[name] as FieldValue;
+      for (const name of checkboxes) fields[name] ??= false;
       let record: RecordData = { id, fields };
       if (part.tags) record = projectTags(tagged, record);
       if (links.length)
@@ -3806,6 +3835,7 @@ export function createFixtureRecordService(
     ];
     const activities = query.activityFilter ? linkedActivities(module, now, acc) : undefined;
     const runtimeCtx = { userId: ctx.userId, now, timeZone, fiscalYear };
+    const storedCtx = { ...runtimeCtx, ...storedCheckboxes(module) };
     const hiddenFields = acc?.hiddenFields(module);
     // A search that found records by a hidden value would tell what the value is.
     const searched = listSearchMatcher(
@@ -3848,8 +3878,8 @@ export function createFixtureRecordService(
     const ofView = splitCriteria(viewFilter, plain, fieldMap);
     const ofQuery = splitCriteria(query.filters, plain, fieldMap);
     const shownFilters = [ofView.shown, ofQuery.shown].filter((criteria) => criteria !== undefined);
-    const fits = (record: RecordData, criteria: Criteria | undefined) =>
-      !criteria || matches(record, criteria, runtimeCtx, fieldMap);
+    const fits = (record: RecordData, criteria: Criteria | undefined, runtime = runtimeCtx) =>
+      !criteria || matches(record, criteria, runtime, fieldMap);
     /** Everything that is known without reading the record, which costs far more. */
     const fitsStored = (stored: RecordData) =>
       !(
@@ -3872,8 +3902,8 @@ export function createFixtureRecordService(
         (found && !found(legible(stored))) ||
         ((systemFilters || relatedRows.length > 0) &&
           options?.canReadRecord?.(module, stored.id) === false) ||
-        !fits(stored, ofView.stored) ||
-        !fits(stored, ofQuery.stored) ||
+        !fits(stored, ofView.stored, storedCtx) ||
+        !fits(stored, ofQuery.stored, storedCtx) ||
         (campaignMembers && !campaignMembers.has(stored.id)) ||
         (query.activityFilter &&
           !matchesActivityFilter(
@@ -4497,7 +4527,7 @@ export function createFixtureRecordService(
     // A module without a lock, such as Calls, answers without the field.
     if (!Object.hasOwn(record.fields, LOCK_FIELD)) return record;
     const locked = state.modules.get(module)?.records.get(record.id)?.fields[LOCK_FIELD];
-    return locked === undefined || locked === record.fields[LOCK_FIELD]
+    return locked == null || locked === record.fields[LOCK_FIELD]
       ? record
       : { ...record, fields: { ...record.fields, [LOCK_FIELD]: locked } };
   };
@@ -4751,6 +4781,7 @@ export function createFixtureRecordService(
           settleCurrency(bundle, fields, record.fields);
           settleChoices(module, fields, record.fields, input);
           bundle.applyRules?.(fields, input, copy(record.fields), hookContext);
+          settleCheckboxes(bundle, fields);
           fields[bundle.displayNameField] = bundle.fullName(fields);
           assertRules(module, { id: record.id, fields }, record);
           overrides.set(record.id, fields);
@@ -4854,9 +4885,10 @@ export function createFixtureRecordService(
     const bundle = bundleFor(module);
     const moduleState = moduleStore(module);
     const id = String(moduleState.nextId++);
-    const fields: Record<string, FieldValue> = Object.fromEntries(
-      bundle.metadata.fields.map((field) => [field.apiName, null]),
-    );
+    const fields: Record<string, FieldValue> = {
+      ...Object.fromEntries(bundle.metadata.fields.map((field) => [field.apiName, null])),
+      ...newCheckboxes(bundle.metadata.fields),
+    };
     const stamp = clock().toISOString();
     Object.assign(fields, normalized, bundle.createDefaults(stamp, normalized), {
       id,
@@ -4891,6 +4923,7 @@ export function createFixtureRecordService(
       bundle.applyRules?.(fields, normalized, undefined, context);
     }
     assertNoteParentVisible(module, fields);
+    settleCheckboxes(bundle, fields);
     fields[bundle.displayNameField] = bundle.fullName(fields);
     const record = { id, fields };
     if (options?.assignment) placeOwner(module, record, options.assignment, members);
@@ -5057,6 +5090,7 @@ export function createFixtureRecordService(
         bundle.applyRules?.(fields, normalized, copy(master.fields), hookContext);
         if (bundle.metadata.fields.some((field) => field.apiName === "Email_Opt_Out"))
           keepOptOut(fields, group);
+        settleCheckboxes(bundle, fields);
         fields[bundle.displayNameField] = bundle.fullName(fields);
         const removed = new Set(ids);
         for (const { apiName } of bundle.metadata.fields.filter(isMultiLookup))
@@ -5517,6 +5551,7 @@ export function createFixtureRecordService(
             fields[bundle.displayNameField] = bundle.fullName(fields);
             if (sameValue(fields, existing.fields)) record = existing;
             else {
+              settleCheckboxes(bundle, fields);
               assertUniqueOverrides(
                 bundle.metadata.fields,
                 moduleState.records,
@@ -7409,6 +7444,7 @@ export function createFixtureRecordService(
           } else {
             bundle.applyRules?.(fields, written, copy(record.fields), hookContext);
           }
+          settleCheckboxes(bundle, fields);
           fields[bundle.displayNameField] = bundle.fullName(fields);
           const updated = { id, fields };
           if (options?.assignment && fields.Owner !== record.fields.Owner)

@@ -196,7 +196,14 @@ async function readSales(
   );
 
   const history = fixtureHistoryStore(store.history);
-  const runtime = { userId: "", now, timeZone: clock.timeZone, fiscalYear: clock.fiscalYear };
+  // The history of a record is followed on what is stored.
+  const runtime = {
+    userId: "",
+    now,
+    timeZone: clock.timeZone,
+    fiscalYear: clock.fiscalYear,
+    stored: true,
+  } as const;
   const key = JSON.stringify([event.when, criteria]);
   const last = plan.endedOn ?? plan.to;
   const momentOf = (row: RecordData): string | null => {

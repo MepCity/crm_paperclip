@@ -2,7 +2,7 @@ import { criteriaTree } from "../../automation/model";
 import { DEFAULT_ORGANIZATION_TIME_ZONE } from "../../format";
 import type { Criteria, FieldDefinition, FieldValue, RecordData } from "../contract";
 import { isJsonObject } from "../json";
-import { sameValue } from "../same-value";
+import { sameStored } from "../same-value";
 import { isStored } from "../scoring";
 import {
   childrenOf,
@@ -175,7 +175,7 @@ export function territoryEngine(
     if (!known) {
       const byName = new Map(fields.map((field) => [field.apiName, field]));
       // Rules depend on stored values only, so an assignment changes when its record does.
-      const runtime = { userId: "", now: new Date(0), timeZone };
+      const runtime = { userId: "", now: new Date(0), timeZone, stored: true } as const;
       known = new Map(
         [...state.territories.values()].map((territory): [string, Test | null] => {
           const tree = criteriaTree(territory.rules[module]);
@@ -389,10 +389,7 @@ export function territoryEngine(
           if (
             record &&
             was !== record &&
-            (!was ||
-              read.some(
-                (name) => !sameValue(was.fields[name] ?? null, record.fields[name] ?? null),
-              ))
+            (!was || read.some((name) => !sameStored(was.fields[name], record.fields[name])))
           )
             targets.add(id);
         }

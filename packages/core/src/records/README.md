@@ -276,10 +276,13 @@ not evidence of reference CRM behavior and must not determine screen parity.
   `floor((now − field) / 86_400_000) <= offset`. A null or unparseable field does
   not match. Open question 13 in `research/specs/list-views.md`.
 - Create sets read-only `Converted__s` and `Locked__s` to false so a new lead is
-  unconverted and unlocked. Callers cannot write those flags, and null would not
-  match `equal false`. What sets the flags in the reference CRM is open question 16
-  in `research/specs/list-views.md`. `Email_Opt_Out` stays null unless the caller
-  sends it.
+  unconverted and unlocked. Callers cannot write those flags. What sets the flags in
+  the reference CRM is open question 16 in `research/specs/list-views.md`.
+- A checkbox is never empty (`checkboxes.ts`). Create stores its default, or false;
+  an explicit null in a create or update means unticked and stores false. Older rows
+  may still hold nothing there: they are read and compared as false without being
+  rewritten, and the next save of the record stores it. That is no change for the
+  history or the rules. Calculated checkboxes and history modules keep null.
 - Search trims input; blank means no restriction. Otherwise it matches a
   substring without regard to case or accents (`searchKey`) in Full_Name, Company,
   Email or Phone. It combines with view criteria and filters using `and`.

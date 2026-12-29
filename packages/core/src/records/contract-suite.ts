@@ -1023,7 +1023,8 @@ export function describeRecordServiceContract(
           field: panelFilters.booleanField,
           comparator: "equal",
           value: false,
-          indexes: [1],
+          // A checkbox is never empty: the record without a value is unticked.
+          indexes: [1, 2],
         },
         {
           label: "owner is",
@@ -1041,14 +1042,17 @@ export function describeRecordServiceContract(
         },
       );
       for (const field of panelFilters.emptyCheckFields)
-        for (const comparator of ["is_empty", "is_not_empty"] as const)
+        for (const comparator of ["is_empty", "is_not_empty"] as const) {
+          const empty = field === panelFilters.booleanField ? [] : [2];
           panelCases.push({
             label: `${field} ${comparator}`,
             field,
             comparator,
             value: null,
-            indexes: comparator === "is_empty" ? [2] : [0, 1, 3],
+            indexes:
+              comparator === "is_empty" ? empty : [0, 1, 2, 3].filter((i) => !empty.includes(i)),
           });
+        }
     }
 
     const assertPanelSet = async (

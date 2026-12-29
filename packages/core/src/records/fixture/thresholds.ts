@@ -98,7 +98,7 @@ function fits(
   return (
     tree !== null &&
     names(tree).every((name) => isStored(fields.get(name))) &&
-    matches(record, tree, { userId: "", now, timeZone, fiscalYear }, fields)
+    matches(record, tree, { userId: "", now, timeZone, fiscalYear, stored: true }, fields)
   );
 }
 
