@@ -162,7 +162,7 @@ the code started from, for each widget and each script, by one rule:
   lacks is treated as without it. `null` in its place writes over whatever is there.
 - A field the code never read is written as it is.
 - What the server works out (numbers of rows, totals, formulas) is nobody's change. The amount and the
-  percentage of a discount are one value.
+  percentage of a discount are one value. Where only one of them was read, that one is compared.
 
 Two updates at once of one record are sent one after the other. Neither knows what the other did, so
 different rows are both kept, and one row changed by both is refused the second time. What is read

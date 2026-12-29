@@ -105,6 +105,18 @@ export function sameDiscount(a: RecordInput, b: RecordInput): boolean {
   );
 }
 
+/**
+ * Whether a discount is still what an editor saw. Of one who saw one half only, that half counts:
+ * the other one is not taken from the present record, as that would hide a change of the mode.
+ */
+export function sameSeenDiscount(current: RecordInput, seen: RecordInput): boolean {
+  const same = (name: (typeof DISCOUNT_FIELDS)[number], none: number | null) =>
+    !Object.hasOwn(seen, name) || sameValue(current[name] ?? none, seen[name] ?? none);
+  return DISCOUNT_FIELDS.every((name) => Object.hasOwn(seen, name))
+    ? sameDiscount(current, seen)
+    : same("Discount", 0) && same("Discount_Percentage", null);
+}
+
 const lineColumns = [
   ["Product_Name", "lookup"],
   ["Description", "text"],

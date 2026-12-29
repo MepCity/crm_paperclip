@@ -171,6 +171,34 @@ describe.each(Object.keys(ways))("a record changed by somebody else, for a %s", 
       expect(await discount()).toEqual([5, null, 295]);
     });
 
+    it("compares the half of a discount that was read", async () => {
+      const discount = async () => {
+        const { Discount, Discount_Percentage } = (await others.get(module, id)).fields;
+        return [Discount, Discount_Percentage ?? null];
+      };
+      const find = (field: string) => ask("search", module, { fields: [field] });
+      const set = (values: object) => refused(ask("update", module, id, values));
+      // Read half, its change by somebody else, what the code writes, what stays.
+      for (const [half, theirs, mine, stays] of [
+        ["Discount", { Discount_Percentage: 10 }, { Discount: 5 }, [30, 10]],
+        ["Discount", { Discount: 35 }, { Discount_Percentage: 20 }, [35, null]],
+        ["Discount_Percentage", { Discount_Percentage: 10 }, { Discount: 5 }, [30, 10]],
+        ["Discount_Percentage", { Discount_Percentage: 10 }, { Discount_Percentage: 20 }, [30, 10]],
+      ] as const) {
+        ctx = context(randomUUID(), "me");
+        ask = ways[way]?.(ctx) as Ask;
+        others = createFixtureRecordService({ ...ctx, userId: "peer" });
+        ({ id, line } = await makeDocument(others, module, [3]));
+        await others.update(module, id, { Discount: 15 });
+        await find(half);
+        await others.update(module, id, theirs);
+        expect([half, mine, await set(mine)]).toEqual([half, mine, "record_changed"]);
+        expect(await discount()).toEqual(stays);
+        await find(half);
+        expect(await set(mine)).toBeUndefined();
+      }
+    });
+
     it("is reported for lines made anew, until the code says what it saw", async () => {
       await open(1, 1);
       await theirs(0, 5);

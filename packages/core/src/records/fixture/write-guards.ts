@@ -12,6 +12,7 @@ import {
   holdsRows,
   mergeWriteRows,
   sameDiscount,
+  sameSeenDiscount,
   sameWriteValue,
   withAmountDiscount,
 } from "../write-conflict";
@@ -129,7 +130,7 @@ export function guardedWrite(
     DISCOUNT_FIELDS.some(saw);
   if (discount) {
     if (
-      !sameDiscount(current, { ...pick(current), ...pick(seen ?? {}) }) &&
+      !sameSeenDiscount(current, seen ?? {}) &&
       !sameDiscount(current, { ...pick(current), ...pick(withAmountDiscount(input)) })
     )
       for (const name of DISCOUNT_FIELDS)
