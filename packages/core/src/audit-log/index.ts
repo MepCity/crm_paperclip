@@ -1,5 +1,4 @@
 import { sql } from "drizzle-orm";
-import { can } from "../access/evaluate";
 import { closedModules } from "../access/team-setup";
 import { type RecordAuditEvent, recordAuditEvents } from "../records/fixture/audit-events";
 import { isLookupRelatedListKey } from "../records/related-list-ids";
@@ -8,7 +7,6 @@ import { requireSecurityAccess } from "./guard";
 import {
   AUDIT_AREAS,
   type AuditAction,
-  type AuditArea,
   type AuditEntry,
   type AuditQuery,
   type HistoryPage,
@@ -19,11 +17,35 @@ export { listLogins } from "./logins";
 export * from "./model";
 export { recordSettingChanges, type SettingChange } from "./record-settings";
 
-/** Entries of settings that are about a record. */
-const NAMES_RECORDS: ReadonlySet<string> = new Set([
-  "recycle_bin:purged",
-  "field_masking:revealed",
-] satisfies `${AuditArea}:${AuditAction}`[]);
+/** What the viewer sees of a record: its name, if they may read that, and its fields. */
+export type ReadableRecord = (
+  module: string,
+  id: string,
+) => Promise<{ name: string | null; fields: Readonly<Record<string, unknown>> } | null>;
+
+/**
+ * Entries of settings that name a record tell somebody who is no administrator only what the
+ * record itself does now. One that is gone cannot be asked any more, so it stays without a name.
+ */
+async function withReadableNames(entries: readonly AuditEntry[], read?: ReadableRecord) {
+  await Promise.all(
+    entries.map(async (entry) => {
+      const { area, module, targetId, targetName } = entry;
+      if (area !== "recycle_bin" && area !== "field_masking") return;
+      if (area === "field_masking" && entry.action !== "revealed") return;
+      const record =
+        area === "field_masking" && read && module && targetId
+          ? await read(module, targetId)
+          : null;
+      const fields = targetName?.slice(targetName.lastIndexOf(" · ") + 3).split(", ") ?? [];
+      const shown = fields.filter((field) => record && Object.hasOwn(record.fields, field));
+      entry.targetId = record && targetId;
+      entry.targetName = record?.name
+        ? [record.name, ...(shown.length ? [shown.join(", ")] : [])].join(" · ")
+        : null;
+    }),
+  );
+}
 
 async function settingEntries(
   ctx: OrgContext,
@@ -32,7 +54,6 @@ async function settingEntries(
   after: Position | null,
   limit: number,
   closed: readonly string[],
-  mayRead: (module: string | null) => boolean,
 ): Promise<Omit<AuditEntry, "actorName">[]> {
   return withOrg(ctx, async (tx) => {
     const { rows } = await tx.execute(sql`
@@ -66,9 +87,7 @@ async function settingEntries(
       const id = row.target_id as string | null;
       // Earlier column saves included lookup identities in settings audit entries.
       const privateTarget =
-        (row.area === "modules_fields" && id !== null && isLookupRelatedListKey(id)) ||
-        // These settings name records, which a reader without their module must not learn of.
-        (NAMES_RECORDS.has(`${row.area}:${row.action}`) && !mayRead(row.module as string | null));
+        row.area === "modules_fields" && id !== null && isLookupRelatedListKey(id);
       return {
         id: String(row.id),
         occurredAt: new Date(row.occurred_at as string).toISOString(),
@@ -127,8 +146,10 @@ async function namePurgedRecords(
 export async function listAudit(
   ctx: OrgContext,
   query: AuditQuery,
+  /** Without it nobody but an administrator is told the name of a record. */
+  read?: ReadableRecord,
 ): Promise<HistoryPage<AuditEntry>> {
-  const { administrator, snapshot } = await requireSecurityAccess(ctx);
+  const { administrator } = await requireSecurityAccess(ctx);
   const limit = pageLimit(query.limit);
   const after = decodeCursor(query.cursor);
   const [kind, name = ""] = (query.entity ?? "").split(":");
@@ -136,15 +157,7 @@ export async function listAudit(
   const [settings, records, names] = await Promise.all([
     kind === "record"
       ? []
-      : settingEntries(
-          ctx,
-          query,
-          kind === "setting" ? name : null,
-          after,
-          limit,
-          [...closed],
-          (module) => administrator || (module !== null && can(snapshot, module, "view")),
-        ),
+      : settingEntries(ctx, query, kind === "setting" ? name : null, after, limit, [...closed]),
     kind === "setting" || !administrator
       ? ([] as RecordAuditEvent[])
       : recordAuditEvents(ctx, {
@@ -168,5 +181,6 @@ export async function listAudit(
   ].sort((a, b) => newestFirst({ at: a.occurredAt, id: a.id }, { at: b.occurredAt, id: b.id }));
   const page = toPage(entries, limit);
   if (administrator) await namePurgedRecords(ctx, page.entries, closed);
+  else await withReadableNames(page.entries, read);
   return page;
 }

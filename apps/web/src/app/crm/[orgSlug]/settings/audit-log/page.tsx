@@ -10,6 +10,7 @@ import { shellPageTitle } from "@/lib/shell-page-title";
 import { loadAuditLogAction } from "@/modules/settings-security/actions";
 import { AuditLogScreen } from "@/modules/settings-security/audit-log-screen";
 import { AUDITED_MODULES, userOptions } from "@/modules/settings-security/options";
+import { auditedRecord } from "@/server/audit-log/readable";
 
 export const generateMetadata = titleMetadata("setup.items.audit-log");
 
@@ -24,7 +25,7 @@ export default async function AuditLogPage({ params }: { params: Promise<{ orgSl
   const { orgSlug } = await params;
   const ctx = await requireSettingsOrg(orgSlug, "userManagement");
   const [first, names, snapshot, deletedModules, closed] = await Promise.all([
-    listAudit(ctx, {}),
+    listAudit(ctx, {}, auditedRecord(ctx)),
     userNameMap(ctx),
     getAccessSnapshot(ctx),
     deletedModuleNames(ctx),
