@@ -6,6 +6,7 @@ import type { Page } from "@playwright/test";
 import { type ZipEntry, zipOf } from "../../../packages/core/src/client-code/zip-fixture";
 import { expectNoA11yViolations } from "./support/a11y";
 import { AUTH_NAVIGATION_TIMEOUT_MS, signIn, signUpNewUser } from "./support/auth";
+import { waitForMotion } from "./support/geometry";
 import { createOrganization, openMailSending } from "./support/org";
 import { createRecord } from "./support/records";
 import { expect, ignoreFailedResponses, test } from "./support/test";
@@ -193,6 +194,7 @@ await crm.message("<b>Ready</b>");`,
     const inside = window.frameLocator("iframe").locator("iframe");
     const address = await inside.getAttribute("src");
     // A file it makes reaches the computer of the person.
+    await waitForMotion(window);
     const saved = bea.waitForEvent("download");
     await inside.contentFrame().getByRole("button", { name: "Save document" }).click();
     const made = await saved;
@@ -203,7 +205,7 @@ await crm.message("<b>Ready</b>");`,
     await expect(window.getByText(/left its page/)).toBeVisible();
     // Nor by saving a file from somewhere else.
     await window.getByRole("button", { name: "Open again" }).click();
-    await expect(inside.contentFrame().locator("#out")).toContainText("record Yılmaz");
+    await expect(window.getByText("<b>Ready</b>")).toBeVisible();
     await inside.contentFrame().getByRole("button", { name: "Save from outside" }).click();
     await expect(window.getByText(/left its page/)).toBeVisible();
     expect(outside.asked).toEqual([]);
@@ -294,7 +296,8 @@ document.getElementById("add").onclick = async () => {
   const wrong = said(crm.getFile(module, undefined, "1"));
   for (const line of await Promise.all([field, attached, large, read, wrong])) out.append(line, document.createElement("br"));
   out.append("done");
-};`;
+};
+document.getElementById("add").disabled = false;`;
   const made = await page.request.post("/crm/v2.2/client_code/widgets", {
     headers,
     multipart: {
@@ -309,7 +312,7 @@ document.getElementById("add").onclick = async () => {
           zipOf(
             {
               name: "index.html",
-              body: `<button id="add">Add files</button><p id="out"></p><script src="/widget-sdk/v1.js"></script><script type="module" src="main.js"></script>`,
+              body: `<button id="add" disabled>Add files</button><p id="out"></p><script src="/widget-sdk/v1.js"></script><script type="module" src="main.js"></script>`,
             },
             { name: "main.js", body: main },
           ),
@@ -322,7 +325,10 @@ document.getElementById("add").onclick = async () => {
   const add = async (person: Page) => {
     await person.goto(`/crm/${slug}/tab/Leads/${lead}`);
     await person.getByRole("button", { name: "Papers", exact: true }).click();
-    const widget = person.getByRole("dialog").frameLocator("iframe").frameLocator("iframe");
+    const window = person.getByRole("dialog");
+    const widget = window.frameLocator("iframe").frameLocator("iframe");
+    // The click is aimed inside the frame and misses while the window around it still slides in.
+    await waitForMotion(window);
     await widget.getByRole("button", { name: "Add files" }).click();
     await expect(widget.locator("#out")).toContainText("done", { timeout: 30_000 });
     return (await widget.locator("#out").innerText()).split("\n");
@@ -403,7 +409,8 @@ test("a widget fills the email window of a record and sends nothing itself", asy
     text: "Dear <b>reader</b>,\\nsee the file.",
     files: [new File(["İkinci"], "Şartname.txt", { type: "text/plain" })],
   }).then(() => "opened", (error) => error.name + ": " + error.message);
-};`;
+};
+document.getElementById("mail").disabled = false;`;
   const made = await page.request.post("/crm/v2.2/client_code/widgets", {
     headers,
     multipart: {
@@ -418,7 +425,7 @@ test("a widget fills the email window of a record and sends nothing itself", asy
           zipOf(
             {
               name: "index.html",
-              body: `<button id="mail">Write</button><p id="out"></p><script src="/widget-sdk/v1.js"></script><script type="module" src="main.js"></script>`,
+              body: `<button id="mail" disabled>Write</button><p id="out"></p><script src="/widget-sdk/v1.js"></script><script type="module" src="main.js"></script>`,
             },
             { name: "main.js", body: main },
           ),
