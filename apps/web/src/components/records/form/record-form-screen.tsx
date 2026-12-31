@@ -10,7 +10,7 @@ import type {
   ModuleMetadata,
   RecordData,
 } from "@crm/core/records";
-import { CURRENCY_FIELD, lookupTargetModules } from "@crm/core/records";
+import { CURRENCY_FIELD, lookupTargetModules, withAddressParts } from "@crm/core/records";
 import { PRICE_RANGES_FIELD } from "@crm/core/records/price-books";
 import { isRestrictedId } from "@crm/core/records/restricted";
 import { sameDiscount, sameWriteValue } from "@crm/core/records/write-conflict";
@@ -150,16 +150,15 @@ import { type LeaveRequest, useLeaveGuard } from "./use-leave-guard";
 
 type FormIntent = "create" | "edit" | "clone";
 
-function orderedAddressSubfieldApiNames(
-  parentApiName: string,
+/** Every part of an address, in the same order for each address of a form. */
+const allSubfields = (rule: AddressFormRule): readonly string[] =>
+  rule.subfields ??
+  addressSubfieldApiNames(rule.field).filter((apiName) => apiName !== rule.coordinates);
+
+const orderedAddressSubfieldApiNames = (
   rule: AddressFormRule,
   sectionFieldNames: ReadonlySet<string>,
-): string[] {
-  const ordered =
-    rule.subfields ??
-    addressSubfieldApiNames(parentApiName).filter((apiName) => apiName !== rule.coordinates);
-  return ordered.filter((apiName) => sectionFieldNames.has(apiName));
-}
+): string[] => allSubfields(rule).filter((apiName) => sectionFieldNames.has(apiName));
 
 function addressParentForField(
   field: FieldDefinition,
@@ -530,12 +529,13 @@ function LoadedRecordForm({
   });
   const isRequired = (field: FieldDefinition) =>
     isRequiredByRules(field) || scripts.required.has(field.apiName);
+  const scriptHidden = withAddressParts(scripts.hidden, byName);
+  const scriptLocked = withAddressParts(scripts.locked, byName);
   // A field with an error comes back, so that nobody is held up by one they cannot reach.
   const isPutAway = (apiName: string) =>
-    isHidden(apiName) || (scripts.hidden.has(apiName) && !errors[apiName]);
+    isHidden(apiName) || (scriptHidden.has(apiName) && !errors[apiName]);
   const isLocked = (apiName: string) =>
-    (wizard?.state.locked.has(apiName) ?? false) ||
-    (scripts.locked.has(apiName) && !errors[apiName]);
+    (wizard?.state.locked.has(apiName) ?? false) || (scriptLocked.has(apiName) && !errors[apiName]);
   const [lookupModules, setLookupModules] = useState<Record<string, string>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const canvasAddressParts = useMemo(() => {
@@ -549,7 +549,6 @@ function LoadedRecordForm({
     for (const rule of addressRulesList(rules)) {
       if (!declared.has(rule.field)) continue;
       for (const child of orderedAddressSubfieldApiNames(
-        rule.field,
         rule,
         new Set(fields.map(({ apiName }) => apiName)),
       )) {
@@ -1856,7 +1855,8 @@ function LoadedRecordForm({
   const clearAddress = (apiNames: readonly string[]) => {
     for (const apiName of apiNames) {
       const field = byName.get(apiName);
-      if (field && !field.readOnly && !isLocked(apiName)) change(apiName, null);
+      if (field && !field.readOnly && !isLocked(apiName) && !isPutAway(apiName))
+        change(apiName, null);
     }
   };
   /** A field as a screen of a wizard holds it: an address comes with all its parts. */
@@ -1866,12 +1866,11 @@ function LoadedRecordForm({
     const rule = addressRulesList(rules).find((one) => one.field === name);
     // The rows of a subform need the whole width.
     if (!rule) return row(field, field.subform ? "full" : column);
-    const parts = orderedAddressSubfieldApiNames(name, rule, new Set(byName.keys())).filter(
+    const parts = orderedAddressSubfieldApiNames(rule, new Set(byName.keys())).filter(
       (child) => !canvasGroup || canvasAddressParts.get(child) === name,
     );
     if (
-      isPutAway(name) ||
-      (parts.length && parts.every(isPutAway)) ||
+      (parts.length ? parts.every(isPutAway) : isPutAway(name)) ||
       ((canvasGroup || field.dataType === "address") && !parts.length)
     )
       return null;
@@ -2143,12 +2142,13 @@ function LoadedRecordForm({
             const parent = byName.get(rule.field);
             if (!parent || parent.dataType === "address" || !sectionFieldNames.has(parent.apiName))
               return [];
-            const subfieldApiNames = orderedAddressSubfieldApiNames(
-              parent.apiName,
-              rule,
-              sectionFieldNames,
-            );
-            if (subfieldApiNames.length && subfieldApiNames.every(isPutAway)) return [];
+            const subfieldApiNames = orderedAddressSubfieldApiNames(rule, sectionFieldNames);
+            if (
+              subfieldApiNames.length
+                ? subfieldApiNames.every(isPutAway)
+                : isPutAway(parent.apiName)
+            )
+              return [];
             return [{ parent, rule, subfieldApiNames }];
           });
           if (sectionFields.length === 0 && groupsInSection.length === 0) return null;
@@ -2191,8 +2191,6 @@ function LoadedRecordForm({
               if (field.addressPart || grouped.has(field.apiName)) return null;
               if (field.dataType === "address") return wizardRow(field.apiName, position);
               const own = groupsInSection.filter(({ parent }) => parent.apiName === field.apiName);
-              // A hidden address takes its parts along.
-              if (isPutAway(field.apiName)) return null;
               return own.length ? addressGroups(own) : row(field, position);
             });
           const layout = columns.length === 1 ? "single" : "two-column";
@@ -2222,16 +2220,18 @@ function LoadedRecordForm({
                       groups={copyGroups}
                       disabled={saving}
                       onCopy={(fromId, toId) => {
-                        const from = copyGroups.find((group) => group.id === fromId);
-                        const to = copyGroups.find((group) => group.id === toId);
+                        const from = groupsInSection.find(({ rule }) => rule.field === fromId);
+                        const to = groupsInSection.find(({ rule }) => rule.field === toId);
                         if (!from || !to) return;
+                        const shown = ({ subfieldApiNames }: typeof from, name: string) =>
+                          subfieldApiNames.includes(name) && !isPutAway(name);
+                        const targets = allSubfields(to.rule);
                         const writes: Record<string, FieldValue> = {};
-                        for (let index = 0; index < from.subfieldApiNames.length; index++) {
-                          const source = from.subfieldApiNames[index];
-                          const target = to.subfieldApiNames[index];
-                          if (!source || !target) continue;
-                          const targetField = byName.get(target);
-                          if (targetField?.readOnly || isLocked(target)) continue;
+                        for (const [index, source] of allSubfields(from.rule).entries()) {
+                          const target = targets[index];
+                          // Nobody sees what a part out of view holds, or would lose by it.
+                          if (!target || !shown(from, source) || !shown(to, target)) continue;
+                          if (byName.get(target)?.readOnly || isLocked(target)) continue;
                           writes[target] = values[source] ?? null;
                         }
                         if (Object.keys(writes).length === 0) return;

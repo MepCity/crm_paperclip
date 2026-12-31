@@ -6,31 +6,53 @@ import {
   schemaRevision,
 } from "@crm/core/customization";
 import { addTestFields, fieldBase, type NewField } from "@crm/core/customization/test-fields";
-import type { RecordInput } from "@crm/core/records";
+import { addressPartsAmong, type RecordInput } from "@crm/core/records";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { fixtureCustomizationPort } from "@crm/core/records/fixture/metadata-projection";
-import { cleanup, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { createClientRecordService } from "@/lib/api/client/client-record-service";
 import { ApiProvider } from "@/lib/api/client/provider";
+import { addressSubfieldApiNames } from "@/lib/records/composite-address";
 import { ModuleFormClient } from "@/modules/module-form-client";
 import { resolveModuleScreenByApiName } from "@/modules/registry";
 import { render } from "@/test/render";
+import { addressRulesList } from "./form-model";
+import { QuickCreateDialog } from "./quick-create-dialog";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
   useSearchParams: () => new URLSearchParams(),
 }));
-afterEach(cleanup);
+/** What the scripts of the page have put away. */
+const scripted = vi.hoisted(() => ({ hidden: [] as string[], locked: [] as string[] }));
+vi.mock("@/modules/client-code/use-form-scripts", async (original) => {
+  const { useFormScripts, ...rest } =
+    await original<typeof import("@/modules/client-code/use-form-scripts")>();
+  return {
+    ...rest,
+    useFormScripts: (options: Parameters<typeof useFormScripts>[0]) => ({
+      ...useFormScripts(options),
+      ...{ hidden: new Set(scripted.hidden), locked: new Set(scripted.locked) },
+    }),
+  };
+});
+afterEach(() => {
+  cleanup();
+  Object.assign(scripted, { hidden: [], locked: [] });
+});
 
 type Section = LayoutDefinition["sections"][number] & { columns: string[][]; fields: string[] };
+
+const rated = (value: string) => ({ field: "field:Rating", comparator: "equal", value }) as const;
 
 /** An organization whose administrator saved a changed layout through the service. */
 async function saved(
   module: string,
   change: (sections: Section[]) => void,
   added?: Partial<NewField> & { apiName: string },
-  rule?: Partial<LayoutRuleDefinition["conditions"][number]>,
+  ...conditions: Partial<LayoutRuleDefinition["conditions"][number]>[]
 ) {
   const ctx = {
     ...{ orgId: randomUUID(), orgSlug: "saved-layout", orgName: "Saved layout" },
@@ -54,8 +76,8 @@ async function saved(
     },
     ["layout.save"],
   );
-  // Met by the accounts of one rating only.
-  if (rule)
+  // Met by the accounts of one rating only, unless a condition says otherwise.
+  if (conditions.length)
     await new CustomizationService(ctx, port, true).execute(
       module,
       {
@@ -64,12 +86,10 @@ async function saved(
           type: "layoutRule.save",
           rule: {
             ...{ name: "Acquired", description: "", primaryField: "field:Rating", active: true },
-            conditions: [
-              {
-                criteria: { field: "field:Rating", comparator: "equal", value: "Acquired" },
-                ...{ showFields: [], showSections: [], requireFields: [], ...rule },
-              },
-            ],
+            conditions: conditions.map((condition) => ({
+              criteria: rated("Acquired"),
+              ...{ showFields: [], showSections: [], requireFields: [], ...condition },
+            })),
           },
         },
       },
@@ -189,9 +209,9 @@ const sections = [
   ["an own address", placeOwn, ownAddress],
 ] as const;
 
-describe.each(sections)("a layout rule over a section with %s", (kind, change, added) => {
+describe.each(sections)("a layout rule over a section with %s", (_kind, change, added) => {
   /** The billing fields and the required ones, for a record that misses the rule and one that meets it. */
-  const drawn = async (rule: Parameters<typeof saved>[3]) => {
+  const drawn = async (rule: NonNullable<Parameters<typeof saved>[3]>) => {
     const service = await saved("Accounts", change, added, rule);
     const seen: { billing: string[]; shipping: boolean; required: boolean }[] = [];
     for (const Rating of ["Active", "Acquired"]) {
@@ -210,13 +230,65 @@ describe.each(sections)("a layout rule over a section with %s", (kind, change, a
     return seen as [(typeof seen)[number], (typeof seen)[number]];
   };
 
-  if (kind !== "only addresses")
-    test("hides and shows a whole address", async () => {
-      const [missed, met] = await drawn({ showFields: ["field:Billing_Address"] });
-      expect(missed).toMatchObject({ billing: [], shipping: true });
-      expect(met.billing).toContain("Billing_City");
-      expect(met.billing).toHaveLength(new Set(met.billing).size);
+  test("hides and shows a whole address", async () => {
+    const [missed, met] = await drawn({ showFields: ["field:Billing_Address"] });
+    expect(missed).toMatchObject({ billing: [], shipping: true });
+    expect(met.billing).toContain("Billing_City");
+    expect(met.billing).toHaveLength(new Set(met.billing).size);
+  });
+
+  const copyMenu = () => screen.queryByRole("button", { name: "Copy Address" });
+  const type = (name: string, value: string) => {
+    const input = document.querySelector(`[data-form-field="${name}"] input`);
+    if (!input) throw new Error(`No input for ${name}`);
+    fireEvent.change(input, { target: { value } });
+  };
+  /** The form of a stored account that no condition about "Acquired" is met for. */
+  const opened = async (...conditions: NonNullable<Parameters<typeof saved>[3]>[]) => {
+    const service = await saved("Accounts", change, added, ...conditions);
+    const { id } = await service.create("Accounts", {
+      ...{ Account_Name: "Example", Rating: "Active" },
+      ...{ Billing_City: "Sample", Billing_Street: "First", Shipping_City: "Harbour" },
     });
+    const update = vi.spyOn(service, "update");
+    await form(service, "Accounts", id);
+    return { service, id, update };
+  };
+  const save = () => fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+  test("neither copies a hidden address nor writes over it", async () => {
+    const { service, id, update } = await opened({ showFields: ["field:Billing_Address"] });
+    expect(copyMenu()).toBeNull();
+    type("Shipping_City", "Bay");
+    save();
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
+    expect(update.mock.calls[0]?.[2]).toEqual({ Shipping_City: "Bay" });
+    expect((await service.get("Accounts", id)).fields).toMatchObject({
+      ...{ Billing_City: "Sample", Billing_Street: "First" },
+    });
+  });
+
+  test.each([
+    ["Billing Address → Shipping Address", { Shipping_City: "Harbour", Shipping_Street: "First" }],
+    ["Shipping Address → Billing Address", { Billing_City: "Sample", Billing_Street: null }],
+  ])("leaves a hidden part out of the copy %s", async (item, kept) => {
+    const { service, id, update } = await opened({ showFields: ["field:Billing_City"] });
+    await userEvent.click(copyMenu() as HTMLElement);
+    await userEvent.click(await screen.findByRole("menuitem", { name: item }));
+    save();
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
+    expect((await service.get("Accounts", id)).fields).toMatchObject(kept);
+  });
+
+  test("asks nothing about a part of a hidden address", async () => {
+    const hides = { showFields: ["field:Billing_Address"] };
+    const asks = { criteria: rated("Active"), requireFields: ["field:Billing_State"] };
+    const { update } = await opened(hides, asks);
+    type("Phone", "0212");
+    save();
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
+    expect(update.mock.calls[0]?.[2]).toEqual({ Phone: "0212" });
+  });
 
   test("hides and shows one part, and requires one", async () => {
     const [missed, met] = await drawn({ showFields: ["field:Billing_City"] });
@@ -244,8 +316,104 @@ test("a part that is read only stays so beside another field", async () => {
   });
   const { id } = await service.create("Accounts", { Account_Name: "Example" });
   await form(service, "Accounts", id);
-  const inputs = (name: string) =>
-    document.querySelectorAll(`[data-form-field="${name}"] input:not([readonly]):not(:disabled)`)
-      .length;
-  expect([inputs("Billing_City"), inputs("Shipping_City")]).toEqual([0, 1]);
+  expect([open("Billing_City"), open("Shipping_City")]).toEqual([0, 1]);
+});
+
+test("a short form asks nothing about a part of a hidden address", async () => {
+  const service = await saved(
+    ...(["Accounts", () => {}, undefined] as const),
+    { criteria: rated("Acquired"), showFields: ["field:Billing_Address"] },
+    {
+      criteria: { ...rated("Acquired"), comparator: "not_equal" },
+      requireFields: ["field:Billing_City", "field:Phone"],
+    },
+  );
+  render(
+    <ApiProvider orgSlug="saved-layout" service={service}>
+      <QuickCreateDialog
+        module="Accounts"
+        metadata={await service.getModule("Accounts")}
+        nameField="Account_Name"
+        initialName="Example"
+        onCreated={() => {}}
+        onCancel={() => {}}
+      />
+    </ApiProvider>,
+  );
+  expect(await screen.findByRole("textbox", { name: /Phone/ })).toBeTruthy();
+  expect(screen.queryByRole("textbox", { name: /City/ })).toBeNull();
+});
+
+const open = (name: string) =>
+  document.querySelectorAll(`[data-form-field="${name}"] input:not([readonly]):not(:disabled)`)
+    .length;
+
+describe.each(sections)("a script over a section with %s", (_kind, change, added) => {
+  test("hides an address with its parts", async () => {
+    const service = await saved("Accounts", change, added);
+    scripted.hidden = ["Billing_Address"];
+    const names = await form(service, "Accounts");
+    expect(names.filter((name) => name.startsWith("Billing_"))).toEqual([]);
+    expect(names).toContain("Shipping_City");
+    expect(screen.queryByRole("button", { name: "Copy Address" })).toBeNull();
+  });
+
+  test("locks an address with its parts, also for clearing and copying", async () => {
+    const service = await saved("Accounts", change, added);
+    const { id } = await service.create("Accounts", {
+      ...{ Account_Name: "Example", Billing_City: "Sample", Shipping_City: "Harbour" },
+    });
+    const update = vi.spyOn(service, "update");
+    scripted.locked = ["Billing_Address"];
+    await form(service, "Accounts", id);
+    expect([open("Billing_City"), open("Shipping_City")]).toEqual([0, 1]);
+    await userEvent.click(screen.getByRole("button", { name: "Copy Address" }));
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: "Shipping Address → Billing Address" }),
+    );
+    for (const clear of screen.getAllByRole("button", { name: "Clear All" }))
+      await userEvent.click(clear);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
+    expect(update.mock.calls[0]?.[2]).toEqual({ Shipping_City: null });
+  });
+});
+
+test("a copied address keeps its parts apart when one stands in another section", async () => {
+  const service = await saved("Accounts", (all) =>
+    move(all, "field:Billing_Street", "Account Information", 0, 1),
+  );
+  const { id } = await service.create("Accounts", {
+    ...{ Account_Name: "Example", Billing_City: "Sample", Shipping_Street: "First" },
+  });
+  const update = vi.spyOn(service, "update");
+  await form(service, "Accounts", id);
+  await userEvent.click(screen.getByRole("button", { name: "Copy Address" }));
+  await userEvent.click(
+    await screen.findByRole("menuitem", { name: "Billing Address → Shipping Address" }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
+  expect(update.mock.calls[0]?.[2]).toEqual({ Shipping_City: "Sample" });
+});
+
+test.each([
+  "Leads",
+  "Contacts",
+  "Accounts",
+  "Quotes",
+  "Sales_Orders",
+  "Purchase_Orders",
+  "Invoices",
+  "Vendors",
+])("the form and the rules of %s know the same parts of an address", async (module) => {
+  const service = await saved(module, () => {});
+  const { fields } = await service.getModule(module);
+  const byName = new Map(fields.map((field) => [field.apiName, field]));
+  const rules = addressRulesList(resolveModuleScreenByApiName(module)?.form.rules ?? { owner: "" });
+  expect(rules.length).toBeGreaterThan(0);
+  for (const { field, coordinates, subfields = addressSubfieldApiNames(field) } of rules) {
+    const known = [...subfields, coordinates].filter((name) => name && byName.has(name));
+    expect(new Set(addressPartsAmong(byName.get(field), byName))).toEqual(new Set(known));
+  }
 });
