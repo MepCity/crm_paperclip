@@ -32,6 +32,7 @@ const paths = {
 function open(
   definition: CanvasDefinition | null,
   prepare?: (service: ReturnType<typeof createFixtureRecordService>) => void,
+  buttons: readonly string[] = [],
 ) {
   vi.stubGlobal(
     "fetch",
@@ -42,7 +43,14 @@ function open(
           ? Response.json({
               data: [{ id: "l1", name: "Route plan", description: "", opensTab: true }],
             })
-          : new Response(null, { status: 404 }),
+          : String(input).includes("/custom_buttons?")
+            ? Response.json({
+                data: buttons.map((name, index) => ({
+                  ...{ id: `b${index + 1}`, name, description: "", place: "details" },
+                  ...{ action: "url", opensTab: true },
+                })),
+              })
+            : new Response(null, { status: 404 }),
     ),
   );
   const records = createFixtureRecordService(ctx);
@@ -141,6 +149,32 @@ it("moves a placed button to the sheet and keeps the others in the header", asyn
   expect(edit).toHaveLength(1);
   expect(page.contains(edit[0] ?? null)).toBe(true);
   expect(screen.getByRole("button", { name: "More Options" })).toBeTruthy();
+});
+
+it("keeps the custom buttons that the design does not place in the header, joined as there", async () => {
+  const user = userEvent.setup();
+  const design = make([{ type: "button", action: "b1", look: "primary" }]);
+  open(design, undefined, ["Visit", "Offer", "Survey"]);
+  const page = await sheet();
+  const visit = await screen.findAllByRole("button", { name: "Visit" });
+  expect(visit).toHaveLength(1);
+  expect(page.contains(visit[0] ?? null)).toBe(true);
+  expect(within(page).queryByRole("button", { name: "Offer" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Offer" })).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "More buttons" }));
+  expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
+    "Offer",
+    "Survey",
+    "Create Button",
+    "Manage Buttons",
+  ]);
+  cleanup();
+
+  // One is left: it needs no arrow.
+  open(design, undefined, ["Visit", "Offer"]);
+  await sheet();
+  expect(await screen.findByRole("button", { name: "Offer" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "More buttons" })).toBeNull();
 });
 
 it("shows the links of the module once, with and without the design", async () => {
