@@ -1,6 +1,6 @@
 import type { ClientPermissions } from "@crm/core/access";
 import type { ModuleReadProjection } from "@crm/core/records";
-import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, renderHook, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { RecordMenuGroup } from "@/components/records/detail/record-header";
@@ -78,8 +78,9 @@ const service = {
       views: [],
     }) as unknown as ModuleReadProjection,
 } as unknown as ClientRecordService;
-const permissions = (moduleCustomization: boolean, kind: string) =>
+const permissions = (moduleCustomization: boolean, kind: string, team?: string) =>
   ({
+    ...(team ? { teamModules: { Leads: { profile: team } } } : {}),
     profile: { kind },
     admin: { moduleCustomization },
     modules: {},
@@ -139,6 +140,24 @@ it("keeps an entry closed for whoever may not use its page, and says so", () => 
   show(permissions(true, "custom"));
   expect(entry("Create Button").dataset.later).toBeUndefined();
   expect(entry("Create Client Script").dataset.later).toBeTruthy();
+});
+
+it("follows the administrators of a team module, as the server does", () => {
+  let given = permissions(true, "custom", "participant");
+  const { result, rerender } = renderHook(() => useRecordSetup("acme", "Leads", "1").customize, {
+    wrapper: ({ children }) => (
+      <PermissionsProvider permissions={given}>{children}</PermissionsProvider>
+    ),
+  });
+  // The right over the organization's modules does not reach into the module of a team.
+  expect(result.current).toMatchObject({ buttons: null, newButton: null, layouts: null });
+  given = permissions(false, "custom", "administrator");
+  rerender();
+  expect(result.current.buttons).toBe("/crm/acme/settings/modules/Leads/buttons");
+  expect(result.current.newDesign).toBeNull();
+  given = permissions(true, "administrator", "participant");
+  rerender();
+  expect(result.current.newButton).toBeTruthy();
 });
 
 it("saves at most five fields of the business card for the layout", async () => {

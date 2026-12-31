@@ -9,7 +9,7 @@ import { type ReactNode, useState } from "react";
 import type { RecordMenuGroup } from "@/components/records/detail/record-header";
 import { ShareRecordDialog } from "@/components/records/sharing/share-dialog";
 import { useUiTranslations } from "@/i18n/client-provider";
-import { usePermissions } from "@/lib/access";
+import { configuresModule, usePermissions } from "@/lib/access";
 import { rememberSettingsReturn, type SettingsReturn } from "@/lib/settings-return";
 import { isAllowedSettingsModule } from "@/modules/settings-modules/fields-model";
 import { BusinessCardDialog } from "./business-card-dialog";
@@ -51,7 +51,9 @@ export function useRecordSetup(
   const settings = `/crm/${encodeURIComponent(orgSlug)}/settings`;
   const ofModule = encodeURIComponent(module);
   const hasSettings = isMadeModule(module) || isAllowedSettingsModule(module);
-  const customizes = (permissions?.admin.moduleCustomization ?? true) && hasSettings;
+  const customizes = configuresModule(permissions, module) && hasSettings;
+  // Designs and kiosks belong to whoever customizes the organization, also in a team module.
+  const customizesAll = (permissions?.admin.moduleCustomization ?? true) && hasSettings;
   // Browser code runs for everybody, so only administrators may write it.
   const scripts = permissions ? permissions.profile.kind === "administrator" : true;
 
@@ -65,7 +67,7 @@ export function useRecordSetup(
       layouts: customizes ? `${settings}/modules/${ofModule}/layouts?edit=1` : null,
       buttons: customizes ? `${settings}/modules/${ofModule}/buttons` : null,
       newButton: customizes ? `${settings}/modules/${ofModule}/buttons/create?place=details` : null,
-      newDesign: customizes ? `${settings}/canvas/new?kind=detail&module=${ofModule}` : null,
+      newDesign: customizesAll ? `${settings}/canvas/new?kind=detail&module=${ofModule}` : null,
     },
     connect(groups, page) {
       const to = (path: string) => () => openSettings(`${settings}/${path}`, page);
@@ -84,7 +86,7 @@ export function useRecordSetup(
           reason: t("recordTools.sharing.refusal.module"),
         },
         "add-kiosk": {
-          may: customizes && isAutomationModule(module),
+          may: customizesAll && isAutomationModule(module),
           run: to(`kiosk?create=1&module=${ofModule}`),
         },
         "create-button": {
