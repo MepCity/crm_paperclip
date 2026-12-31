@@ -8,12 +8,13 @@ import {
   useReportListedCount,
   useReportRelatedCount,
 } from "./related-counts";
+import { RelatedListCard } from "./related-list-card";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 afterEach(cleanup);
 
-function Body({ count }: { count?: number }) {
-  useReportRelatedCount(count);
+function Body({ count, failed }: { count?: number; failed?: boolean }) {
+  useReportRelatedCount(count, failed);
   return null;
 }
 function PagedBody({ page, rows, more = false }: { page: number; rows: number; more?: boolean }) {
@@ -99,4 +100,48 @@ test("a new number and an emptied list reach the rail, and the link stays the sa
   expect(within(row).getByRole("button")).toBeTruthy();
   rerender(page({ a: <Body count={0} /> }));
   expect(countOf("a")).toBeUndefined();
+});
+
+test("a card that shows an error takes its number back", () => {
+  const { rerender } = render(page({ a: <Body count={2} /> }));
+  expect(countOf("a")).toBe("2");
+  rerender(page({ a: <Body count={2} failed /> }));
+  expect(countOf("a")).toBeUndefined();
+});
+
+test("two lists that share an id keep their own numbers", () => {
+  render(
+    <RelatedCountsProvider>
+      <RecordPageFrame
+        header={<h1>Sample record</h1>}
+        relatedListLabel="Related lists"
+        relatedEntries={["Partner_X", "Partner_x"].map((field) => ({
+          ...{ id: "linked-partner_x", targetId: "target" },
+          ...{ label: `List ${field}`, countKey: field },
+        }))}
+        tabsLabel="Tabs"
+        tabs={[
+          {
+            id: "overview",
+            label: "Overview",
+            content: ["Partner_X", "Partner_x"].map((columnKey, index) => (
+              <RelatedListCard
+                key={columnKey}
+                definition={{
+                  ...{ id: "linked-partner_x", title: columnKey, moduleKey: "P2", order: index },
+                  ...{ targetId: "target", columnKey },
+                  renderCard: () => <Body count={index + 1} />,
+                }}
+              />
+            )),
+          },
+        ]}
+        selectedTabId="overview"
+        onTabChange={() => {}}
+        scrollTopLabel="Back to top"
+      />
+    </RelatedCountsProvider>,
+  );
+  expect(countOf("Partner_X")).toBe("1");
+  expect(countOf("Partner_x")).toBe("2");
 });

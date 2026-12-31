@@ -30,11 +30,12 @@ export function ParentActivitiesCardBody({
   const printing = usePrintContent();
   const activities = useParentActivities(parentModule, parentRecord.id, recordPath);
   useReportRelatedCount(
-    activities.isLoading || activities.isError
+    activities.isLoading
       ? undefined
       : variant === "open"
         ? activities.openCount
         : activities.closedCount,
+    activities.isError,
   );
   const [view] = useActivityView(variant);
   if (activities.isError) return <RelatedRecordsListError />;

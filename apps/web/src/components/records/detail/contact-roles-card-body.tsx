@@ -77,13 +77,14 @@ export function ContactRolesCardBody({
     { enabled: true },
   );
   order.check(roles.error);
-  useReportListedCount(page, roles);
   const roleRows = roles.data?.records ?? [];
   // One batched read for the people on this deal; no per-row requests.
   const contacts = useRecordsByIds(
     "Contacts",
     roleRows.flatMap((row) => reference(row.fields.Contact)?.id ?? []),
   );
+
+  useReportListedCount(page, roles, contacts);
 
   if (roles.isLoading || contacts.isLoading) {
     return (

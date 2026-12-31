@@ -432,6 +432,7 @@ export function RecordDetailScreen({
       key === selfModuleKey ? undefined : resolveLaterModule(key);
     return shownRelatedLists.map((item) => ({
       id: item.id,
+      countKey: item.columnKey,
       label: item.title,
       targetId: item.targetId,
       moduleKey: item.moduleKey,

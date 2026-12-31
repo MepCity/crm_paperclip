@@ -93,7 +93,7 @@ export function RelatedRecordsTable({
   }, [filterField, page, parentId, perPage, sortField, sortOrder, viewId]);
   const list = useRecordList(module, listQuery, { enabled: Boolean(viewId && parentId) });
   order.check(list.error);
-  useReportListedCount(page, list);
+  useReportListedCount(page, list, moduleQuery, viewsQuery, followsView ? defaultView : {});
   const { columns, linkById, withColumnControl } = useRelatedListColumns(
     moduleQuery.data,
     columnNames ?? defaultView.data?.columns ?? NO_COLUMNS,

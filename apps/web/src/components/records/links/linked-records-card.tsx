@@ -88,6 +88,7 @@ export function LinkedRecordsCard({
   // A search narrows the rows, not the list.
   useReportRelatedCount(
     links.data && !links.isPlaceholderData && !search.trim() ? links.data.total : undefined,
+    links.isError || metadata.isError,
   );
   const change = useChangeRecordLinks(module, record.id, list);
 

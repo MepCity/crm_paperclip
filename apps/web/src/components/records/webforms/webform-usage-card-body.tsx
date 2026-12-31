@@ -53,7 +53,7 @@ export function WebformUsageCardBody({ module, recordId }: WebformUsageCardBodyP
     enabled: isSupported && Boolean(recordId) && Boolean(orgSlug),
   });
 
-  useReportRelatedCount(isSuccess ? submissions.length : undefined);
+  useReportRelatedCount(isSuccess ? submissions.length : undefined, Boolean(error));
 
   if (!isSupported) {
     return null;

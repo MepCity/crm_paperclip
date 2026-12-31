@@ -8,6 +8,11 @@ import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ParentActivitiesCardBody } from "@/components/records/detail/parent-activities-card-body";
+import {
+  RelatedCountsProvider,
+  RelatedListIdProvider,
+  useRelatedCountText,
+} from "@/components/records/detail/related-counts";
 import { createClientRecordService } from "@/lib/api/client/client-record-service";
 import type { ClientRecordService } from "@/lib/api/client/http-record-service";
 import { ApiProvider } from "@/lib/api/client/provider";
@@ -48,15 +53,21 @@ beforeEach(async () => {
 });
 afterEach(cleanup);
 
+const Rail = () => <output data-testid="rail">{useRelatedCountText("notes") ?? "none"}</output>;
 const card = async (as: ClientRecordService = service) => {
   const account = await as.get("Accounts", accountId);
   return render(
     <ApiProvider orgSlug="org" service={as}>
-      <NotesCardBody
-        parentModule="Accounts"
-        parentRecord={account}
-        recordPath={(m, id) => `/${m}/${id}`}
-      />
+      <RelatedCountsProvider>
+        <Rail />
+        <RelatedListIdProvider value="notes">
+          <NotesCardBody
+            parentModule="Accounts"
+            parentRecord={account}
+            recordPath={(m, id) => `/${m}/${id}`}
+          />
+        </RelatedListIdProvider>
+      </RelatedCountsProvider>
     </ApiProvider>,
   );
 };
@@ -95,6 +106,37 @@ it("lists the notes of the account's contacts and deals until only the account i
   expect(
     stored.records.filter((note) => note.fields.Note_Content === "written on the lead"),
   ).toHaveLength(1);
+});
+
+it("tells the rail the number of the whole list, also when one goes while it is narrowed", async () => {
+  const user = userEvent.setup();
+  await service.create("Notes", {
+    Parent_Id: { module: "Accounts", id: accountId },
+    Note_Content: "written on the account",
+  });
+  await card();
+  await screen.findByText("written on the lead");
+  const rail = () => screen.getByTestId("rail").textContent;
+  expect(rail()).toBe("2");
+  await choose(user, "Only Accounts");
+  await waitFor(() => expect(screen.queryByText("written on the lead")).toBeNull());
+  expect(rail()).toBe("2");
+  await user.hover(screen.getByText("written on the account"));
+  await user.click(screen.getByRole("button", { name: /Delete/ }));
+  await user.click(await screen.findByRole("button", { name: /^(Delete|Yes)/ }));
+  await waitFor(() => expect(rail()).toBe("1"));
+
+  // A list that can no longer be read has no number.
+  await choose(user, "All Modules");
+  await screen.findByText("written on the lead");
+  const list = service.list.bind(service);
+  vi.spyOn(service, "list").mockImplementation(async (module, query) => {
+    if (module === "Notes") throw new ForbiddenError();
+    return list(module, query);
+  });
+  await user.click(screen.getByRole("button", { name: /Delete/ }));
+  await user.click(await screen.findByRole("button", { name: /^(Delete|Yes)/ }));
+  await waitFor(() => expect(rail()).toBe("none"));
 });
 
 it("shows a restricted reader no note of a contact they cannot read", async () => {

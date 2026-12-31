@@ -180,12 +180,12 @@ export function CampaignMembershipsCardBody({
     { enabled: true },
   );
   order.check(members.error);
-  useReportListedCount(page, members);
   const rows = members.data?.records ?? [];
   const campaigns = useRecordsByIds(
     "Campaigns",
     rows.flatMap((row) => reference(row.fields.Campaign)?.id ?? []),
   );
+  useReportListedCount(page, members, campaigns);
   const update = useUpdateRecord("Campaign_Members");
   const remove = useDeleteRecords("Campaign_Members");
   const [editing, setEditing] = useState<RecordData | null>(null);

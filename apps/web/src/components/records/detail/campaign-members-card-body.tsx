@@ -82,7 +82,6 @@ export function CampaignMembersCardBody({
     { enabled: Boolean(campaignRecord.id) },
   );
   order.check(membersQuery.error);
-  useReportListedCount(page, membersQuery);
 
   const targetField = memberKind;
   const targetModule: ModuleApiName = memberKind === "Lead" ? "Leads" : "Contacts";
@@ -98,6 +97,7 @@ export function CampaignMembersCardBody({
     targetModule,
     matchingMemberRows.flatMap((row) => reference(row.fields[targetField])?.id ?? []),
   );
+  useReportListedCount(page, membersQuery, targets);
 
   if (membersQuery.isLoading || targets.isLoading) {
     return (

@@ -97,7 +97,7 @@ export function PicklistHistoryCardBody({
     enabled: viewsQuery.isSuccess || viewsQuery.isError,
   });
   order.check(list.error);
-  useReportListedCount(page, list);
+  useReportListedCount(page, list, moduleQuery, viewsQuery);
   const fieldsByName = useMemo(
     () => new Map((moduleQuery.data?.fields ?? []).map((field) => [field.apiName, field])),
     [moduleQuery.data?.fields],

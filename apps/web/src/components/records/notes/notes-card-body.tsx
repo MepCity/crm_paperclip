@@ -143,7 +143,7 @@ export function NotesCardBody({ parentModule, parentRecord, recordPath }: NotesC
   );
   // An account also lists the notes of its contacts and deals until the reader narrows it.
   const [scope, setScope] = useState<NoteScope>("all");
-  const rollUpFrom = parentModule === "Accounts" && scope === "all" ? parentRecord.id : null;
+  const rollUpFrom = parentModule === "Accounts" ? parentRecord.id : null;
   const {
     data: contacts,
     isLoading: contactsLoading,
@@ -154,12 +154,13 @@ export function NotesCardBody({ parentModule, parentRecord, recordPath }: NotesC
     isLoading: dealsLoading,
     isError: dealsError,
   } = useAccountChildren("Deals", rollUpFrom);
-  const ready =
+  const wholeReady =
     viewId !== null &&
     contacts !== undefined &&
     deals !== undefined &&
     !contactsError &&
     !dealsError;
+  const ready = scope === "all" ? wholeReady : viewId !== null;
   const parents = useMemo(
     () =>
       rollUpFrom === null || contacts === undefined || deals === undefined
@@ -170,24 +171,26 @@ export function NotesCardBody({ parentModule, parentRecord, recordPath }: NotesC
           ].slice(0, 499),
     [rollUpFrom, contacts, deals],
   );
-  const filters = useMemo(
-    () =>
-      referenceCriteria("Parent_Id", [
-        { module: parentModule, id: parentRecord.id },
-        ...parents.map(({ child }) => child),
-      ]),
-    [parentModule, parentRecord.id, parents],
-  );
-  const query = useMemo(
-    () => ({ viewId: viewId ?? "pending", page: 1, perPage: PAGE_SIZE, filters }),
-    [viewId, filters],
-  );
+  const [wholeQuery, ownQuery] = useMemo(() => {
+    const own = { module: parentModule, id: parentRecord.id };
+    const notesOf = (references: Parameters<typeof referenceCriteria>[1]) => ({
+      viewId: viewId ?? "pending",
+      page: 1,
+      perPage: PAGE_SIZE,
+      filters: referenceCriteria("Parent_Id", references),
+    });
+    return [notesOf([own, ...parents.map(({ child }) => child)]), notesOf([own])] as const;
+  }, [viewId, parentModule, parentRecord.id, parents]);
+  const query = scope === "all" ? wholeQuery : ownQuery;
+  const { filters } = query;
   const list = useRecordList("Notes", query, { enabled: ready });
   // The rail counts the whole list, also while the reader has narrowed it.
+  const whole = useRecordList("Notes", wholeQuery, { enabled: wholeReady });
   useReportRelatedCount(
-    list.data && !list.isPlaceholderData && scope === "all"
-      ? list.data.records.length + (list.data.moreRecords ? 1 : 0)
+    whole.data && !whole.isPlaceholderData
+      ? whole.data.records.length + (whole.data.moreRecords ? 1 : 0)
       : undefined,
+    views.isError || contactsError || dealsError || whole.isError,
   );
   const create = useCreateRecord("Notes");
   const update = useUpdateRecord("Notes");
@@ -350,11 +353,12 @@ export function NotesCardBody({ parentModule, parentRecord, recordPath }: NotesC
     }
   };
 
-  const loadFailed = views.isError || contactsError || dealsError || (ready && list.isError);
+  const rollsUp = scope === "all";
+  const loadFailed =
+    views.isError || (rollsUp && (contactsError || dealsError)) || (ready && list.isError);
   const loading =
     views.isLoading ||
-    contactsLoading ||
-    dealsLoading ||
+    (rollsUp && (contactsLoading || dealsLoading)) ||
     (ready && (list.isLoading || list.isPlaceholderData));
   const status = loadFailed ? (
     <RelatedRecordsListError />
@@ -371,7 +375,7 @@ export function NotesCardBody({ parentModule, parentRecord, recordPath }: NotesC
         Array.from({ length: Math.max(0, pageCount - 1) }, (_, i) => i + 2).map((page) => (
           <NotesPageLoader
             key={page}
-            viewId={viewId}
+            viewId={query.viewId}
             filters={filters}
             page={page}
             onLoaded={handlePageLoaded}

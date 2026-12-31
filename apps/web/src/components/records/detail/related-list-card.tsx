@@ -167,7 +167,7 @@ const ACTIVITY_CONTROL = /^(column-view|table-plus|expand)-/;
 
 export function RelatedListCard(props: RelatedListCardProps) {
   return (
-    <RelatedListIdProvider value={props.definition.id}>
+    <RelatedListIdProvider value={props.definition.columnKey ?? props.definition.id}>
       <CardOfList {...props} />
     </RelatedListIdProvider>
   );

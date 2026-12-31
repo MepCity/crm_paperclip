@@ -20,6 +20,8 @@ import "@/components/parts.css";
 
 export interface RelatedListEntry {
   id: string;
+  /** What its card counts under, where two lists can share an id. */
+  countKey?: string;
   label: string;
   targetId: string;
   tabId?: string;
@@ -368,7 +370,7 @@ export function RecordPageFrame({
             <div className="flex flex-col gap-(--size-rail-nested-row-gap)">
               {relatedEntries.map((entry) => (
                 <RailEntry
-                  key={entry.id}
+                  key={entry.countKey ?? entry.id}
                   entry={entry}
                   isSelected={activeSelectedId === entry.id}
                   onSelect={selectRelated}
@@ -511,7 +513,7 @@ function RailEntry({
 }) {
   const recordLabel = useRecordLabel();
   const t = useUiTranslations();
-  const count = useRelatedCountText(entry.id);
+  const count = useRelatedCountText(entry.countKey ?? entry.id);
   const { railAction } = entry;
   return (
     <div

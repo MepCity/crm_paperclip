@@ -138,7 +138,7 @@ export function PlanCardBody({
 }) {
   const t = useUiTranslations();
   const plan = useProjectPlan(project.id);
-  useReportRelatedCount(plan.isLoading || plan.isError ? undefined : plan.tasks.length);
+  useReportRelatedCount(plan.isLoading ? undefined : plan.tasks.length, plan.isError);
   const rights = useProjectRights(project);
   const [settings, change] = useSavedSettings<{ view: string }>("projects.plan", { view: "list" });
   const [open, setOpen] = useState<Open | null>(null);

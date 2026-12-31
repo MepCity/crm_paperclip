@@ -97,6 +97,7 @@ export function EmailsRecordCard({
   const { status, conversations, next, more, loadMore } = emails;
   useReportRelatedCount(
     activeTab === "mails" && status === "ready" ? conversations.length + (next ? 1 : 0) : undefined,
+    activeTab === "mails" && status === "error",
   );
   const printing = usePrintContent();
   // On paper there is no button for the older messages.

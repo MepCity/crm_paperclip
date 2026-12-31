@@ -131,7 +131,7 @@ export function CadencesCardBody({ module, recordId }: CadencesCardBodyProps) {
     enabled: isSupported && Boolean(recordId) && Boolean(orgSlug),
   });
 
-  useReportRelatedCount(isSuccess ? enrollments.length : undefined);
+  useReportRelatedCount(isSuccess ? enrollments.length : undefined, Boolean(error));
 
   const pauseMutation = useMutation({
     mutationFn: (enrollmentId: string) => pauseEnrollment(orgSlug, enrollmentId),

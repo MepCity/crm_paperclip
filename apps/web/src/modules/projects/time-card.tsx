@@ -33,8 +33,8 @@ export function TimeCardBody({ project }: { project: RecordData }) {
   const names = useUserNames();
   const fields = useFields(TIME_LOGS);
   const logs = useTimeLogs(project.id);
-  useReportRelatedCount(logs.data?.length);
   const plan = useProjectPlan(project.id);
+  useReportRelatedCount(logs.data?.length, logs.isError || plan.isError);
   const rights = useProjectRights(project);
   const remove = useDeleteRecords(TIME_LOGS);
   const refresh = useRefreshProject(project.id);

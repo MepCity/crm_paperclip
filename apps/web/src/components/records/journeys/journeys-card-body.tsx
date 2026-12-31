@@ -42,7 +42,7 @@ export function JourneysCardBody({ module, recordId }: JourneysCardBodyProps) {
     enabled: isSupported && Boolean(recordId) && Boolean(orgSlug),
   });
 
-  useReportRelatedCount(isSuccess ? instances.length : undefined);
+  useReportRelatedCount(isSuccess ? instances.length : undefined, Boolean(error));
 
   if (!isSupported) {
     return null;

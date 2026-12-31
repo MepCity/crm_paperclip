@@ -25,7 +25,10 @@ export function AttachmentsCardContainer({
 }: AttachmentsCardContainerProps) {
   const t = useUiTranslations();
   const attachments = useAttachments(parentModule, parentId);
-  useReportRelatedCount(attachments.loading || attachments.error ? undefined : attachments.total);
+  useReportRelatedCount(
+    attachments.loading ? undefined : attachments.total,
+    Boolean(attachments.error),
+  );
   const [dialog, setDialog] = useState<"link" | "cloud" | "documents" | null>(null);
   const [linkError, setLinkError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);

@@ -50,7 +50,10 @@ export function ConnectedRecordsCard({
   const [removing, setRemoving] = useState<ConnectedRecord | null>(null);
   const [error, setError] = useState<string | null>(null);
   const connections = useConnections(module, record.id, page);
-  useReportRelatedCount(connections.isPlaceholderData ? undefined : connections.data?.total);
+  useReportRelatedCount(
+    connections.isPlaceholderData ? undefined : connections.data?.total,
+    connections.isError,
+  );
   const change = useChangeConnections(module, record.id);
   const mayEdit = useModulePermission(module, "edit") && recordAllows(record.$access, "edit");
 
