@@ -401,6 +401,7 @@
     "loadRecordsFailed": "Unable to load records.",
     "contactsSummary": "Contacts summary",
     "moreContacts": "{count} more",
+    "moreContactsUncounted": "More",
     "moreContactsFailed": "The contacts could not be loaded.",
     "partiesSummary": "Company and contact",
     "relatedInformation": "Related information",

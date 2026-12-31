@@ -74,6 +74,8 @@ export function AccountsLinkedContactSummary({
   const contacts = open ? everyone : loaded.slice(0, 1);
   const total = more ? counted.data : loaded.length;
   const hidden = open || total === undefined ? 0 : total - contacts.length;
+  // Without their number the others can still be asked for.
+  const uncounted = !open && more && counted.isError;
 
   return (
     <section
@@ -89,14 +91,16 @@ export function AccountsLinkedContactSummary({
           </li>
         ))}
       </ul>
-      {hidden > 0 ? (
+      {hidden > 0 || uncounted ? (
         <button
           type="button"
           className="detail-contacts-more"
           disabled={expanded && all.isFetching}
           onClick={() => (expanded ? void all.refetch() : setExpanded(true))}
         >
-          {t("recordUi.detail.moreContacts", { count: String(hidden) })}
+          {hidden > 0
+            ? t("recordUi.detail.moreContacts", { count: String(hidden) })
+            : t("recordUi.detail.moreContactsUncounted")}
           <Icons.chevronDown aria-hidden className="size-3.5" />
         </button>
       ) : null}

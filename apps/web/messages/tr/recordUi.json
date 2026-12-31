@@ -401,6 +401,7 @@
     "loadRecordsFailed": "Kayıtlar yüklenemedi.",
     "contactsSummary": "Kişiler özeti",
     "moreContacts": "{count} Daha fazlası",
+    "moreContactsUncounted": "Daha fazlası",
     "moreContactsFailed": "Kişiler yüklenemedi.",
     "partiesSummary": "Firma ve kişi özeti",
     "relatedInformation": "İlgili bilgiler",

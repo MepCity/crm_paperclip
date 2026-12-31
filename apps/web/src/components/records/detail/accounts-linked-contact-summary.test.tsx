@@ -166,4 +166,24 @@ describe("AccountsLinkedContactSummary", () => {
     expect(container.firstChild).toBeNull();
     expect(api.useRecordList.mock.lastCall?.[2]).toEqual({ enabled: false });
   });
+
+  it("still opens the rest when they could not be counted", async () => {
+    const user = userEvent.setup();
+    answers(people(10), true);
+    api.useRecordCount.mockReturnValue({ data: undefined, isError: true });
+    const { rerender } = render(box());
+    await user.click(screen.getByRole("button", { name: "More" }));
+    api.useAllRecordPages.mockReturnValue({ data: people(11), isFetching: false, isError: false });
+    rerender(box());
+    expect(within(region()).getAllByRole("listitem")).toHaveLength(11);
+    expect(within(region()).queryByRole("button")).toBeNull();
+  });
+
+  it("shows masked ways to reach a person as plain text", () => {
+    const fields = { Full_Name: "Person 1", Email: "per***************", Phone: "555-****" };
+    answers([{ id: "c-1", fields }]);
+    render(box());
+    for (const mask of [fields.Email, fields.Phone])
+      expect(screen.getByText(mask).closest("a, button")).toBeNull();
+  });
 });
