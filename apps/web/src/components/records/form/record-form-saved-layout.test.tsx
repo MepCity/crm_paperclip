@@ -2,14 +2,15 @@ import { randomUUID } from "node:crypto";
 import {
   CustomizationService,
   type LayoutDefinition,
+  type LayoutRuleDefinition,
   schemaRevision,
 } from "@crm/core/customization";
-import { addTestFields, fieldBase } from "@crm/core/customization/test-fields";
+import { addTestFields, fieldBase, type NewField } from "@crm/core/customization/test-fields";
 import type { RecordInput } from "@crm/core/records";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { fixtureCustomizationPort } from "@crm/core/records/fixture/metadata-projection";
 import { cleanup, screen, waitFor } from "@testing-library/react";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { createClientRecordService } from "@/lib/api/client/client-record-service";
 import { ApiProvider } from "@/lib/api/client/provider";
 import { ModuleFormClient } from "@/modules/module-form-client";
@@ -25,7 +26,12 @@ afterEach(cleanup);
 type Section = LayoutDefinition["sections"][number] & { columns: string[][]; fields: string[] };
 
 /** An organization whose administrator saved a changed layout through the service. */
-async function saved(module: string, change: (sections: Section[]) => void, added?: string) {
+async function saved(
+  module: string,
+  change: (sections: Section[]) => void,
+  added?: Partial<NewField> & { apiName: string },
+  rule?: Partial<LayoutRuleDefinition["conditions"][number]>,
+) {
   const ctx = {
     ...{ orgId: randomUUID(), orgSlug: "saved-layout", orgName: "Saved layout" },
     ...{ userId: "admin", role: "admin" as const },
@@ -34,7 +40,7 @@ async function saved(module: string, change: (sections: Section[]) => void, adde
   await records.getModule(module);
   if (added)
     await addTestFields(ctx, module, [
-      { ...fieldBase, dataType: "text", apiName: added, label: added },
+      { ...fieldBase, dataType: "text", label: added.apiName, ...added } as NewField,
     ]);
   const port = fixtureCustomizationPort();
   const current = port.readEffectiveSync(ctx.orgId, module);
@@ -48,6 +54,27 @@ async function saved(module: string, change: (sections: Section[]) => void, adde
     },
     ["layout.save"],
   );
+  // Met by the accounts of one rating only.
+  if (rule)
+    await new CustomizationService(ctx, port, true).execute(
+      module,
+      {
+        expectedRevision: schemaRevision(port.readEffectiveSync(ctx.orgId, module)),
+        command: {
+          type: "layoutRule.save",
+          rule: {
+            ...{ name: "Acquired", description: "", primaryField: "field:Rating", active: true },
+            conditions: [
+              {
+                criteria: { field: "field:Rating", comparator: "equal", value: "Acquired" },
+                ...{ showFields: [], showSections: [], requireFields: [], ...rule },
+              },
+            ],
+          },
+        },
+      },
+      ["layoutRule.save"],
+    );
   return createClientRecordService(records, {
     listUsers: async () => [{ userId: "admin", name: "Admin", email: "admin@example.test" }],
   });
@@ -134,7 +161,7 @@ test("the task form follows an arranged layout, also with an added field in betw
       if (!added) throw new Error("No added field");
       move(sections, added, "Task Information", 0, 1);
     },
-    "Reason",
+    { apiName: "Reason" },
   );
   const { layout } = await service.getModule("Tasks");
   const wanted = layout.find(({ label }) => label === "Task Information")?.columns.flat() ?? [];
@@ -143,4 +170,82 @@ test("the task form follows an arranged layout, also with an added field in betw
     expect(drawn[1]).toBe("Reason");
     expect(drawn).toEqual(wanted.filter((name) => drawn.includes(name)));
   }
+});
+
+const ADDRESSES = "Address Information";
+const ownAddress: Partial<NewField> & { apiName: string } = {
+  ...{ apiName: "Site", dataType: "address", massUpdate: false },
+  views: { ...fieldBase.views, quickCreate: false },
+};
+const placeOwn = (sections: Section[]) => {
+  const own = sections.flatMap(({ fields }) => fields).find((id) => !id.startsWith("field:"));
+  if (own) {
+    move(sections, own, ADDRESSES, 0, 0);
+  }
+};
+const sections = [
+  ["only addresses", () => {}, undefined],
+  ["another field", (s: Section[]) => move(s, "field:Account_Site", ADDRESSES, 0, 0), undefined],
+  ["an own address", placeOwn, ownAddress],
+] as const;
+
+describe.each(sections)("a layout rule over a section with %s", (kind, change, added) => {
+  /** The billing fields and the required ones, for a record that misses the rule and one that meets it. */
+  const drawn = async (rule: Parameters<typeof saved>[3]) => {
+    const service = await saved("Accounts", change, added, rule);
+    const seen: { billing: string[]; shipping: boolean; required: boolean }[] = [];
+    for (const Rating of ["Active", "Acquired"]) {
+      const { id } = await service.create("Accounts", {
+        ...{ Account_Name: "Example", Rating, Billing_City: "Sample" },
+      });
+      const names = await form(service, "Accounts", id);
+      seen.push({
+        billing: names.filter((name) => name.startsWith("Billing_")),
+        shipping: names.includes("Shipping_City"),
+        required: Boolean(
+          document.querySelector('[data-form-field="Billing_City"] [aria-required="true"]'),
+        ),
+      });
+    }
+    return seen as [(typeof seen)[number], (typeof seen)[number]];
+  };
+
+  if (kind !== "only addresses")
+    test("hides and shows a whole address", async () => {
+      const [missed, met] = await drawn({ showFields: ["field:Billing_Address"] });
+      expect(missed).toMatchObject({ billing: [], shipping: true });
+      expect(met.billing).toContain("Billing_City");
+      expect(met.billing).toHaveLength(new Set(met.billing).size);
+    });
+
+  test("hides and shows one part, and requires one", async () => {
+    const [missed, met] = await drawn({ showFields: ["field:Billing_City"] });
+    expect(missed.billing).toEqual(met.billing.filter((name) => name !== "Billing_City"));
+    expect(met.billing).toContain("Billing_City");
+    const needed = await drawn({ requireFields: ["field:Billing_City"] });
+    expect(needed.map(({ required }) => required)).toEqual([false, true]);
+  });
+
+  test("hides and shows the section", async () => {
+    const [missed, met] = await drawn({ showSections: ["Accounts:section:2"] });
+    expect(missed).toMatchObject({ billing: [], shipping: false });
+    expect(met).toMatchObject({ billing: expect.arrayContaining(["Billing_City"]) });
+  });
+});
+
+test("a part that is read only stays so beside another field", async () => {
+  const service = await saved("Accounts", sections[1][1]);
+  const metadata = await service.getModule("Accounts");
+  vi.spyOn(service, "getModule").mockResolvedValue({
+    ...metadata,
+    fields: metadata.fields.map((field) =>
+      field.apiName === "Billing_City" ? { ...field, readOnly: true } : field,
+    ),
+  });
+  const { id } = await service.create("Accounts", { Account_Name: "Example" });
+  await form(service, "Accounts", id);
+  const inputs = (name: string) =>
+    document.querySelectorAll(`[data-form-field="${name}"] input:not([readonly]):not(:disabled)`)
+      .length;
+  expect([inputs("Billing_City"), inputs("Shipping_City")]).toEqual([0, 1]);
 });

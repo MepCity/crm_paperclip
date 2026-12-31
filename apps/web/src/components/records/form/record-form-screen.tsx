@@ -2191,6 +2191,8 @@ function LoadedRecordForm({
               if (field.addressPart || grouped.has(field.apiName)) return null;
               if (field.dataType === "address") return wizardRow(field.apiName, position);
               const own = groupsInSection.filter(({ parent }) => parent.apiName === field.apiName);
+              // A hidden address takes its parts along.
+              if (isPutAway(field.apiName)) return null;
               return own.length ? addressGroups(own) : row(field, position);
             });
           const layout = columns.length === 1 ? "single" : "two-column";
