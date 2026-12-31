@@ -27,30 +27,61 @@ export const addressPartNames = (parent: string) =>
 
 export const isAddress = (field: Pick<FieldDefinition, "dataType">) => field.dataType === "address";
 
+/** The addresses that standard modules have, and what may stand behind their prefix. */
+const BUILT_IN_ADDRESS = /^(Billing_|Shipping_|Mailing_|Other_|)Address$/;
 const BUILT_IN_PARTS = [
   ...["Country", "Flat_House_No_Building_Apartment_Name", "Street", "City", "State"],
   // The postal code has another name in each kind of module.
   ...["Zip_Code", "Zip", "Code", "Coordinates", "Latitude", "Longitude"],
 ];
 
-/** The fields that hold the parts of an address; none for a field of another kind. */
-export function addressPartsAmong(
-  field: Pick<FieldDefinition, "apiName" | "dataType" | "readOnly"> | undefined,
-  known: { has(name: string): boolean },
-): string[] {
+type Fields = ReadonlyMap<string, FieldDefinition>;
+
+/**
+ * The fields that hold the parts of an address; none for a field of another kind. A field of the
+ * organization is a part of its own address only, whatever its name is.
+ */
+export function addressPartsAmong(field: FieldDefinition | undefined, fields: Fields): string[] {
   if (!field) return [];
-  const names = isAddress(field)
-    ? addressPartNames(field.apiName)
-    : // A built-in address is a text the server composes: `Billing_Address` of `Billing_City`.
-      field.readOnly && /^(.+_)?Address$/.test(field.apiName)
-      ? BUILT_IN_PARTS.map((part) => field.apiName.slice(0, -"Address".length) + part)
-      : [];
-  return names.filter((name) => known.has(name));
+  if (isAddress(field)) return addressPartNames(field.apiName).filter((name) => fields.has(name));
+  const prefix = field.custom ? undefined : BUILT_IN_ADDRESS.exec(field.apiName)?.[1];
+  if (prefix === undefined) return [];
+  return BUILT_IN_PARTS.map((part) => prefix + part).filter(
+    (name) => fields.has(name) && !fields.get(name)?.custom,
+  );
 }
 
-/** The names with the parts of every address among them. */
-export const withAddressParts = (
+/** A part can be entered only with these: a state is picked by country, coordinates are a pair. */
+const ENTERED_WITH = [
+  ["State", "Country"],
+  ["State_Province", "Country_Region"],
+  ["Latitude", "Longitude"],
+  ["Longitude", "Latitude"],
+] as const;
+
+/**
+ * The names with the parts of every address among them, except the kept parts and what those are
+ * entered with.
+ */
+export function withAddressParts(
   names: Iterable<string>,
-  fields: ReadonlyMap<string, FieldDefinition>,
-): Set<string> =>
-  new Set([...names].flatMap((name) => [name, ...addressPartsAmong(fields.get(name), fields)]));
+  fields: Fields,
+  kept: (name: string) => boolean = () => false,
+): Set<string> {
+  const all = new Set(names);
+  for (const name of [...all]) {
+    const parts = addressPartsAmong(fields.get(name), fields);
+    const stay = new Set(
+      parts
+        .filter(kept)
+        .flatMap((part) => [
+          part,
+          ...ENTERED_WITH.flatMap(([end, other]) =>
+            part === end || part.endsWith(`_${end}`) ? [part.slice(0, -end.length) + other] : [],
+          ),
+        ]),
+    );
+    for (const part of parts) if (!stay.has(part)) all.add(part);
+  }
+  return all;
+}

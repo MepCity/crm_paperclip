@@ -11,6 +11,7 @@ import { layoutState } from "../records/layout-rules";
 import type { OrgContext } from "../tenancy/types";
 import type { CustomizationCommand } from "./commands";
 import { CustomizationService } from "./service";
+import { addTestFields, fieldBase, type NewField } from "./test-fields";
 
 type SaveRule = Extract<CustomizationCommand, { type: "layoutRule.save" }>;
 type Condition = SaveRule["rule"]["conditions"][number];
@@ -194,6 +195,43 @@ describe("layout rules", () => {
     const { hidden } = await t.state({});
     expect(hidden.has("Zip_Code")).toBe(true);
     expect([hidden.has("Street"), hidden.has("City")]).toEqual([false, false]);
+  });
+
+  it("take a field of the organization for no part of a built-in address", async () => {
+    const t = setup();
+    await addTestFields(t.ctx, "Leads", [
+      { ...fieldBase, dataType: "text", apiName: "Code", label: "Code" } as NewField,
+    ]);
+    const { fields } = await t.records().getModule("Leads");
+    const code = fields.find(({ apiName }) => apiName === "Code");
+    expect(code?.custom).toBe(true);
+    const own = (await t.effective()).fields.find(({ apiName }) => apiName === "Code")?.id ?? "";
+    await t.save([
+      condition({ criteria: source("Trade Show"), showFields: ["field:Address"] }),
+      condition({ requireFields: [own] }),
+    ]);
+    const { hidden, required } = await t.state({ Lead_Source: "Cold Call" });
+    expect([hidden.has("City"), hidden.has("Code")]).toEqual([true, false]);
+    expect([...required]).toEqual(["Code"]);
+    await expect(
+      t.records().create("Leads", lead({ Lead_Source: "Cold Call" })),
+    ).rejects.toMatchObject({ fieldErrors: { Code: ["This field is required."] } });
+  });
+
+  it.each([
+    ["State", "Country"],
+    ["Longitude", "Latitude"],
+    ["Latitude", "Longitude"],
+  ])("keep with a needed %s what it is entered with", async (part, other) => {
+    const t = setup();
+    await t.run({
+      type: "field.patch",
+      fieldId: `field:${part}`,
+      properties: { required: true },
+    });
+    await t.save([condition({ showFields: ["field:Address"], requireFields: [] })]);
+    const { hidden } = await t.state({});
+    expect([part, other, "City"].map((name) => hidden.has(name))).toEqual([false, false, true]);
   });
 
   it("never ask for a field that another rule hides", async () => {

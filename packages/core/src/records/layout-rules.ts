@@ -42,7 +42,7 @@ const met = (
  * What the layout rules make of a record. A field or section that rules control is shown when any
  * condition that names it is met; a field has to be shown both by itself and by its section.
  * An address takes its parts along, except one nobody could do without: a part that is always
- * required, or that a rule decides by.
+ * required, or that a rule decides by, stays with what it is entered with.
  */
 export function layoutState(
   rules: readonly LayoutRule[],
@@ -70,9 +70,7 @@ export function layoutState(
   ]);
   const needed = (name: string) =>
     fields.get(name)?.required || rules.some(({ primaryField }) => primaryField === name);
-  const hidden = new Set(
-    [...withAddressParts(named, fields)].filter((name) => named.has(name) || !needed(name)),
-  );
+  const hidden = withAddressParts(named, fields, needed);
   for (const name of hidden) required.delete(name);
   return { hidden, required };
 }
