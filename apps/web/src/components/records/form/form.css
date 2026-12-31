@@ -263,13 +263,21 @@
   border-radius: var(--radius-form-field-group);
 }
 
-.record-form-address-groups--dual .record-form-field-group {
+:is(.record-form-address-groups--dual, .record-form-column) .record-form-field-group {
   flex: 1 1 0;
   min-width: 0;
   width: auto;
 }
 
-.record-form-address-groups--dual .record-form-field-group .record-form-row__control > * {
+/* Between other fields the addresses stand in the columns, as far apart as on their own. */
+.record-form-column--right .record-form-field-group {
+  margin-inline-start: var(--space-4);
+}
+
+:is(.record-form-address-groups--dual, .record-form-column)
+  .record-form-field-group
+  .record-form-row__control
+  > * {
   max-width: 100%;
 }
 
@@ -385,13 +393,17 @@
     var(--size-form-input-group-width);
 }
 
-.record-form-address-groups--dual .record-form-field-group .record-form-row--left {
+:is(.record-form-address-groups--dual, .record-form-column)
+  .record-form-field-group
+  .record-form-row--left {
   grid-template-columns:
     var(--size-form-label-column-left) var(--size-form-label-gap)
     minmax(0, 1fr);
 }
 
-.record-form-address-groups--dual .record-form-field-group .record-form-coordinates {
+:is(.record-form-address-groups--dual, .record-form-column)
+  .record-form-field-group
+  .record-form-coordinates {
   max-width: 100%;
 }
 
@@ -983,8 +995,12 @@
 
   .record-form-column,
   .record-form-field-group,
-  .record-form-address-groups--dual .record-form-field-group {
+  :is(.record-form-address-groups--dual, .record-form-column) .record-form-field-group {
     width: 100%;
+  }
+
+  .record-form-column--right .record-form-field-group {
+    margin-inline-start: 0;
   }
 
   .record-form-section__header {
@@ -1009,7 +1025,9 @@
 
   .record-form-row,
   .record-form-field-group .record-form-row--left,
-  .record-form-address-groups--dual .record-form-field-group .record-form-row--left {
+  :is(.record-form-address-groups--dual, .record-form-column)
+    .record-form-field-group
+    .record-form-row--left {
     grid-template-columns: minmax(0, 1fr);
   }
 
