@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CustomizationService } from "../../customization/service";
+import { addTestFields, fieldBase } from "../../customization/test-fields";
 import { ForbiddenError } from "../../errors";
 import type { OrgContext } from "../../tenancy/types";
 import { CurrencyService } from "./currency-service";
@@ -32,7 +33,20 @@ async function twoCurrencies() {
   return { ctx, records, currencies, before };
 }
 
+const amounts = ["Leads", "Accounts", "Deals", "Campaigns"];
+
 describe("organization currencies", () => {
+  it("leaves the layouts as nobody arranged them, also with fields added since", async () => {
+    const { ctx, records } = await twoCurrencies();
+    for (const module of amounts)
+      for (const apiName of ["First_Added", "Second_Added", "Third_Added"])
+        await addTestFields(ctx, module, [
+          { ...fieldBase, dataType: "text", apiName, label: apiName },
+        ]);
+    for (const module of amounts)
+      expect((await records.getModule(module)).layoutArranged, module).toBeUndefined();
+  });
+
   it("proposes a home currency and fixes it once confirmed", async () => {
     const service = new CurrencyService(context());
     expect(await service.list()).toMatchObject({ confirmed: false, home: { isoCode: "TRY" } });

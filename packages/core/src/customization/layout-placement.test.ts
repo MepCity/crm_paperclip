@@ -24,6 +24,10 @@ test.each([
     "a new section",
     layout(["more", ["new"]], ["info", ["name", "type"], ["phone", "city"]], ["notes", ["text"]]),
   ],
+  [
+    "fields that the system placed",
+    layout(["info", ["name", "system:Currency", "type"], ["phone", "city"]], ["notes", ["text"]]),
+  ],
 ])("%s arranges nothing", (_name, saved) => {
   expect(isArranged(own, saved)).toBe(false);
 });
@@ -35,6 +39,7 @@ test.each([
   ["one column", layout(["info", ["name", "type", "phone", "city"]])],
   ["a new field in between", layout(["info", ["name", "new", "type"], ["phone", "city"]])],
   ["a field in a new section", layout(["more", ["name"]], ["info", ["type"], ["phone", "city"]])],
+  ["an empty column more", layout(["info", ["name", "type"], ["phone", "city"], []])],
 ])("%s is an arrangement", (_name, saved) => {
   expect(isArranged(own, saved)).toBe(true);
 });

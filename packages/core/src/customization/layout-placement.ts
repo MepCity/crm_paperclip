@@ -1,3 +1,4 @@
+import { isSystemFieldId } from "../records/currencies";
 import type { LayoutDefinition } from "./types";
 
 function shortestColumn(columns: readonly (readonly string[])[]): number {
@@ -59,14 +60,16 @@ export function withFieldPlaced(
 
 /**
  * Whether the fields of the module stand elsewhere than in its own layout. Fields that were added
- * under them, or taken out from among them, arrange nothing.
+ * under them, or taken out from among them, arrange nothing; nor do those that the system places.
  */
 export function isArranged(own: LayoutDefinition | undefined, saved: LayoutDefinition): boolean {
   const known = new Set(own?.sections.flatMap(({ columns }) => columns.flat()));
   return saved.sections.some(({ id, columns }) => {
-    const before = own?.sections.find((section) => section.id === id)?.columns ?? [];
-    return columns.some((column, index) => {
-      const standing = (before[index] ?? []).filter((field) => column.includes(field));
+    const before = own?.sections.find((section) => section.id === id)?.columns;
+    if (before && before.length !== columns.length) return true;
+    return columns.some((placed, index) => {
+      const column = placed.filter((field) => !isSystemFieldId(field));
+      const standing = (before?.[index] ?? []).filter((field) => column.includes(field));
       const kept = column.filter((field) => known.has(field));
       return (
         kept.length !== standing.length || standing.some((field, place) => field !== column[place])
