@@ -72,6 +72,7 @@ test("the directory that every page reads says the same as the screens", () => {
     });
     expect(entry?.search).toEqual(screen.search);
     expect(entry?.list.linkField).toBe(list.linkField);
+    expect(entry?.detail.linkedParties).toEqual(detail.linkedParties);
     expect(entry?.form.recordPickerChrome).toBe(form.recordPickerChrome);
     expect(moduleEntryByTab(tab)).toBe(entry);
     const examples: RecordData["fields"][] = [

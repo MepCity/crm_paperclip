@@ -1,3 +1,4 @@
+import { linkOf } from "@/components/records/detail/linked-parties";
 import { apiKeys } from "@/lib/api/client/query-keys";
 import { dehydratePageQueries, pageReads } from "@/lib/api/page-prefetch";
 import { assertPageRead } from "@/lib/api/page-record-service";
@@ -20,9 +21,22 @@ export async function prefetchModuleRecord({ route, module, context }: ModulePag
   if (name === "Leads" && record.fields.Converted__s === true)
     return dehydratePageQueries(reads.client);
 
+  const { linkedParties } = module.detail;
+  const parties = linkedParties
+    ? [linkedParties.company, linkedParties.contact].flatMap(
+        (field) => linkOf(record.fields[field]) ?? [],
+      )
+    : [];
   await Promise.allSettled([
     reads.module(),
     reads.users(),
+    // Each read checks its own right; one that is refused is left to the page.
+    ...parties.map((link) =>
+      reads.client.prefetchQuery({
+        queryKey: apiKeys.record(orgSlug, link.module, link.id),
+        queryFn: () => reads.records.get(link.module, link.id),
+      }),
+    ),
     reads.client.prefetchQuery({
       queryKey: apiKeys.recordCanvas(orgSlug, name),
       queryFn: async () => {

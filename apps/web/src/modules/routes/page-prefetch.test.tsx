@@ -524,3 +524,49 @@ it("keeps a failed server list out of hydration and lets the client load it", as
   expect(await screen.findByRole("table", { name: "Records" })).toBeTruthy();
   expect(browserList).toHaveBeenCalledTimes(1);
 });
+
+it("reads the company and the contact of a document with it, as far as the reader may", async () => {
+  const { page, records } = fixture();
+  const quotes = moduleEntry("Quotes");
+  if (!quotes) throw new Error("Missing Quotes module");
+  const account = await records.create("Accounts", { Account_Name: "Example" });
+  const contact = await records.create("Contacts", { Last_Name: "Person" });
+  const product = await records.create("Products", { Product_Name: "Part" });
+  const quote = await records.create("Quotes", {
+    Subject: "Offer",
+    Account_Name: { module: "Accounts", id: account.id },
+    Contact_Name: { module: "Contacts", id: contact.id },
+    Quoted_Items: [
+      {
+        ...{ Product_Name: { module: "Products", id: product.id } },
+        ...{ Quantity: 1, List_Price: 1 },
+      },
+    ],
+  });
+  const read = async () => {
+    const state = await prefetchModuleRecord({
+      ...page,
+      module: quotes,
+      route: { ...page.route, moduleTab: "Quotes", recordId: quote.id },
+    });
+    return state?.queries.map(({ queryKey }) => queryKey.at(-1));
+  };
+  expect(await read()).toEqual(expect.arrayContaining([quote.id, account.id, contact.id]));
+
+  const permissions = standardPermissions();
+  sources.snapshot.mockResolvedValue({
+    profileKind: "standard",
+    permissions: {
+      ...permissions,
+      modules: {
+        ...permissions.modules,
+        Contacts: { ...permissions.modules.Contacts, view: false },
+      },
+    },
+  } satisfies Partial<AccessSnapshot>);
+  const get = vi.spyOn(records, "get");
+  const known = await read();
+  expect(known).toContain(account.id);
+  expect(known).not.toContain(contact.id);
+  expect(get.mock.calls.map(([module]) => module)).not.toContain("Contacts");
+});

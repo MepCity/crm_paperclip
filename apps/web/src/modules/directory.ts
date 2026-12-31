@@ -36,7 +36,9 @@ export interface ModuleEntry
   > {
   list: { linkField: string };
   form: Pick<ModuleScreenDefinition["form"], "recordPickerChrome">;
-  detail: { header: (record: RecordData) => { title: string } };
+  detail: Pick<ModuleScreenDefinition["detail"], "linkedParties"> & {
+    header: (record: RecordData) => { title: string };
+  };
 }
 
 type Navigation = ModuleEntry["navigation"];
@@ -50,7 +52,13 @@ const entry = (
   header: Titled = ({ fields }) => ({
     title: typeof fields[linkField] === "string" ? String(fields[linkField]) : "",
   }),
-  { search, ...form }: ModuleEntry["form"] & Pick<ModuleEntry, "search"> = {},
+  {
+    search,
+    linkedParties,
+    ...form
+  }: ModuleEntry["form"] &
+    Pick<ModuleEntry, "search"> &
+    Pick<ModuleEntry["detail"], "linkedParties"> = {},
 ): ModuleEntry => ({
   apiName,
   tab: moduleTab(apiName),
@@ -61,8 +69,11 @@ const entry = (
   ...(search ? { search } : {}),
   list: { linkField },
   form,
-  detail: { header },
+  detail: { header, ...(linkedParties ? { linkedParties } : {}) },
 });
+
+/** What the record pages of the sales documents introduce; the server reads it with the record. */
+const parties = { linkedParties: { company: "Account_Name", contact: "Contact_Name" } };
 
 const names = english.metadata.modules;
 const entries: readonly ModuleEntry[] = [
@@ -152,12 +163,15 @@ const entries: readonly ModuleEntry[] = [
     { id: "quotes", icon: Icons.handshake, group: "flat" },
     "Subject",
     quotesRecordHeaderIdentity,
+    parties,
   ),
   entry(
     "Sales_Orders",
     names.Sales_Orders,
     { id: "sales-orders", icon: Icons.shoppingCart, group: "flat" },
     "Subject",
+    undefined,
+    parties,
   ),
   entry(
     "Purchase_Orders",
@@ -171,6 +185,7 @@ const entries: readonly ModuleEntry[] = [
     { id: "invoices", icon: Icons.file, group: "flat" },
     "Subject",
     invoicesRecordHeaderIdentity,
+    parties,
   ),
   entry(
     "Vendors",
