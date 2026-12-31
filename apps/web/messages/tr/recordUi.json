@@ -400,6 +400,8 @@
     "footer": "Kayıt Yönetimi Bölümü",
     "loadRecordsFailed": "Kayıtlar yüklenemedi.",
     "contactsSummary": "Kişiler özeti",
+    "moreContacts": "{count} Daha fazlası",
+    "moreContactsFailed": "Kişiler yüklenemedi.",
     "relatedInformation": "İlgili bilgiler",
     "relatedPerson": "İlgili kişi",
     "panelTabs": "Panel sekmeleri",

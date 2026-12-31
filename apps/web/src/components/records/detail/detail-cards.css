@@ -96,12 +96,113 @@
   min-height: var(--size-detail-business-row-pitch);
 }
 
+/* The mark of a field tooltip: in the gap of a business row, right after a label elsewhere. */
+.detail-field-hint {
+  display: inline-flex;
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  border-radius: var(--radius-full);
+  color: var(--color-text);
+}
+
+.detail-field-tooltip {
+  max-width: min(520px, calc(100vw - 16px));
+  padding: 10px;
+  font-size: var(--text-control);
+  overflow-wrap: anywhere;
+}
+
+.detail-business-row > .detail-field-hint {
+  grid-column: 2;
+  justify-self: center;
+  margin-block-start: calc((var(--size-list-line-height) - 12px) / 2);
+}
+
+.detail-field-label > .detail-field-hint {
+  margin-inline-start: var(--space-1);
+  vertical-align: middle;
+}
+
 .detail-business-row > .detail-field-label {
   grid-column: 1;
 }
 
 .detail-business-row > .detail-field-value-wrap {
   grid-column: 3;
+}
+
+.detail-contacts-card {
+  padding-block: var(--size-detail-card-padding);
+  color: var(--color-text);
+}
+
+.detail-contacts-title {
+  margin-block-end: var(--space-4);
+  line-height: var(--size-list-line-height);
+  font-size: var(--text-detail-details-toggle);
+  font-weight: var(--font-weight-semibold);
+}
+
+.detail-contact {
+  display: flex;
+  min-height: var(--size-record-contact-portrait);
+  gap: 15px;
+  overflow-wrap: anywhere;
+}
+
+.detail-contact + .detail-contact {
+  margin-block-start: 13px;
+}
+
+.detail-contact-portrait {
+  box-sizing: border-box;
+  width: var(--size-record-contact-portrait);
+  height: var(--size-record-contact-portrait);
+  flex: none;
+  overflow: hidden;
+  border: 1px solid var(--color-control-border);
+  border-radius: var(--radius-full);
+  background: var(--color-bg);
+  color: var(--color-avatar);
+}
+
+.detail-contact-name {
+  display: block;
+  width: fit-content;
+  font-size: var(--text-control);
+  font-weight: var(--font-weight-semibold);
+  line-height: 16px;
+}
+
+.detail-contact-line {
+  display: flex;
+  min-height: 29px;
+  gap: 10px;
+  font-size: var(--text-control);
+  line-height: 19px;
+}
+
+.detail-contact-name + .detail-contact-line {
+  margin-block-start: 10px;
+}
+
+.detail-contacts-more {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-block-start: 13px;
+  padding-block-start: var(--space-4);
+  border-block-start: 1px solid var(--color-detail-divider);
+  color: var(--color-primary);
+  font-size: var(--text-control);
+  cursor: pointer;
+}
+
+.detail-contacts-more:hover {
+  text-decoration: underline;
 }
 
 .detail-details-toggle {
@@ -112,7 +213,7 @@
   padding-block: var(--size-detail-details-toggle-padding-block);
   line-height: var(--size-list-line-height);
   font-size: var(--text-detail-details-toggle);
-  font-weight: var(--font-weight-normal);
+  font-weight: var(--font-weight-semibold);
   color: var(--color-text-strong);
   text-align: left;
   background: transparent;
@@ -497,6 +598,19 @@ html[data-motion="minimum"] [data-record-related-highlight]::before {
 
   [data-record-frame] .detail-field-value-wrap {
     grid-column: 1;
+  }
+
+  /* One column: the mark stays on the line of the label. */
+  [data-record-frame] .detail-business-row:has(> .detail-field-hint) {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  [data-record-frame] .detail-business-row:has(> .detail-field-hint) > .detail-field-value-wrap {
+    grid-column: 1 / -1;
+  }
+
+  [data-record-frame] .detail-business-row > .detail-field-hint {
+    justify-self: start;
   }
 
   [data-record-frame] .detail-field-edit,

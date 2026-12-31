@@ -5,6 +5,7 @@ import type { FieldDefinition, FieldValue } from "@crm/core/records";
 import { type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
+import { Tooltip, TooltipTrigger } from "@/components/ui/tooltip";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { moduleSuffixLabel, useRecordLabel } from "@/i18n/record-labels";
@@ -49,6 +50,23 @@ export interface DetailFieldPieces {
   extras: ReactNode;
   editing: boolean;
   empty: boolean;
+}
+
+/** Shows the tooltip of the field to the mouse and to the keyboard. */
+function DetailFieldHint({ text, label }: { text: string; label: string }) {
+  const t = useUiTranslations();
+  return (
+    <TooltipTrigger>
+      <Button
+        variant="ghost"
+        className="detail-field-hint"
+        aria-label={`${label}: ${t("records.form.help")}`}
+      >
+        <Icons.recordInfoFilled aria-hidden className="size-3" />
+      </Button>
+      <Tooltip className="detail-field-tooltip">{text}</Tooltip>
+    </TooltipTrigger>
+  );
 }
 
 export function DetailFieldRow({
@@ -230,6 +248,7 @@ export function DetailFieldRow({
       empty: isFieldValueEmpty(field, value),
     });
 
+  const hint = field.tooltip ? <DetailFieldHint text={field.tooltip} label={label} /> : null;
   return (
     <div
       className={rowClass}
@@ -237,7 +256,11 @@ export function DetailFieldRow({
       data-detail-wrapped={wrappedValue ? "true" : undefined}
       data-detail-wrapped-link={wrappedLink ? "true" : undefined}
     >
-      <div className="detail-field-label">{label}</div>
+      <div className="detail-field-label">
+        {label}
+        {layout === "business" ? null : hint}
+      </div>
+      {layout === "business" ? hint : null}
       <div
         className="detail-field-value-wrap"
         data-editable-value={edit && !editing ? "" : undefined}

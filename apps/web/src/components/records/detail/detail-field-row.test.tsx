@@ -274,3 +274,20 @@ test.each([true, false])(
     expect(onCall).toHaveBeenCalledTimes(create ? 2 : 0);
   },
 );
+
+test.each(["business", "details", "details-full"] as const)(
+  "the %s layout shows the tooltip of a field to the pointer and to the keyboard",
+  async (layout) => {
+    const user = userEvent.setup();
+    render(row({ layout, field: field({ tooltip: "Last three years" }) }));
+    const mark = screen.getByRole("button", { name: "Company: Help" });
+    await user.tab();
+    expect(document.activeElement).toBe(mark);
+    expect(screen.getByRole("tooltip").textContent).toBe("Last three years");
+  },
+);
+
+test("a field without a tooltip has no mark", () => {
+  render(row());
+  expect(screen.queryByRole("button")).toBeNull();
+});

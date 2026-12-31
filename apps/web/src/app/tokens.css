@@ -958,6 +958,12 @@
   --size-record-side-panel-width: 300px;
   --size-record-rail-heading-height: 38px;
   --size-record-rail-text-inset: 8.5px;
+  --size-record-rail-count: 21px;
+  --text-record-rail-count: 13px;
+  --color-record-rail-count: #f3f5ff;
+  --size-record-contact-portrait: 34px;
+  --color-record-contact-line-mail: #cfe1ff;
+  --color-record-contact-line-phone: #c9f0d8;
   --size-record-tab-row-height: 62px;
   --size-record-tab-top: 14px;
   --size-record-toggle-slot: 36px;
@@ -1142,7 +1148,7 @@
   --size-line-items-order-band: 58px;
   --text-line-items: 13px;
   --text-line-items-section: 14px;
-  --text-detail-details-toggle: 12px;
+  --text-detail-details-toggle: 15px;
   --size-record-print-sidebar: 250px;
   --size-record-print-margin: 20px;
   --size-record-print-select-width: 150px;

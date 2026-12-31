@@ -945,6 +945,12 @@ rendered widths and weight axis. Components inherit `--font-sans` and need no fa
 | `--size-record-side-panel-width` | `300px` | activities-record-detail.md › Visual layout V11 › white panel x=1170–1470 | from spec |
 | `--size-record-rail-heading-height` | `38px` | record-detail.md › Related-list rail › 161 − 123 first-row offset | from spec |
 | `--size-record-rail-text-inset` | `8.5px` | record-detail.md › Related-list rail › 340.5 − 332 label inset | from spec |
+| `--size-record-rail-count` | `21px` | Least width of the record count beside a related list in the rail | measured |
+| `--text-record-rail-count` | `13px` | Record count beside a related list in the rail | measured |
+| `--color-record-rail-count` | `#f3f5ff` | Record count fill beside a related list in the rail | measured |
+| `--size-record-contact-portrait` | `34px` | Round portrait of a contact on the page of a company | measured |
+| `--color-record-contact-line-mail` | `#cfe1ff` | Fill of the envelope and handset icons of a contact on the page of a company | chosen |
+| `--color-record-contact-line-phone` | `#c9f0d8` | Fill of the desk telephone icon of a contact on the page of a company | chosen |
 | `--size-record-tab-row-height` | `62px` | record-detail.md › Canvas and tab row; Status strip › 185 − 123 card offset | from spec |
 | `--size-record-tab-top` | `14px` | record-detail.md › Canvas and tab row › 137 − 123 pill offset | from spec |
 | `--size-record-toggle-slot` | `36px` | record-detail.md › Canvas and tab row › 588 − 552 reserved slot | from spec |
@@ -1116,7 +1122,7 @@ rendered widths and weight axis. Components inherit `--font-sans` and need no fa
 | `--size-line-items-order-band` | `58px` | Line items order band | measured |
 | `--text-line-items` | `13px` | Line items | measured |
 | `--text-line-items-section` | `14px` | Line items section | measured |
-| `--text-detail-details-toggle` | `12px` | Detail details toggle | measured |
+| `--text-detail-details-toggle` | `15px` | Details toggle and the title of the contacts card | measured |
 | `--size-record-print-sidebar` | `250px` | Record print sidebar | measured |
 | `--size-record-print-margin` | `20px` | Record print margin | measured |
 | `--size-record-print-select-width` | `150px` | Record print select width | measured |

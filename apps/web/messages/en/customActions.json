@@ -112,6 +112,7 @@
     "urlSection": "Build your URL",
     "deleteMessage": "The button disappears from every page. This cannot be undone.",
     "more": "More buttons",
+    "manage": "Manage Buttons",
     "tooMany": "At most {max} selected records",
     "component": "Component",
     "componentNote": "Opens in a window over the page. Only published components can be chosen; they are made in SlyteUI.",

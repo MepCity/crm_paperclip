@@ -112,6 +112,7 @@
     "urlSection": "URL'nizi Kurun",
     "deleteMessage": "Düğme tüm sayfalardan kalkar. Bu işlem geri alınamaz.",
     "more": "Diğer düğmeler",
+    "manage": "Düğmeleri Yönet",
     "tooMany": "En çok {max} seçili kayıt",
     "component": "Bileşen",
     "componentNote": "Sayfanın üzerinde bir pencerede açılır. Yalnızca yayımlanmış bileşenler seçilebilir; bunlar SlyteUI'da hazırlanır.",

@@ -20,6 +20,7 @@ const expectedIcons = [
   "recordCheck",
   "inlineCheck",
   "recordInfo",
+  "recordInfoFilled",
   "recordPanelCheck",
   "recordPanelSearch",
   "recordPortrait",

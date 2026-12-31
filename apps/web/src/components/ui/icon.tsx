@@ -443,6 +443,25 @@ function RecordInfo(props: SVGProps<SVGSVGElement>) {
   );
 }
 
+/** The same mark filled, for the tooltip of a field on a record page. */
+function RecordInfoFilled({ "aria-hidden": ariaHidden, ...props }: SVGProps<SVGSVGElement>) {
+  return (
+    <svg
+      viewBox="0 0 12 12"
+      fill="currentColor"
+      {...props}
+      aria-hidden={ariaHidden}
+      role={ariaHidden ? undefined : "img"}
+      aria-label={ariaHidden ? undefined : props["aria-label"]}
+    >
+      <path
+        fillRule="evenodd"
+        d="M6 0a6 6 0 1 0 0 12A6 6 0 0 0 6 0Zm-.75 5h1.5v4h-1.5ZM6 2.4a.9.9 0 1 1 0 1.8.9.9 0 0 1 0-1.8Z"
+      />
+    </svg>
+  );
+}
+
 /**
  * Column options menu arrows. Original drawings: the list spec measures the glyph colour
  * only, never its shape, so the shape follows the shared arrow idiom (stem plus head).
@@ -561,6 +580,7 @@ export const Icons = {
   recordPanelCheck: RecordPanelCheck,
   recordPanelSearch: FilterSearch,
   recordInfo: RecordInfo,
+  recordInfoFilled: RecordInfoFilled,
   recordPortrait: RecordPortrait,
   thumbDown: ThumbDown,
   thumbUp: ThumbUp,

@@ -400,6 +400,8 @@
     "footer": "Record Management Section",
     "loadRecordsFailed": "Unable to load records.",
     "contactsSummary": "Contacts summary",
+    "moreContacts": "{count} more",
+    "moreContactsFailed": "The contacts could not be loaded.",
     "relatedInformation": "Related information",
     "relatedPerson": "Related person",
     "panelTabs": "Panel tabs",
