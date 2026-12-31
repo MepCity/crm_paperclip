@@ -77,6 +77,7 @@ describe("record port type boundary", () => {
       "WHOLE_READ_PAGE_SIZE",
       "addressPartName",
       "addressPartNames",
+      "addressPartsAmong",
       "autoNumberText",
       "baselineFieldId",
       "baselineLayoutId",
@@ -139,6 +140,7 @@ describe("record port type boundary", () => {
       "subformRows",
       "supportsPicklistHistory",
       "taxLabel",
+      "withAddressParts",
       "withFormulas",
     ]);
   });

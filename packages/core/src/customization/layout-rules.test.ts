@@ -165,6 +165,37 @@ describe("layout rules", () => {
     expect((await records.get("Leads", id)).fields.Fax).toBe("123");
   });
 
+  it("hide an address with its parts, and ask for none of them", async () => {
+    const t = setup();
+    await t.save([
+      condition({ criteria: source("Trade Show"), showFields: ["field:Address"] }),
+      condition({ requireFields: ["field:City"] }),
+    ]);
+    const parts = ["Address", "City", "Coordinates", "Country", "Latitude", "Street", "Zip_Code"];
+    const call = await t.state({ Lead_Source: "Cold Call" });
+    expect([...call.hidden]).toEqual(expect.arrayContaining(parts));
+    expect(call.required.size).toBe(0);
+    expect((await t.state({ Lead_Source: "Trade Show" })).hidden.size).toBe(0);
+    await t.records().create("Leads", lead({ Lead_Source: "Cold Call" }));
+  });
+
+  it("keep a part that is always required, or decides, in view", async () => {
+    const t = setup();
+    await t.run({ type: "field.patch", fieldId: "field:Street", properties: { required: true } });
+    await t.save(
+      [
+        condition({
+          criteria: { field: "field:City", comparator: "equal", value: "Bursa" },
+          showFields: ["field:Address"],
+        }),
+      ],
+      { primaryField: "field:City" },
+    );
+    const { hidden } = await t.state({});
+    expect(hidden.has("Zip_Code")).toBe(true);
+    expect([hidden.has("Street"), hidden.has("City")]).toEqual([false, false]);
+  });
+
   it("never ask for a field that another rule hides", async () => {
     const t = setup();
     await t.save();

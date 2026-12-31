@@ -1,3 +1,4 @@
+import { withAddressParts } from "./address-fields";
 import type { Criteria, FieldDefinition, RecordData } from "./contract";
 import { type CriteriaRuntime, matches } from "./fixture/query";
 import { changedField, criteriaFields, isEmptyValue } from "./validation-rules";
@@ -40,6 +41,8 @@ const met = (
 /**
  * What the layout rules make of a record. A field or section that rules control is shown when any
  * condition that names it is met; a field has to be shown both by itself and by its section.
+ * An address takes its parts along, except one nobody could do without: a part that is always
+ * required, or that a rule decides by.
  */
 export function layoutState(
   rules: readonly LayoutRule[],
@@ -61,10 +64,15 @@ export function layoutState(
       });
     if (applies) for (const name of condition.requireFields) required.add(name);
   }
-  const hidden = new Set([
+  const named = new Set([
     ...[...shownFields].flatMap(([name, shown]) => (shown ? [] : [name])),
     ...[...shownSections.values()].flatMap((section) => (section.shown ? [] : section.fields)),
   ]);
+  const needed = (name: string) =>
+    fields.get(name)?.required || rules.some(({ primaryField }) => primaryField === name);
+  const hidden = new Set(
+    [...withAddressParts(named, fields)].filter((name) => named.has(name) || !needed(name)),
+  );
   for (const name of hidden) required.delete(name);
   return { hidden, required };
 }
