@@ -412,7 +412,7 @@ test.describe("Accounts record detail", () => {
     const badgeRows = await page.evaluate(() => {
       const rail = document.querySelector("#record-related-rail");
       return Array.from(rail?.querySelectorAll("[data-record-rail-entry]") ?? []).map((entry) => ({
-        label: entry.querySelector("a")?.textContent?.trim() ?? "",
+        label: entry.querySelector("a, [role=link]")?.textContent?.trim() ?? "",
         badge: entry.querySelector("[data-rail-count]")?.textContent?.trim() ?? null,
       }));
     });

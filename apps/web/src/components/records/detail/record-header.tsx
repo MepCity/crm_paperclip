@@ -132,6 +132,40 @@ export function RecordHeader({
   const groups = menuGroups.filter((group) => group.items.length > 0);
   const backIcon = <Icons.arrowLeft aria-hidden className="w-4 h-auto" />;
   const accessibleTitle = subtitle ? `${title} - ${subtitle}` : title;
+  const heading = (
+    <>
+      {titleHref ? (
+        <Link href={titleHref} className="text-2xl font-bold hover:underline">
+          {title}
+        </Link>
+      ) : (
+        <span className="text-2xl font-bold">{title}</span>
+      )}
+      {titleSuffix ? (
+        <span className="text-md font-normal text-text" data-record-title-suffix>
+          {moduleSuffixLabel(titleSuffix, recordLabel)}
+        </span>
+      ) : null}
+      {subtitle ? (
+        <>
+          <span className={`${subtitleClass} mx-(--size-record-title-separator-gap)`} aria-hidden>
+            -
+          </span>
+          {subtitleLaterModule ? (
+            <Link href="#" laterModule={subtitleLaterModule} className={subtitleClass}>
+              {subtitle}
+            </Link>
+          ) : subtitleHref ? (
+            <Link href={subtitleHref} className={subtitleClass}>
+              {subtitle}
+            </Link>
+          ) : (
+            <span className={subtitleClass}>{subtitle}</span>
+          )}
+        </>
+      ) : null}
+    </>
+  );
   return (
     <header
       data-record-header
@@ -210,41 +244,7 @@ export function RecordHeader({
               className="size-4 shrink-0"
             />
           ) : null}
-          <span className="min-w-0">
-            {titleHref ? (
-              <Link href={titleHref} className="text-2xl font-bold hover:underline">
-                {title}
-              </Link>
-            ) : (
-              <span className="text-2xl font-bold">{title}</span>
-            )}
-            {titleSuffix ? (
-              <span className="text-md font-normal text-text" data-record-title-suffix>
-                {moduleSuffixLabel(titleSuffix, recordLabel)}
-              </span>
-            ) : null}
-            {subtitle ? (
-              <>
-                <span
-                  className={`${subtitleClass} mx-(--size-record-title-separator-gap)`}
-                  aria-hidden
-                >
-                  -
-                </span>
-                {subtitleLaterModule ? (
-                  <Link href="#" laterModule={subtitleLaterModule} className={subtitleClass}>
-                    {subtitle}
-                  </Link>
-                ) : subtitleHref ? (
-                  <Link href={subtitleHref} className={subtitleClass}>
-                    {subtitle}
-                  </Link>
-                ) : (
-                  <span className={subtitleClass}>{subtitle}</span>
-                )}
-              </>
-            ) : null}
-          </span>
+          {TitleGlyph || inlinePortrait ? <span className="min-w-0">{heading}</span> : heading}
         </h1>
         {tagsContent}
       </div>
