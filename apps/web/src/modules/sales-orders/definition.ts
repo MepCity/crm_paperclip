@@ -52,6 +52,7 @@ export const salesOrdersScreenDefinition = (): ModuleScreenDefinition =>
       ...convertCommands("Sales_Orders", record, actions),
       editCommand(actions),
     ],
+    linkedParties: { company: "Account_Name", contact: "Contact_Name" },
     relatedLists: [
       notesList("Sales_Orders"),
       connectedRecordsList("Sales_Orders", 1.2),

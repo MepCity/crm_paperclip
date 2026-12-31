@@ -402,6 +402,7 @@
     "contactsSummary": "Contacts summary",
     "moreContacts": "{count} more",
     "moreContactsFailed": "The contacts could not be loaded.",
+    "partiesSummary": "Company and contact",
     "relatedInformation": "Related information",
     "relatedPerson": "Related person",
     "panelTabs": "Panel tabs",

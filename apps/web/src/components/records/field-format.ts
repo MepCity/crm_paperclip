@@ -125,7 +125,7 @@ function mailHref(value: string): string | null {
   return `mailto:${value}`;
 }
 
-function websiteHref(value: string): string | null {
+export function websiteHref(value: string): string | null {
   const trimmed = value.trim();
   if (!trimmed) return null;
   if (/^(?:https?|ftp):\/\//i.test(trimmed)) return trimmed;

@@ -29,6 +29,7 @@ import { BusinessCard } from "@/components/records/detail/business-card";
 import { useCustomRelatedLists } from "@/components/records/detail/custom-related-lists";
 import { DetailsCard } from "@/components/records/detail/details-card";
 import { LastUpdateLabel } from "@/components/records/detail/last-update-label";
+import { LinkedPartiesCard } from "@/components/records/detail/linked-parties-card";
 import { NumericDatesProvider } from "@/components/records/detail/numeric-dates-context";
 import { type RecordCommand, RecordHeader } from "@/components/records/detail/record-header";
 import { RuleScores } from "@/components/records/detail/rule-scores";
@@ -885,6 +886,13 @@ export function RecordDetailScreen({
                           contactRecordPath={linkedContactSummaryPath}
                         />
                       ) : null)}
+                    {rules.linkedParties ? (
+                      <LinkedPartiesCard
+                        record={shownRecord}
+                        fields={rules.linkedParties}
+                        orgSlug={orgSlug}
+                      />
+                    ) : null}
                     <DetailsCard
                       sections={drawnSections}
                       ownerNames={ownerNames}

@@ -40,6 +40,8 @@ test("Quote create with lines, totals, detail, edit quantity", async ({ page }) 
     timeout: 60_000,
   });
   const grand = await expectThreeLineTotals(page);
+  const parties = page.getByRole("region", { name: "Company and contact" });
+  await expect(parties.getByRole("heading")).toHaveText(["Accounts"]);
 
   await page.getByRole("link", { name: "Edit", exact: true }).first().click();
   await page.getByLabel("Quantity 2").fill("3");

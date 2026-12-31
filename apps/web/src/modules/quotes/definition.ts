@@ -56,6 +56,7 @@ export const quotesScreenDefinition: ModuleScreenDefinition = {
     moreOptions: (handlers) => recordMoreMenu("Quotes", handlers),
     deleteTitle: QUOTES_DELETE_CONFIRM_TITLE,
     deleteMessage: QUOTES_DELETE_CONFIRM_MESSAGE,
+    linkedParties: { company: "Account_Name", contact: "Contact_Name" },
     relatedLists: quotesRelatedLists,
     relatedListRail: quotesRelatedListRail,
     timeline: {

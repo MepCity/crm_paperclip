@@ -177,14 +177,69 @@
 
 .detail-contact-line {
   display: flex;
-  min-height: 29px;
   gap: 10px;
+  padding-block-end: 10px;
   font-size: var(--text-control);
   line-height: 19px;
 }
 
 .detail-contact-name + .detail-contact-line {
   margin-block-start: 10px;
+}
+
+/* Company and contact of a document: the company as wide as its text needs, up to a limit. */
+.detail-parties-card {
+  container-type: inline-size;
+  padding-block: var(--size-detail-card-padding);
+  color: var(--color-text);
+}
+
+.detail-parties {
+  display: grid;
+  grid-template-columns: fit-content(58%) minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+
+.detail-party-title {
+  margin-block-end: 14px;
+  line-height: 18px;
+  font-size: var(--text-detail-details-toggle);
+  font-weight: var(--font-weight-semibold);
+}
+
+.detail-party > .detail-contact-line {
+  padding-block-end: 2px;
+}
+
+.detail-party:not(:last-child) {
+  padding-inline-end: var(--size-detail-card-padding);
+  border-inline-end: 1px solid var(--color-detail-divider);
+}
+
+.detail-party + .detail-party {
+  padding-inline-start: var(--size-detail-card-padding);
+}
+
+.detail-party:only-child {
+  grid-column: 1 / -1;
+}
+
+@container (width < 30rem) {
+  .detail-parties {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .detail-party:not(:last-child) {
+    padding-inline-end: 0;
+    padding-block-end: var(--space-4);
+    border-inline-end: 0;
+    border-block-end: 1px solid var(--color-detail-divider);
+  }
+
+  .detail-party + .detail-party {
+    padding-inline-start: 0;
+    padding-block-start: var(--space-4);
+  }
 }
 
 .detail-contacts-more {

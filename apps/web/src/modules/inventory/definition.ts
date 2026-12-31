@@ -85,6 +85,7 @@ export interface InventoryScreen {
   alwaysLands?: boolean;
   quickCreate?: ModuleScreenDefinition["list"]["quickCreate"];
   createDialog?: ModuleScreenDefinition["list"]["createDialog"];
+  linkedParties?: ModuleScreenDefinition["detail"]["linkedParties"];
   relatedLists: readonly RelatedListDefinition[];
   merge?: ModuleScreenDefinition["merge"];
 }
@@ -162,6 +163,7 @@ export function inventoryScreenDefinition(screen: InventoryScreen): ModuleScreen
       moreOptions: (handlers) => recordMoreMenu(apiName, handlers),
       deleteTitle: `Delete ${singular}`,
       deleteMessage: `Are you sure you want to delete this ${singular}?`,
+      linkedParties: screen.linkedParties,
       relatedLists: screen.relatedLists,
       relatedListRail: inventoryRail(singular),
       timeline: {

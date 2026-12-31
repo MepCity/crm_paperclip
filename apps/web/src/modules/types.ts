@@ -12,6 +12,7 @@ import type {
 import type { ComponentType, ReactNode } from "react";
 import type { BusinessCardField } from "@/components/records/detail/business-card";
 import type { DetailSection } from "@/components/records/detail/details-card";
+import type { LinkedPartiesFields } from "@/components/records/detail/linked-parties-card";
 import type { RecordCommand, RecordMenuGroup } from "@/components/records/detail/record-header";
 import type { TimelineFilterOption, TimelineSubtab } from "@/components/records/detail/timeline";
 import type { FormRules } from "@/components/records/form/form-model";
@@ -326,6 +327,8 @@ export interface ModuleScreenDefinition {
     };
     relatedLists?: readonly RelatedListDefinition[];
     linkedContactSummary?: boolean;
+    /** The card that introduces the company and the contact of the record, by their lookups. */
+    linkedParties?: LinkedPartiesFields;
     relatedListRail?: RelatedListRailChromeDefinition;
   };
 }

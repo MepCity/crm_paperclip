@@ -50,6 +50,7 @@ export const invoicesScreenDefinition: ModuleScreenDefinition = {
     moreOptions: (handlers) => recordMoreMenu("Invoices", handlers),
     deleteTitle: INVOICES_DELETE_CONFIRM_TITLE,
     deleteMessage: INVOICES_DELETE_CONFIRM_MESSAGE,
+    linkedParties: { company: "Account_Name", contact: "Contact_Name" },
     relatedLists: invoicesRelatedLists,
     relatedListRail: invoicesRelatedListRail,
     timeline: {
