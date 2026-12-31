@@ -214,6 +214,8 @@ export interface CustomizationPatch {
 export interface EffectiveModuleDefinition {
   /** Whether placement inherits the baseline, for legacy transport projection. */
   inheritsBaselineLayouts: boolean;
+  /** The organization moved fields of the module, so the forms follow the layout. */
+  arrangesLayout: boolean;
   apiName: string;
   singularLabel: string;
   pluralLabel: string;

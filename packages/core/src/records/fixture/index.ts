@@ -828,6 +828,7 @@ function effectiveBundle(
       ...(effective.relatedListColumns ? { relatedListColumns: effective.relatedListColumns } : {}),
       ...(effective.relatedListSorts ? { relatedListSorts: effective.relatedListSorts } : {}),
       fields,
+      ...(effective.arrangesLayout ? { layoutArranged: true as const } : {}),
       layout: effective.inheritsBaselineLayouts
         ? bundle.metadata.layout
         : (effective.layouts[0]?.sections.map((section) => ({

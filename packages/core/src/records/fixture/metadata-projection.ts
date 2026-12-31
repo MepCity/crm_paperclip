@@ -595,6 +595,7 @@ export async function readFixtureModuleProjection(
       layoutId: layout.id,
       revision: `${effective.baselineVersion}:${effective.revision}`,
       // Preserve legacy wire placement only when the snapshot inherits layout.
+      ...(effective.arrangesLayout ? { layoutArranged: true as const } : {}),
       layout: effective.inheritsBaselineLayouts
         ? structuredClone(bundle.metadata.layout)
         : layout.sections.map((section) => ({

@@ -160,6 +160,8 @@ export type WireFieldDependency = {
 export type WireLayout<Field extends { api_name: string } = WireField> = {
   id: string;
   default: true;
+  /** The organization moved fields of the module. */
+  arranged?: true;
   /** The active rules of the module, for the forms; absent without any. */
   validation_rules?: readonly WireValidationRule[];
   layout_rules?: readonly WireLayoutRule[];

@@ -639,6 +639,7 @@ export function encodeLayout(
   return {
     id: metadata.layoutId ?? baselineLayoutId(metadata.apiName),
     default: true,
+    ...(metadata.layoutArranged ? { arranged: true } : {}),
     sections: metadata.layout.map((section) => ({
       ...(section.id ? { id: section.id } : {}),
       display_label: section.label,
@@ -749,6 +750,7 @@ export function decodeModule(
       ? {}
       : { businessCard: { shown: module.show_business_card } }),
     fields: fields.map(decodeField),
+    ...(layout.arranged ? { layoutArranged: true } : {}),
     layout: layout.sections.map((section) => ({
       ...(section.id ? { id: section.id } : {}),
       label: section.display_label,

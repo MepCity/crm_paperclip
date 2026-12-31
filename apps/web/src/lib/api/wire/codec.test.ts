@@ -676,6 +676,14 @@ describe("wire codec", () => {
         json(encodeLayout(customized)),
       ).layout,
     ).toEqual(customized.layout);
+    const arranged = { ...module, layoutArranged: true as const };
+    expect(
+      decodeModule(
+        json(encodeModule(arranged)),
+        json(module.fields.map(encodeField)),
+        json(encodeLayout(arranged)),
+      ),
+    ).toEqual(arranged);
     const hiddenCard = { ...module, businessCard: { shown: false } };
     expect(
       decodeModule(

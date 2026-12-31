@@ -304,6 +304,8 @@ export interface ModuleMetadata {
   businessCard?: { shown: boolean };
   fields: readonly FieldDefinition[];
   layout: readonly LayoutSection[];
+  /** The organization moved fields: forms follow the layout, not the order the module comes with. */
+  layoutArranged?: true;
   /** Active rules only; absent without any. */
   validationRules?: readonly ValidationRule[];
   /** Active layout rules; absent without any. */

@@ -36,6 +36,7 @@ import {
   UNIQUE_TYPES,
 } from "./field-types";
 import { canUseSet, type GlobalSets, noneOf, READY_SETS, setOptions } from "./global-sets";
+import { isArranged } from "./layout-placement";
 import { atField, type RefusalKey, refusal, refusalAt, refusalText } from "./refusals";
 import { baselineSchema, comparatorSchema, parse, snapshotSchema } from "./schema";
 import type {
@@ -924,6 +925,7 @@ export function resolveEffectiveModule(
   const pluralLabel = overlay.moduleProperties?.pluralLabel ?? baseline.pluralLabel;
   return immutable({
     inheritsBaselineLayouts: overlay.layouts === undefined,
+    arrangesLayout: isArranged(baseline.layouts[0], layouts[0]),
     apiName: baseline.apiName,
     singularLabel: overlay.moduleProperties?.singularLabel ?? baseline.singularLabel,
     pluralLabel,

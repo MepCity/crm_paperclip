@@ -66,7 +66,7 @@ export function fieldInView(
   return rules?.viewOverrides?.[field.apiName]?.[mode] ?? field.views[mode];
 }
 
-/** Screen-order overrides when service layout columns do not match the reference form. */
+/** The order a form comes with; the layout of an organization that arranged it stands instead. */
 export function applySectionColumnOverrides(
   sections: readonly FormSectionModel[],
   overrides: Readonly<Record<string, readonly (readonly string[])[]>> | undefined,
@@ -75,7 +75,7 @@ export function applySectionColumnOverrides(
   rules?: Pick<FormRules, "viewOverrides">,
   readOnlyFields?: readonly string[],
 ): FormSectionModel[] {
-  if (!overrides) return [...sections];
+  if (!overrides || metadata.layoutArranged) return [...sections];
   const fields = new Map(metadata.fields.map((field) => [field.apiName, field]));
   return sections.map((section) => {
     const override = overrides[section.label];
