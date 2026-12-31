@@ -236,3 +236,22 @@ test("omits callAction when Phone value is empty in summary card and details", a
   const phoneCard = cardFields.find((f) => f.field.apiName === "Phone");
   expect(phoneCard?.callAction).toBeUndefined();
 });
+
+test("a field of the organization named like a part stands beside the address, not in it", () => {
+  const names = ["Mailing_Address", "Mailing_City", "Mailing_Code"];
+  const metadata = {
+    ...contactMetadata(
+      names.map((name) => contactField(name, { custom: name === "Mailing_Code" })),
+    ),
+    layout: [{ label: "Address Information", columnCount: 1, columns: [names], fields: names }],
+  };
+  const record = contactRecord({ Mailing_City: "Sample", Mailing_Code: "A1" });
+  expect(
+    buildContactsDetailSections(metadata, record).flatMap(({ fields }) =>
+      fields.map(({ field, value }) => [field.apiName, value]),
+    ),
+  ).toEqual([
+    ["Mailing_Address", "Sample"],
+    ["Mailing_Code", "A1"],
+  ]);
+});

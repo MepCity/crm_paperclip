@@ -142,3 +142,20 @@ test("paints no row for the system fields the reference keeps off the record pag
     buildAccountsDetailSections(metadata, record)[0]?.fields.map((entry) => entry.field.apiName),
   ).toEqual(["Account_Name"]);
 });
+
+test("a field of the organization named like a part stands beside the address, not in it", () => {
+  const names = ["Billing_Address", "Billing_City", "Billing_Zip"];
+  const metadata = {
+    ...accountMetadata(names.map((name) => accountField(name, { custom: name === "Billing_Zip" }))),
+    layout: [{ label: "Address Information", columnCount: 1, columns: [names], fields: names }],
+  };
+  const record = accountRecord({ Billing_City: "Sample", Billing_Zip: "A1" });
+  expect(
+    buildAccountsDetailSections(metadata, record).flatMap(({ fields }) =>
+      fields.map(({ field, value }) => [field.apiName, value]),
+    ),
+  ).toEqual([
+    ["Billing_Address", "Sample"],
+    ["Billing_Zip", "A1"],
+  ]);
+});

@@ -397,6 +397,62 @@ test("a copied address keeps its parts apart when one stands in another section"
   expect(update.mock.calls[0]?.[2]).toEqual({ Shipping_City: "Sample" });
 });
 
+test("copies latitude and longitude together or not at all", async () => {
+  const service = await saved("Accounts", () => {}, undefined, {
+    showFields: ["field:Billing_Latitude"],
+  });
+  const { id } = await service.create("Accounts", {
+    ...{ Account_Name: "Example", Billing_City: "Sample" },
+    ...{ Billing_Latitude: 12, Billing_Longitude: 13 },
+    ...{ Shipping_Latitude: 21, Shipping_Longitude: 22 },
+  });
+  const update = vi.spyOn(service, "update");
+  await form(service, "Accounts", id);
+  await userEvent.click(screen.getByRole("button", { name: "Copy Address" }));
+  await userEvent.click(
+    await screen.findByRole("menuitem", { name: "Billing Address → Shipping Address" }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
+  expect(update.mock.calls[0]?.[2]).toEqual({ Shipping_City: "Sample" });
+});
+
+test.each([
+  ["Billing_State", "Billing_Country"],
+  ["Billing_Longitude", "Billing_Latitude"],
+])("a hidden address leaves a needed %s with what it is entered with", async (part, other) => {
+  const service = await saved("Accounts", () => {}, undefined, {
+    showFields: ["field:Billing_Address"],
+  });
+  const metadata = await service.getModule("Accounts");
+  vi.spyOn(service, "getModule").mockResolvedValue({
+    ...metadata,
+    fields: metadata.fields.map((field) =>
+      field.apiName === part ? { ...field, required: true } : field,
+    ),
+  });
+  const names = await form(service, "Accounts");
+  // The coordinates are one row, drawn at the latitude.
+  const drawn = part === "Billing_Longitude" ? [other] : [other, part];
+  expect(names.filter((name) => name.startsWith("Billing_"))).toEqual(drawn);
+});
+
+test("a field of the organization named like a part is copied and cleared with no address", async () => {
+  const service = await saved("Leads", () => {}, { apiName: "Code" });
+  const { id } = await service.create("Leads", {
+    ...{ Last_Name: "Person", Company: "Example", City: "Sample", Code: "A1" },
+  });
+  const update = vi.spyOn(service, "update");
+  scripted.hidden = ["Address"];
+  expect(await form(service, "Leads", id)).toContain("Code");
+  scripted.hidden = [];
+  await form(service, "Leads", id);
+  await userEvent.click(screen.getByRole("button", { name: "Clear All" }));
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
+  expect(update.mock.calls[0]?.[2]).toEqual({ City: null });
+});
+
 test.each([
   "Leads",
   "Contacts",
@@ -415,5 +471,10 @@ test.each([
   for (const { field, coordinates, subfields = addressSubfieldApiNames(field) } of rules) {
     const known = [...subfields, coordinates].filter((name) => name && byName.has(name));
     expect(new Set(addressPartsAmong(byName.get(field), byName))).toEqual(new Set(known));
+    // A module that lacked one would leave its name to a field of the organization.
+    expect(known.filter((name) => byName.get(name ?? "")?.custom)).toEqual([]);
+    expect(known).toHaveLength(
+      subfields.length + (coordinates && !subfields.includes(coordinates) ? 1 : 0),
+    );
   }
 });

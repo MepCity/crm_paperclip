@@ -51,7 +51,9 @@ export function buildContactsDetailSections(
   const activeRecord = {
     ...record,
     fields: Object.fromEntries(
-      Object.entries(record.fields).filter(([name]) => byName.get(name)?.views.view),
+      Object.entries(record.fields).filter(
+        ([name]) => byName.get(name)?.views.view && !byName.get(name)?.custom,
+      ),
     ),
   };
   const addressParts = new Set(
@@ -70,7 +72,12 @@ export function buildContactsDetailSections(
           if (!field?.views.view || isUnpaintedDetailField(name)) continue;
           const prefix =
             name === "Mailing_Address" ? "Mailing" : name === "Other_Address" ? "Other" : null;
-          if (section.label === "Address Information" && !prefix && addressParts.has(name))
+          if (
+            section.label === "Address Information" &&
+            !prefix &&
+            !field.custom &&
+            addressParts.has(name)
+          )
             continue;
           if (!prefix && !visible(field, record)) continue;
           const timestamp =

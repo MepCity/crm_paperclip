@@ -2234,6 +2234,10 @@ function LoadedRecordForm({
                           if (byName.get(target)?.readOnly || isLocked(target)) continue;
                           writes[target] = values[source] ?? null;
                         }
+                        // Half of a pair would name a place that neither address has.
+                        const pair = [to.rule.latitude, to.rule.longitude];
+                        if (!pair.every((name) => name in writes))
+                          for (const name of pair) delete writes[name];
                         if (Object.keys(writes).length === 0) return;
                         setValues((previous) => ({ ...previous, ...writes }));
                         setErrors((previous) => {

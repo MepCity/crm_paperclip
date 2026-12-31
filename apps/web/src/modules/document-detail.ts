@@ -42,7 +42,9 @@ export function buildDocumentDetailSections(
   const readable: RecordData = {
     ...record,
     fields: Object.fromEntries(
-      Object.entries(record.fields).filter(([name]) => byName.get(name)?.views.view),
+      Object.entries(record.fields).filter(
+        ([name]) => byName.get(name)?.views.view && !byName.get(name)?.custom,
+      ),
     ),
   };
   return module.layout.map((section) => {

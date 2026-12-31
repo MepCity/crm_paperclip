@@ -540,7 +540,10 @@ export function RecordDetailScreen({
       title: adapter.getLayoutSectionLabel(moduleApiName, section.title),
       fields: section.fields.map((entry) => ({
         ...entry,
-        value: coordinatesText(entry.field.apiName, shownRecord.fields, orgFormat) ?? entry.value,
+        value:
+          (entry.field.custom
+            ? null
+            : coordinatesText(entry.field.apiName, shownRecord.fields, orgFormat)) ?? entry.value,
       })),
     }));
 
