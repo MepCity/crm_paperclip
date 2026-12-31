@@ -13,12 +13,17 @@ import { RELATED_LIST_PAGE_SIZE } from "./related-list-pager";
 /** The counts that the cards of a page tell the rail, so that no count needs its own request. */
 class RelatedCounts {
   private readonly counts = new Map<string, number>();
+  /** Lists whose card shows an error; what was counted before returns once the card does. */
+  private readonly failed = new Set<string>();
   private readonly listeners = new Set<() => void>();
 
-  get = (listId: string) => this.counts.get(listId) ?? 0;
-  set(listId: string, count: number) {
-    if (this.counts.get(listId) === count) return;
-    this.counts.set(listId, count);
+  get = (listId: string) => (this.failed.has(listId) ? 0 : (this.counts.get(listId) ?? 0));
+  set(listId: string, count: number | undefined, failed: boolean) {
+    const before = this.get(listId);
+    if (failed) this.failed.add(listId);
+    else this.failed.delete(listId);
+    if (count !== undefined) this.counts.set(listId, count);
+    if (this.get(listId) === before) return;
     for (const listener of this.listeners) listener();
   }
   subscribe = (listener: () => void) => {
@@ -48,8 +53,7 @@ export function useReportRelatedCount(count: number | undefined, failed = false)
   const counts = useContext(CountsContext);
   const listId = useContext(ListContext);
   useEffect(() => {
-    const known = failed ? 0 : count;
-    if (counts && listId !== null && known !== undefined) counts.set(listId, known);
+    if (counts && listId !== null) counts.set(listId, count, failed);
   }, [counts, listId, count, failed]);
 }
 

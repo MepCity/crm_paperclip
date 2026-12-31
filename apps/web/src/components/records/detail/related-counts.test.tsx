@@ -107,6 +107,9 @@ test("a card that shows an error takes its number back", () => {
   expect(countOf("a")).toBe("2");
   rerender(page({ a: <Body count={2} failed /> }));
   expect(countOf("a")).toBeUndefined();
+  // As after a search that failed and one that did not: neither says how long the list is.
+  rerender(page({ a: <Body /> }));
+  expect(countOf("a")).toBe("2");
 });
 
 test("two lists that share an id keep their own numbers", () => {
