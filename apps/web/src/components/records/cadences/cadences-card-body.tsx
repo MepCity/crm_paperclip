@@ -2,6 +2,7 @@
 
 import { formatDateTime } from "@crm/core/format";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useReportRelatedCount } from "@/components/records/detail/related-counts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Link } from "@/components/ui/link";
@@ -121,6 +122,7 @@ export function CadencesCardBody({ module, recordId }: CadencesCardBodyProps) {
 
   const {
     data: enrollments = [],
+    isSuccess,
     isLoading,
     error,
   } = useQuery<RecordCadenceEnrollmentItem[]>({
@@ -128,6 +130,8 @@ export function CadencesCardBody({ module, recordId }: CadencesCardBodyProps) {
     queryFn: () => fetchRecordCadences(orgSlug, module, recordId),
     enabled: isSupported && Boolean(recordId) && Boolean(orgSlug),
   });
+
+  useReportRelatedCount(isSuccess ? enrollments.length : undefined);
 
   const pauseMutation = useMutation({
     mutationFn: (enrollmentId: string) => pauseEnrollment(orgSlug, enrollmentId),

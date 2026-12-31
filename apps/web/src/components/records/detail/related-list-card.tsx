@@ -48,6 +48,7 @@ import type {
 } from "@/modules/types";
 import { ActivityCardControls } from "./activity-card-view";
 import { createsActivities } from "./record-call-context";
+import { RelatedListIdProvider } from "./related-counts";
 import { RelatedListColumnContext } from "./related-list-columns";
 
 // Loaded on use: the window reads the module registry, whose definitions hold these cards.
@@ -164,7 +165,15 @@ const CONTROL_LABELS: Readonly<Record<string, MessageKey>> = {
 const ACTIVITY_CARDS = { "open-activities": "open", "closed-activities": "closed" } as const;
 const ACTIVITY_CONTROL = /^(column-view|table-plus|expand)-/;
 
-export function RelatedListCard({ definition, context }: RelatedListCardProps) {
+export function RelatedListCard(props: RelatedListCardProps) {
+  return (
+    <RelatedListIdProvider value={props.definition.id}>
+      <CardOfList {...props} />
+    </RelatedListIdProvider>
+  );
+}
+
+function CardOfList({ definition, context }: RelatedListCardProps) {
   const printing = usePrintContent();
   const baseLabel = useRecordLabel();
   const t = useUiTranslations();

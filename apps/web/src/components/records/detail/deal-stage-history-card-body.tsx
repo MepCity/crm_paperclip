@@ -10,6 +10,7 @@ import {
 } from "@crm/core/records";
 import { useMemo, useState } from "react";
 import { FieldValueView } from "@/components/records/detail/field-value";
+import { useReportListedCount } from "@/components/records/detail/related-counts";
 import {
   RelatedListPager,
   useRelatedListPageSize,
@@ -96,6 +97,7 @@ export function PicklistHistoryCardBody({
     enabled: viewsQuery.isSuccess || viewsQuery.isError,
   });
   order.check(list.error);
+  useReportListedCount(page, list);
   const fieldsByName = useMemo(
     () => new Map((moduleQuery.data?.fields ?? []).map((field) => [field.apiName, field])),
     [moduleQuery.data?.fields],

@@ -84,6 +84,8 @@ export function DesignedRecordFrame({ canvas, ...props }: FrameProps & { canvas:
       });
   for (const { id, label, href, onPress, menu, isDisabled, laterModule } of header.commands ?? [])
     actions.set(id, { id, label, href, onPress, menu, isDisabled, laterModule });
+  const { customButtons } = header;
+  for (const button of customButtons?.buttons ?? []) actions.set(button.id, button);
   const placed = new Set(ofType(definition, "button").map((part) => part.action));
   const tabs = new Map(props.tabs.map((tab) => [tab.id, tab.content]));
   return (
@@ -92,6 +94,10 @@ export function DesignedRecordFrame({ canvas, ...props }: FrameProps & { canvas:
         {...props}
         header={cloneElement(props.header, {
           commands: header.commands?.filter((command) => !placed.has(command.id)),
+          customButtons: customButtons && {
+            ...customButtons,
+            buttons: customButtons.buttons.filter((button) => !placed.has(button.id)),
+          },
           tagsContent: placesBlock(definition, "tags") ? undefined : header.tagsContent,
         })}
         relatedEntries={[]}

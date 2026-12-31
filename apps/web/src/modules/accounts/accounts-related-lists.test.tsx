@@ -21,7 +21,6 @@ function mapRailEntries(
     id: item.id,
     label: item.title,
     targetId: item.targetId,
-    countBadge: item.countBadge,
     moduleKey: item.moduleKey,
     laterModule: resolveLaterModule(item.moduleKey),
     railAction: item.railAction
@@ -72,41 +71,6 @@ describe("accountsRelatedLists definition", () => {
       expect(actual.title).toBe(expected.title);
       expect(actual.moduleKey).toBe(expected.moduleKey);
     });
-  });
-
-  it("draws a rail badge only for a card that holds records", () => {
-    // AD-30/AD-31: no constant badge for the activity cards — zero draws none, a populated card its count.
-    expect(structuralLists.find((c) => c.id === "notes")?.countBadge).toBeDefined();
-    expect(structuralLists.find((c) => c.id === "contacts")?.countBadge).toBeDefined();
-    expect(structuralLists.find((c) => c.id === "open-activities")?.countBadge).toBeUndefined();
-    expect(structuralLists.find((c) => c.id === "closed-activities")?.countBadge).toBeUndefined();
-
-    const populated = createAccountsRelatedLists({
-      badges: { notes: 2, contacts: 1, deals: 3, openActivities: 3, closedActivities: 4 },
-    });
-    expect(populated.find((c) => c.id === "notes")?.countBadge).toBe(2);
-    expect(populated.find((c) => c.id === "contacts")?.countBadge).toBe(1);
-    expect(populated.find((c) => c.id === "deals")?.countBadge).toBe(3);
-    expect(populated.find((c) => c.id === "open-activities")?.countBadge).toBe(3);
-    expect(populated.find((c) => c.id === "closed-activities")?.countBadge).toBe(4);
-
-    const empty = createAccountsRelatedLists({
-      badges: { notes: 0, contacts: 0, deals: 0, openActivities: 0, closedActivities: 0 },
-    });
-    for (const id of ["notes", "contacts", "deals", "open-activities", "closed-activities"]) {
-      expect(empty.find((c) => c.id === id)?.countBadge).toBeUndefined();
-    }
-
-    // The activity badge is the number of records the card itself holds.
-    const withActivities = createAccountsRelatedLists({
-      badges: {
-        notes: 0,
-        contacts: 0,
-        openActivities: 2,
-      },
-    });
-    expect(withActivities.find((c) => c.id === "open-activities")?.countBadge).toBe(2);
-    expect(withActivities.find((c) => c.id === "closed-activities")?.countBadge).toBeUndefined();
   });
 
   it("exposes rail plus actions and Links group metadata", () => {
@@ -278,7 +242,7 @@ describe("RelatedCardsContainer with Accounts card set", () => {
 });
 
 describe("RecordPageFrame with Accounts rail metadata", () => {
-  it("renders rail entries with badges and selection-dependent plus actions", async () => {
+  it("renders rail entries and selection-dependent plus actions", async () => {
     const user = userEvent.setup();
     const onSelect = vi.fn();
     const lists = createAccountsRelatedLists({ includeContactsPreview: false });

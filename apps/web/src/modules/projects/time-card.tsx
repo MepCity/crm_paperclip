@@ -4,6 +4,7 @@ import { formatDate, formatNumber } from "@crm/core/format";
 import type { FieldValue, RecordData } from "@crm/core/records";
 import { TIME_LOGS } from "@crm/core/records/projects";
 import { useState } from "react";
+import { useReportRelatedCount } from "@/components/records/detail/related-counts";
 import { RelatedRecordsListError } from "@/components/records/detail/related-records-list-error";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -32,6 +33,7 @@ export function TimeCardBody({ project }: { project: RecordData }) {
   const names = useUserNames();
   const fields = useFields(TIME_LOGS);
   const logs = useTimeLogs(project.id);
+  useReportRelatedCount(logs.data?.length);
   const plan = useProjectPlan(project.id);
   const rights = useProjectRights(project);
   const remove = useDeleteRecords(TIME_LOGS);

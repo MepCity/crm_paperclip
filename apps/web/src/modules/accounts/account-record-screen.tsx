@@ -3,15 +3,13 @@
 import type { RecordData } from "@crm/core/records";
 import { projectFrom } from "@crm/core/records/project-templates";
 import { useRouter } from "next/navigation";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { ContactHierarchyModal } from "@/components/records/detail/contact-hierarchy-modal";
 import {
   RecordDetailScreen,
   type RecordDetailScreenProps,
 } from "@/components/records/detail/record-detail-screen";
-import { useRecordCount, useViews } from "@/lib/api/client/hooks";
 import { moduleRecordPath } from "@/lib/crm-paths";
-import { useParentActivityBadges } from "@/lib/records/use-parent-activities";
 import { useCrmTranslate, useLocalizedDefinition } from "../leads/crm-i18n";
 import { CreateProjectDialog } from "../projects/template-dialogs";
 import { type AccountChildModule, AccountDealsAssignDialog } from "./account-deals-assign-dialog";
@@ -28,45 +26,10 @@ import {
 import { createAccountsRelatedLists } from "./accounts-related-lists";
 export type AccountRecordScreenProps = Omit<RecordDetailScreenProps, "buildRelatedLists">;
 
-function useAccountRelatedBadges(accountId: string) {
-  const contactsViews = useViews("Contacts");
-  const contactsViewId = useMemo(
-    () => contactsViews.data?.find((view) => view.isDefault)?.id ?? null,
-    [contactsViews.data],
-  );
-  const dealsViews = useViews("Deals");
-  const dealsViewId = useMemo(
-    () => dealsViews.data?.find((view) => view.isDefault)?.id ?? "all-deals",
-    [dealsViews.data],
-  );
-  const contactsCountQuery = useRecordCount("Contacts", {
-    viewId: contactsViewId ?? "all-contacts",
-    filters: { field: "Account_Name", comparator: "equal", value: accountId },
-  });
-  const dealsCountQuery = useRecordCount("Deals", {
-    viewId: dealsViewId,
-    filters: { field: "Account_Name", comparator: "equal", value: accountId },
-  });
-  return useMemo(
-    () => ({
-      notes: 0,
-      contacts: contactsCountQuery.data ?? 0,
-      deals: dealsCountQuery.data ?? 0,
-    }),
-    [contactsCountQuery.data, dealsCountQuery.data],
-  );
-}
-
 export function AccountRecordScreen({ definition, ...props }: AccountRecordScreenProps) {
   const router = useRouter();
   const t = useCrmTranslate();
   const localized = useLocalizedDefinition(definition, accountsDetailTexts);
-  const relatedBadges = useAccountRelatedBadges(props.recordId);
-  const activityBadges = useParentActivityBadges("Accounts", props.recordId);
-  const badges = useMemo(
-    () => ({ ...relatedBadges, ...activityBadges }),
-    [relatedBadges, activityBadges],
-  );
   const [hierarchyOpen, setHierarchyOpen] = useState(false);
   const [assignDialog, setAssignDialog] = useState<{
     module: AccountChildModule;
@@ -80,7 +43,6 @@ export function AccountRecordScreen({ definition, ...props }: AccountRecordScree
     (record: RecordData) =>
       createAccountsRelatedLists({
         t,
-        badges,
         handlers: {
           onHierarchyView: () => {
             triggerRef.current = document.activeElement as HTMLElement | null;
@@ -128,7 +90,7 @@ export function AccountRecordScreen({ definition, ...props }: AccountRecordScree
           onProjectsNew: () => setProjectOf(record),
         },
       }),
-    [badges, props.orgSlug, router, t],
+    [props.orgSlug, router, t],
   );
 
   const contactRecordPath = useCallback(

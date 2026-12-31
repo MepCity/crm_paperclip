@@ -2,6 +2,7 @@
 
 import type { ModuleApiName, RecordData } from "@crm/core/records";
 import { ActivityCategoriesCardBody } from "@/components/records/detail/activity-categories-card-body";
+import { useReportRelatedCount } from "@/components/records/detail/related-counts";
 import { RelatedRecordsListError } from "@/components/records/detail/related-records-list-error";
 import { usePrintContent } from "@/lib/records/print-content";
 import { UiText } from "@/lib/records/ui-text";
@@ -28,6 +29,13 @@ export function ParentActivitiesCardBody({
 }: ParentActivitiesCardBodyProps) {
   const printing = usePrintContent();
   const activities = useParentActivities(parentModule, parentRecord.id, recordPath);
+  useReportRelatedCount(
+    activities.isLoading || activities.isError
+      ? undefined
+      : variant === "open"
+        ? activities.openCount
+        : activities.closedCount,
+  );
   const [view] = useActivityView(variant);
   if (activities.isError) return <RelatedRecordsListError />;
   if (activities.isLoading) {

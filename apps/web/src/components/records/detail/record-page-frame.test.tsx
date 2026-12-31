@@ -17,7 +17,7 @@ afterEach(() => {
 
 const entries = [
   { id: "summary", label: "Summary", targetId: "summary-section" },
-  { id: "history", label: "History", targetId: "history-section", tabId: "history", countBadge: 2 },
+  { id: "history", label: "History", targetId: "history-section", tabId: "history" },
 ];
 
 function setup(extra: Partial<RecordPageFrameProps> = {}, language?: "tr") {
@@ -88,7 +88,6 @@ test("composes the header, named rail, selected panel and optional slots", () =>
   const rail = screen.getByRole("navigation", { name: "Related lists" });
   expect(within(rail).getByRole("button", { name: "Manage lists" })).toBeTruthy();
   expect(within(rail).getByText("Rail footer")).toBeTruthy();
-  expect(within(rail).getByText("2")).toBeTruthy();
   expect(screen.getByRole("tablist", { name: "Record sections" })).toBeTruthy();
   expect(
     within(screen.getByRole("tabpanel", { name: "Overview" })).getByText("Summary content"),

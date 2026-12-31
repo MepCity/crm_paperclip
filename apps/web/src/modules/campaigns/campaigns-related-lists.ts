@@ -128,34 +128,12 @@ export interface CampaignsRelatedListHandlers {
   onChildCampaignNew?: () => void;
 }
 
-export type CampaignsRelatedListBadges = {
-  notes?: number;
-  leads?: number;
-  contacts?: number;
-  deals?: number;
-  childCampaigns?: number;
-  openActivities?: number;
-  closedActivities?: number;
-};
-
 export type CreateCampaignsRelatedListsOptions = {
   /** Interface-language lookup; English when omitted. */
   t?: CampaignsTranslate;
   handlers?: CampaignsRelatedListHandlers;
-  badges?: CampaignsRelatedListBadges;
   includePreview?: boolean;
 };
-
-function badgeValue(count: number | undefined): number | undefined {
-  return count !== undefined && count > 0 ? count : undefined;
-}
-
-function activityCount(
-  columns: readonly RelatedListActivityColumnDefinition[],
-  supplied: number | undefined,
-): number | undefined {
-  return supplied ?? columns.reduce((total, column) => total + column.count, 0);
-}
 
 function activityColumns(
   prefix: "open" | "closed",
@@ -208,15 +186,10 @@ function viewControls(suffix: "open" | "closed", t: CampaignsTranslate) {
 export function createCampaignsRelatedLists(
   options: CreateCampaignsRelatedListsOptions = {},
 ): readonly RelatedListDefinition[] {
-  const { handlers = {}, badges = {}, includePreview = false, t = englishText } = options;
+  const { handlers = {}, includePreview = false, t = englishText } = options;
 
   const openActivityColumns = activityColumns("open", t);
   const closedActivityColumns = activityColumns("closed", t);
-
-  const openActivitiesBadge = badgeValue(activityCount(openActivityColumns, badges.openActivities));
-  const closedActivitiesBadge = badgeValue(
-    activityCount(closedActivityColumns, badges.closedActivities),
-  );
 
   return [
     {
@@ -235,7 +208,6 @@ export function createCampaignsRelatedLists(
       moduleKey: "M2",
       order: 2,
       targetId: "related-list-notes",
-      countBadge: badgeValue(badges.notes),
       railAction: { id: "notes-add", label: t("common.actions.add"), onAction: openNotesComposer },
       notesShowMore: true,
       emptyStateText: t("records.chrome.noRecords"),
@@ -253,7 +225,6 @@ export function createCampaignsRelatedLists(
       moduleKey: "M7",
       order: 3,
       targetId: "related-list-child-campaigns",
-      countBadge: badgeValue(badges.childCampaigns),
       tableColumns: [...childCampaignsTableColumns(t)],
       ...(includePreview ? { tablePreviewRows: campaignsChildCampaignsTablePreviewRows } : {}),
       emptyStateText: t("records.chrome.noRecords"),
@@ -265,7 +236,6 @@ export function createCampaignsRelatedLists(
       moduleKey: "M5",
       order: 6,
       targetId: "related-list-open-activities",
-      countBadge: openActivitiesBadge,
       upperControls: [
         { id: "add-new", label: t("records.chrome.addNew"), type: "split-button" },
         ...viewControls("open", t),
@@ -291,7 +261,6 @@ export function createCampaignsRelatedLists(
       moduleKey: "M5",
       order: 10,
       targetId: "related-list-closed-activities",
-      countBadge: closedActivitiesBadge,
       upperControls: [...viewControls("closed", t)],
       activityColumns: closedActivityColumns,
     },
@@ -310,7 +279,6 @@ export function createCampaignsRelatedLists(
       moduleKey: "M2",
       order: 15,
       targetId: "related-list-leads",
-      countBadge: badgeValue(badges.leads),
       tableColumns: [...leadsTableColumns(t)],
       ...(includePreview ? { tablePreviewRows: campaignsLeadsTablePreviewRows } : {}),
       emptyStateText: t("records.chrome.noRecords"),
@@ -329,7 +297,6 @@ export function createCampaignsRelatedLists(
       moduleKey: "M4",
       order: 16,
       targetId: "related-list-deals",
-      countBadge: badgeValue(badges.deals),
       recordFilterField: "Campaign_Source",
       railAction: {
         id: "deals-add",
@@ -370,7 +337,6 @@ export function createCampaignsRelatedLists(
       moduleKey: "M2",
       order: 17,
       targetId: "related-list-contacts",
-      countBadge: badgeValue(badges.contacts),
       tableColumns: [...contactsTableColumns(t)],
       ...(includePreview ? { tablePreviewRows: campaignsContactsTablePreviewRows } : {}),
       emptyStateText: t("records.chrome.noRecords"),

@@ -4,10 +4,9 @@ import type { ModuleMetadata, RecordData, RecordInput } from "@crm/core/records"
 import { projectFrom } from "@crm/core/records/project-templates";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useRecordConflict } from "@/components/records/conflict/use-record-conflict";
 import { useDealTeam } from "@/components/records/deal-team/use-deal-team";
-import { contactRolesOfDeal } from "@/components/records/detail/contact-roles-card-body";
 import {
   RecordDetailScreen,
   type RecordDetailScreenProps,
@@ -15,13 +14,12 @@ import {
 } from "@/components/records/detail/record-detail-screen";
 import { StageChangeDialog } from "@/components/records/detail/stage-bar";
 import type { StageChangeFormValues } from "@/components/records/detail/stage-bar/types";
-import { useRecordCount, useUpdateRecord } from "@/lib/api/client/hooks";
+import { useUpdateRecord } from "@/lib/api/client/hooks";
 import { useOrgSlug } from "@/lib/api/client/provider";
-import { countQueriesPrefix, listQueriesPrefix } from "@/lib/api/client/query-keys";
+import { listQueriesPrefix } from "@/lib/api/client/query-keys";
 import { moduleRecordPath } from "@/lib/crm-paths";
 import { useFormat } from "@/lib/format-context";
 import { currencySymbol } from "@/lib/records/record-format";
-import { useParentActivityBadges } from "@/lib/records/use-parent-activities";
 import { useCrmTranslate, useLocalizedDefinition } from "../leads/crm-i18n";
 import { CreateProjectDialog } from "../projects/template-dialogs";
 import { DealsContactPersonSummary } from "./deals-contact-person-summary";
@@ -53,20 +51,6 @@ export type DealRecordScreenProps = Omit<
   "buildRelatedLists" | "buildDetailSlots" | "saveRecord"
 >;
 
-function useDealStageHistoryCount(dealId: string) {
-  return useRecordCount("DealHistory", {
-    viewId: "all-deal-history",
-    filters: { field: "Potential_Name", comparator: "equal", value: dealId },
-  });
-}
-
-function useContactRolesCount(dealId: string) {
-  return useRecordCount("Contact_Roles", {
-    viewId: "all-contact-roles",
-    filters: contactRolesOfDeal(dealId),
-  });
-}
-
 export function DealRecordScreen({
   definition,
   recordId,
@@ -79,8 +63,6 @@ export function DealRecordScreen({
   const queryClient = useQueryClient();
   const orgFormat = useFormat();
   const resolvedOrgSlug = useOrgSlug();
-  const historyCount = useDealStageHistoryCount(recordId);
-  const contactRolesCount = useContactRolesCount(recordId);
   const hasTeam = Boolean(useDealTeam(recordId).data);
   const updateRecord = useUpdateRecord("Deals");
   const { save, dialog } = useRecordConflict();
@@ -95,21 +77,10 @@ export function DealRecordScreen({
   const [projectOf, setProjectOf] = useState<RecordData | null>(null);
   const [verifyLost, setVerifyLost] = useState(false);
 
-  const activityBadges = useParentActivityBadges("Deals", recordId);
-  const badges = useMemo(
-    () => ({
-      stageHistory: historyCount.data ?? 0,
-      contactRoles: contactRolesCount.data ?? 0,
-      ...activityBadges,
-    }),
-    [historyCount.data, contactRolesCount.data, activityBadges],
-  );
-
   const buildRelatedLists = useCallback(
     (record: RecordData) =>
       createDealsRelatedLists({
         t,
-        badges,
         dealTeam: hasTeam,
         handlers: {
           onCasesNew: () => openCaseCreateWithDeal(orgSlug, record, (path) => router.push(path)),
@@ -121,13 +92,10 @@ export function DealRecordScreen({
           onProjectsNew: () => setProjectOf(record),
         },
       }),
-    [badges, hasTeam, orgSlug, router, t],
+    [hasTeam, orgSlug, router, t],
   );
 
   const invalidateHistory = useCallback(() => {
-    void queryClient.invalidateQueries({
-      queryKey: countQueriesPrefix(resolvedOrgSlug, "DealHistory"),
-    });
     void queryClient.invalidateQueries({
       queryKey: listQueriesPrefix(resolvedOrgSlug, "DealHistory"),
     });

@@ -11,7 +11,7 @@ import { ParentActivitiesCardBody } from "@/components/records/detail/parent-act
 import { createClientRecordService } from "@/lib/api/client/client-record-service";
 import type { ClientRecordService } from "@/lib/api/client/http-record-service";
 import { ApiProvider } from "@/lib/api/client/provider";
-import { useParentActivityBadges } from "@/lib/records/use-parent-activities";
+import { useParentActivities } from "@/lib/records/use-parent-activities";
 import { NotesCardBody } from "./notes-card-body";
 
 let service: ClientRecordService;
@@ -140,8 +140,11 @@ it("shows a restricted reader no note of a contact they cannot read", async () =
 });
 
 it("counts the activities of the account's deals", async () => {
-  const badges = renderHook(() => useParentActivityBadges("Accounts", accountId), { wrapper });
-  await waitFor(() => expect(badges.result.current.openActivities).toBe(1));
+  const activities = renderHook(
+    () => useParentActivities("Accounts", accountId, () => "/tab/Tasks/1"),
+    { wrapper },
+  );
+  await waitFor(() => expect(activities.result.current.openCount).toBe(1));
 });
 
 it("requests each roll-up once, after its children have answered", async () => {

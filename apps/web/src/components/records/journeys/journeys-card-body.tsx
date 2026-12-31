@@ -2,6 +2,7 @@
 
 import { formatDateTime } from "@crm/core/format";
 import { useQuery } from "@tanstack/react-query";
+import { useReportRelatedCount } from "@/components/records/detail/related-counts";
 import { Badge } from "@/components/ui/badge";
 import { Link } from "@/components/ui/link";
 import { Spinner } from "@/components/ui/spinner";
@@ -32,6 +33,7 @@ export function JourneysCardBody({ module, recordId }: JourneysCardBodyProps) {
 
   const {
     data: instances = [],
+    isSuccess,
     isLoading,
     error,
   } = useQuery<RecordJourneyInstanceItem[]>({
@@ -39,6 +41,8 @@ export function JourneysCardBody({ module, recordId }: JourneysCardBodyProps) {
     queryFn: () => fetchRecordJourneys(orgSlug, module, recordId),
     enabled: isSupported && Boolean(recordId) && Boolean(orgSlug),
   });
+
+  useReportRelatedCount(isSuccess ? instances.length : undefined);
 
   if (!isSupported) {
     return null;

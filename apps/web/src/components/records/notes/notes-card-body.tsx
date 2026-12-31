@@ -5,6 +5,7 @@ import { isAppError } from "@crm/core/errors";
 import type { Criteria, FieldValue, ModuleApiName, RecordData } from "@crm/core/records";
 import { MADE_NAME_FIELD } from "@crm/core/records/made-modules";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useReportRelatedCount } from "@/components/records/detail/related-counts";
 import { RelatedRecordsListError } from "@/components/records/detail/related-records-list-error";
 import { Button } from "@/components/ui/button";
 import { UserAvatarPlaceholder } from "@/components/ui/user-avatar-placeholder";
@@ -182,6 +183,12 @@ export function NotesCardBody({ parentModule, parentRecord, recordPath }: NotesC
     [viewId, filters],
   );
   const list = useRecordList("Notes", query, { enabled: ready });
+  // The rail counts the whole list, also while the reader has narrowed it.
+  useReportRelatedCount(
+    list.data && !list.isPlaceholderData && scope === "all"
+      ? list.data.records.length + (list.data.moreRecords ? 1 : 0)
+      : undefined,
+  );
   const create = useCreateRecord("Notes");
   const update = useUpdateRecord("Notes");
   const remove = useDeleteRecords("Notes");

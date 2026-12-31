@@ -44,6 +44,14 @@ export interface RecordMenuGroup {
   id: string;
   items: readonly (Omit<MenuAction, "onAction"> & { onAction?: () => void })[];
 }
+type RecordAction = { id: string; label: string; onPress: () => void };
+/** The buttons that an organization made for the page: one stands alone, more share a menu. */
+export interface RecordCustomButtons {
+  buttons: readonly RecordAction[];
+  menuLabel: string;
+  /** Under the buttons in the menu, for people who may set them up. */
+  links: readonly RecordAction[];
+}
 export interface RecordHeaderProps {
   title: string;
   subtitle?: string;
@@ -57,6 +65,7 @@ export interface RecordHeaderProps {
     | { href?: never; onPress: () => void }
   );
   commands?: readonly RecordCommand[];
+  customButtons?: RecordCustomButtons;
   menuGroups?: readonly RecordMenuGroup[];
   /** The "…" menu opens: time to read what its submenus list. */
   onMenuOpen?: () => void;
@@ -98,6 +107,7 @@ export function RecordHeader({
   showRecordNavigation = true,
   back,
   commands = [],
+  customButtons,
   menuGroups = [],
   onMenuOpen,
   moreLabel,
@@ -125,7 +135,7 @@ export function RecordHeader({
   return (
     <header
       data-record-header
-      className="flex shrink-0 items-center h-(--size-record-header-height) border-b border-panel-border bg-surface pr-(--size-record-header-end)"
+      className="flex shrink-0 flex-wrap items-center gap-y-2 min-h-(--size-record-header-height) py-2 border-b border-panel-border bg-surface pr-(--size-record-header-end)"
     >
       <div className="flex shrink-0 items-center justify-center w-(--size-record-back-region)">
         {back.href ? (
@@ -174,9 +184,12 @@ export function RecordHeader({
       {shared ? (
         <SharedMark type={shared} className="ml-2 size-4 shrink-0 text-text-muted" />
       ) : null}
-      <div className={`min-w-0 flex-1 ${showPortrait ? "ml-(--size-record-title-gap)" : ""} mr-3`}>
+      <div
+        // The commands move under a title that would get less room than this.
+        className={`min-w-0 flex-[1_1_min(150px,50%)] ${showPortrait ? "ml-(--size-record-title-gap)" : ""} mr-3`}
+      >
         <h1
-          className={`min-w-0 truncate text-text${TitleGlyph || inlinePortrait ? " flex items-center gap-2" : ""}`}
+          className={`min-w-0 wrap-anywhere text-text${TitleGlyph || inlinePortrait ? " flex items-center gap-2" : ""}`}
           title={accessibleTitle}
           aria-label={accessibleTitle}
         >
@@ -197,43 +210,48 @@ export function RecordHeader({
               className="size-4 shrink-0"
             />
           ) : null}
-          {titleHref ? (
-            <Link href={titleHref} className="text-2xl font-bold hover:underline">
-              {title}
-            </Link>
-          ) : (
-            <span className="text-2xl font-bold">{title}</span>
-          )}
-          {titleSuffix ? (
-            <span className="text-md font-normal text-text" data-record-title-suffix>
-              {moduleSuffixLabel(titleSuffix, recordLabel)}
-            </span>
-          ) : null}
-          {subtitle ? (
-            <>
-              <span
-                className={`${subtitleClass} mx-(--size-record-title-separator-gap)`}
-                aria-hidden
-              >
-                -
+          <span className="min-w-0">
+            {titleHref ? (
+              <Link href={titleHref} className="text-2xl font-bold hover:underline">
+                {title}
+              </Link>
+            ) : (
+              <span className="text-2xl font-bold">{title}</span>
+            )}
+            {titleSuffix ? (
+              <span className="text-md font-normal text-text" data-record-title-suffix>
+                {moduleSuffixLabel(titleSuffix, recordLabel)}
               </span>
-              {subtitleLaterModule ? (
-                <Link href="#" laterModule={subtitleLaterModule} className={subtitleClass}>
-                  {subtitle}
-                </Link>
-              ) : subtitleHref ? (
-                <Link href={subtitleHref} className={subtitleClass}>
-                  {subtitle}
-                </Link>
-              ) : (
-                <span className={subtitleClass}>{subtitle}</span>
-              )}
-            </>
-          ) : null}
+            ) : null}
+            {subtitle ? (
+              <>
+                <span
+                  className={`${subtitleClass} mx-(--size-record-title-separator-gap)`}
+                  aria-hidden
+                >
+                  -
+                </span>
+                {subtitleLaterModule ? (
+                  <Link href="#" laterModule={subtitleLaterModule} className={subtitleClass}>
+                    {subtitle}
+                  </Link>
+                ) : subtitleHref ? (
+                  <Link href={subtitleHref} className={subtitleClass}>
+                    {subtitle}
+                  </Link>
+                ) : (
+                  <span className={subtitleClass}>{subtitle}</span>
+                )}
+              </>
+            ) : null}
+          </span>
         </h1>
         {tagsContent}
       </div>
-      <div data-record-commands className="flex shrink-0 items-center gap-(--size-button-gap)">
+      <div
+        data-record-commands
+        className="ms-auto flex max-w-full flex-wrap items-center gap-(--size-button-gap)"
+      >
         {commands.map((command) => {
           const variant = command.variant === "primary" ? "recordPrimary" : "recordSecondary";
           if (command.menu) {
@@ -361,6 +379,7 @@ export function RecordHeader({
             </Button>
           );
         })}
+        {customButtons ? <CustomButtons {...customButtons} /> : null}
         {groups.length > 0 && (
           <MenuTrigger onOpenChange={(open) => open && onMenuOpen?.()}>
             <Button variant="recordSecondary" size="actions" aria-label={moreLabel}>
@@ -418,6 +437,62 @@ export function RecordHeader({
         ) : null}
       </div>
     </header>
+  );
+}
+
+function CustomButtons({ buttons, menuLabel, links }: RecordCustomButtons) {
+  const [first] = buttons;
+  if (!first) return null;
+  if (buttons.length === 1)
+    return (
+      <Button variant="recordSecondary" size="record" onPress={first.onPress}>
+        {first.label}
+      </Button>
+    );
+  return (
+    <div data-record-split className="flex items-center">
+      <Button
+        variant="recordSecondary"
+        size="record"
+        onPress={first.onPress}
+        className="rounded-r-none"
+      >
+        <span className="block max-w-[155px] truncate" title={first.label}>
+          {first.label}
+        </span>
+      </Button>
+      <MenuTrigger>
+        <Button
+          variant="recordSecondary"
+          size="actions"
+          aria-label={menuLabel}
+          className="rounded-l-none border-l-0"
+        >
+          <Icons.chevronDown aria-hidden className="h-4 w-4" />
+        </Button>
+        <Menu appearance="record" aria-label={menuLabel}>
+          <MenuGroup>
+            {buttons.map(({ id, label, onPress }) => (
+              <MenuItem key={id} id={id} appearance="record" textValue={label} onAction={onPress}>
+                <span className="truncate" title={label}>
+                  {label}
+                </span>
+              </MenuItem>
+            ))}
+          </MenuGroup>
+          {links.length ? <MenuDivider /> : null}
+          {links.length ? (
+            <MenuGroup>
+              {links.map(({ id, label, onPress }) => (
+                <MenuItem key={id} id={id} appearance="record" textValue={label} onAction={onPress}>
+                  <span className="text-primary">{label}</span>
+                </MenuItem>
+              ))}
+            </MenuGroup>
+          ) : null}
+        </Menu>
+      </MenuTrigger>
+    </div>
   );
 }
 

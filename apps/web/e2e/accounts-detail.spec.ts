@@ -411,15 +411,15 @@ test.describe("Accounts record detail", () => {
     // AD-30/AD-31: the card holds no tasks, meetings or calls, so the rail draws no badge.
     const badgeRows = await page.evaluate(() => {
       const rail = document.querySelector("#record-related-rail");
-      return Array.from(rail?.querySelectorAll("div[class*='justify-between']") ?? []).map(
-        (entry) => ({
-          label: entry.querySelector("a")?.textContent?.trim() ?? "",
-          badge: entry.querySelector("span[class*='rounded-full']")?.textContent?.trim() ?? null,
-        }),
-      );
+      return Array.from(rail?.querySelectorAll("[data-record-rail-entry]") ?? []).map((entry) => ({
+        label: entry.querySelector("a")?.textContent?.trim() ?? "",
+        badge: entry.querySelector("[data-rail-count]")?.textContent?.trim() ?? null,
+      }));
     });
     for (const title of ["Open Activities", "Closed Activities"]) {
-      expect(badgeRows.filter((entry) => entry.label === title)).toEqual([]);
+      expect(badgeRows.filter((entry) => entry.label === title)).toEqual([
+        { label: title, badge: null },
+      ]);
     }
     if (process.env.PAPERCLIP_RUN_SCRATCH_DIR) {
       await page.screenshot({

@@ -2,6 +2,7 @@
 
 import type { ModuleApiName } from "@crm/core/records";
 import { useState } from "react";
+import { useReportRelatedCount } from "@/components/records/detail/related-counts";
 import { toast } from "@/components/ui/toast";
 import { useUiTranslations } from "@/i18n/client-provider";
 import { AttachDocumentDialog } from "./attach-document-dialog";
@@ -24,6 +25,7 @@ export function AttachmentsCardContainer({
 }: AttachmentsCardContainerProps) {
   const t = useUiTranslations();
   const attachments = useAttachments(parentModule, parentId);
+  useReportRelatedCount(attachments.loading || attachments.error ? undefined : attachments.total);
   const [dialog, setDialog] = useState<"link" | "cloud" | "documents" | null>(null);
   const [linkError, setLinkError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);

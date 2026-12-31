@@ -84,7 +84,15 @@ test("buttons run a function and open a kiosk, and keep both from being deleted"
   await expectNoA11yViolations(page, { include: ["[role=dialog]"] });
   await answer.getByRole("button", { name: "Close" }).click();
   await expect(page.getByText("Pressed Ltd").first()).toBeVisible();
-  await page.getByRole("button", { name: "Begin visit" }).click();
+  // The second button is behind the arrow of the first, with the way to the settings.
+  await page.getByRole("button", { name: "More buttons" }).click();
+  await expect(page.getByRole("menuitem")).toHaveText([
+    "Rename",
+    "Begin visit",
+    "Create Button",
+    "Manage Buttons",
+  ]);
+  await page.getByRole("menuitem", { name: "Begin visit" }).click();
   const visit = page.getByRole("dialog", { name: "Begin visit" });
   await visit.getByRole("button", { name: "Next" }).click();
   await visit.getByRole("button", { name: "Close" }).click();

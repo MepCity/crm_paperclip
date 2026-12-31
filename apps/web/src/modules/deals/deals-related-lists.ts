@@ -29,13 +29,6 @@ import { buildDealsRelatedListRail } from "./deals-detail-texts";
 export const dealsRelatedListRail: RelatedListRailChromeDefinition =
   buildDealsRelatedListRail(englishCrm);
 
-export type DealsRelatedListBadges = {
-  stageHistory?: number;
-  contactRoles?: number;
-  openActivities?: number;
-  closedActivities?: number;
-};
-
 export type DealsRelatedListHandlers = {
   onCasesNew?: () => void;
   onQuotesNew?: () => void;
@@ -48,7 +41,6 @@ export type CreateDealsRelatedListsOptions = {
   /** Interface-language lookup; English when omitted. */
   t?: CrmTranslate;
   handlers?: DealsRelatedListHandlers;
-  badges?: DealsRelatedListBadges;
   /** Whether the reader sees the team of the deal: team selling is on and not hidden from them. */
   dealTeam?: boolean;
 };
@@ -82,17 +74,6 @@ export const DEALS_OPEN_ACTIVITIES_COLUMN_VIEW_LABEL = englishCrm("records.chrom
 /** DD-137: deal association scope selector (clipped in reference captures). */
 export const DEALS_EMAILS_SCOPE_LABEL = englishCrm("crm.related.dealEmailsScope");
 
-function badgeValue(count: number | undefined): number | undefined {
-  return count !== undefined && count > 0 ? count : undefined;
-}
-
-function activityCount(
-  columns: readonly RelatedListActivityColumnDefinition[],
-  supplied: number | undefined,
-): number | undefined {
-  return supplied ?? columns.reduce((total, column) => total + column.count, 0);
-}
-
 /** Under the stage history; without an order of its own it stays there. */
 const dealTeamList = (t: CrmTranslate): RelatedListDefinition => ({
   id: "deal-team",
@@ -109,8 +90,7 @@ const dealTeamList = (t: CrmTranslate): RelatedListDefinition => ({
 export function createDealsRelatedLists(
   options: CreateDealsRelatedListsOptions = {},
 ): readonly RelatedListDefinition[] {
-  const { badges = {}, handlers = {}, dealTeam = false, t = englishCrm } = options;
-  const stageHistoryBadge = badgeValue(badges.stageHistory);
+  const { handlers = {}, dealTeam = false, t = englishCrm } = options;
   const openActivityColumns: readonly RelatedListActivityColumnDefinition[] = [
     {
       id: "open-tasks",
@@ -143,10 +123,6 @@ export function createDealsRelatedLists(
       icon: Icons.calendar,
     },
   ];
-  const openActivitiesBadge = badgeValue(activityCount(openActivityColumns, badges.openActivities));
-  const closedActivitiesBadge = badgeValue(
-    activityCount(closedActivityColumns, badges.closedActivities),
-  );
 
   return [
     {
@@ -197,7 +173,6 @@ export function createDealsRelatedLists(
       moduleKey: "M4",
       order: 4,
       targetId: "related-list-stage-history",
-      countBadge: stageHistoryBadge,
       upperControls: [
         {
           id: "table-plus-stage-history",
@@ -259,7 +234,6 @@ export function createDealsRelatedLists(
       moduleKey: "M5",
       order: 7,
       targetId: "related-list-open-activities",
-      countBadge: openActivitiesBadge,
       upperControls: [
         {
           id: "add-new",
@@ -297,7 +271,6 @@ export function createDealsRelatedLists(
       moduleKey: "M5",
       order: 8,
       targetId: "related-list-closed-activities",
-      countBadge: closedActivitiesBadge,
       upperControls: [
         {
           id: "column-view-closed",
@@ -400,7 +373,6 @@ export function createDealsRelatedLists(
             })
           : undefined,
       showEmptyTable: true,
-      countBadge: badgeValue(badges.contactRoles),
       title: t("metadata.relatedLists.contactRoles"),
       moduleKey: "M2",
       order: 12,

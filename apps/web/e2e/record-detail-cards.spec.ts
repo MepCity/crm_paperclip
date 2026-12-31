@@ -186,7 +186,7 @@ test.describe("record detail cards visual layout", () => {
     );
 
     const toggle = details.getByRole("button", { name: "Hide Details" });
-    await expectType(page, toggle, "--text-detail-details-toggle", "--font-weight-normal");
+    await expectType(page, toggle, "--text-detail-details-toggle", "--font-weight-semibold");
 
     const columns = details.locator("[data-detail-columns]");
     const leftColumn = columns.locator('[data-detail-column="left"]');

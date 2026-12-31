@@ -2,15 +2,13 @@
 
 import type { RecordData } from "@crm/core/records";
 import { useRouter } from "next/navigation";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useCampaignsCard } from "@/components/records/campaigns/campaigns-card";
 import { ContactHierarchyModal } from "@/components/records/detail/contact-hierarchy-modal";
 import {
   RecordDetailScreen,
   type RecordDetailScreenProps,
 } from "@/components/records/detail/record-detail-screen";
-import { useRecordCount, useViews } from "@/lib/api/client/hooks";
-import { useParentActivityBadges } from "@/lib/records/use-parent-activities";
 import { useCrmTranslate, useLocalizedDefinition } from "../leads/crm-i18n";
 import { contactsDetailTexts } from "./contacts-detail-texts";
 import {
@@ -26,25 +24,10 @@ import { createContactsRelatedLists } from "./contacts-related-lists";
 
 export type ContactRecordScreenProps = Omit<RecordDetailScreenProps, "buildRelatedLists">;
 
-function useContactDealsBadge(contactId: string) {
-  const dealsViews = useViews("Deals");
-  const dealsViewId = useMemo(
-    () => dealsViews.data?.find((view) => view.isDefault)?.id ?? "all-deals",
-    [dealsViews.data],
-  );
-  const dealsCountQuery = useRecordCount("Deals", {
-    viewId: dealsViewId,
-    filters: { field: "Contact_Name", comparator: "equal", value: contactId },
-  });
-  return dealsCountQuery.data ?? 0;
-}
-
 export function ContactRecordScreen({ definition, ...props }: ContactRecordScreenProps) {
   const router = useRouter();
   const t = useCrmTranslate();
   const localized = useLocalizedDefinition(definition, contactsDetailTexts);
-  const dealsBadge = useContactDealsBadge(props.recordId);
-  const activityBadges = useParentActivityBadges("Contacts", props.recordId);
   const campaigns = useCampaignsCard("Contacts", props.recordId);
   const [hierarchyOpen, setHierarchyOpen] = useState(false);
   const [activeRecord, setActiveRecord] = useState<RecordData | null>(null);
@@ -77,10 +60,9 @@ export function ContactRecordScreen({ definition, ...props }: ContactRecordScree
             openInvoiceCreateWithContact(props.orgSlug, record, (path) => router.push(path)),
           onAddCampaigns: campaigns.onAdd,
         },
-        { deals: dealsBadge, campaigns: campaigns.badge, ...activityBadges },
         t,
       ),
-    [dealsBadge, activityBadges, campaigns.badge, campaigns.onAdd, props.orgSlug, router, t],
+    [campaigns.onAdd, props.orgSlug, router, t],
   );
 
   return (

@@ -2,6 +2,7 @@
 
 import { formatDateTime } from "@crm/core/format";
 import { useQuery } from "@tanstack/react-query";
+import { useReportRelatedCount } from "@/components/records/detail/related-counts";
 import { Badge } from "@/components/ui/badge";
 import { Link } from "@/components/ui/link";
 import { Spinner } from "@/components/ui/spinner";
@@ -43,6 +44,7 @@ export function WebformUsageCardBody({ module, recordId }: WebformUsageCardBodyP
 
   const {
     data: submissions = [],
+    isSuccess,
     isLoading,
     error,
   } = useQuery<WebformRecordUsageItem[]>({
@@ -50,6 +52,8 @@ export function WebformUsageCardBody({ module, recordId }: WebformUsageCardBodyP
     queryFn: () => fetchRecordWebformUsage(orgSlug, module, recordId),
     enabled: isSupported && Boolean(recordId) && Boolean(orgSlug),
   });
+
+  useReportRelatedCount(isSuccess ? submissions.length : undefined);
 
   if (!isSupported) {
     return null;

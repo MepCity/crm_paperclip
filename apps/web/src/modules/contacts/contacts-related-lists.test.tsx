@@ -47,13 +47,6 @@ describe("contactsRelatedLists definition", () => {
       expect(actual.title).toBe(expected.title);
       expect(actual.moduleKey).toBe(expected.moduleKey);
     });
-
-    expect(
-      contactsRelatedLists.find((c) => c.id === "open-activities")?.countBadge,
-    ).toBeUndefined();
-    expect(
-      contactsRelatedLists.find((c) => c.id === "closed-activities")?.countBadge,
-    ).toBeUndefined();
   });
 
   it("assigns laterModule to all non-M2 cards and leaves M2 for Reporting Contacts", () => {
@@ -79,26 +72,11 @@ describe("contactsRelatedLists definition", () => {
     }
   });
 
-  it("draws an activity badge from the records the card holds, never a constant", () => {
-    // D-30/D-31: the captured contact has no tasks, meetings or calls, so no badge is painted.
-    const lists = createContactsRelatedLists();
-    expect(lists.find((c) => c.id === "open-activities")?.countBadge).toBeUndefined();
-    expect(lists.find((c) => c.id === "closed-activities")?.countBadge).toBeUndefined();
-    expect(lists.find((c) => c.id === "open-activities")?.activityColumns).toHaveLength(2);
-  });
-
   it("keeps the Deals card live and filtered on Contact Name (D-14, MEP-415)", () => {
     const deals = createContactsRelatedLists().find((c) => c.id === "deals");
     expect(deals?.moduleKey).toBe("M4");
     expect(resolveLaterModule(deals?.moduleKey)).toBeUndefined();
     expect(deals?.recordFilterField).toBe("Contact_Name");
-    expect(deals?.countBadge).toBeUndefined();
-
-    const withDeals = createContactsRelatedLists({}, { deals: 2 });
-    expect(withDeals.find((c) => c.id === "deals")?.countBadge).toBe(2);
-    expect(
-      createContactsRelatedLists({}, { deals: 0 }).find((c) => c.id === "deals")?.countBadge,
-    ).toBeUndefined();
   });
 });
 
@@ -272,7 +250,7 @@ describe("RelatedCardsContainer with Contacts card set", () => {
 });
 
 describe("RecordPageFrame with Contacts rail", () => {
-  it("renders 20 rail entries, badges, selection-dependent plus actions, and handles rail navigation", async () => {
+  it("renders 20 rail entries, selection-dependent plus actions, and handles rail navigation", async () => {
     const user = userEvent.setup();
     const onSelect = vi.fn();
     const onAddReporting = vi.fn();
@@ -281,7 +259,6 @@ describe("RecordPageFrame with Contacts rail", () => {
       id: item.id,
       label: item.title,
       targetId: item.targetId,
-      countBadge: item.countBadge,
       moduleKey: item.moduleKey,
       laterModule: resolveLaterModule(item.moduleKey),
       railAction: item.railAction
@@ -386,7 +363,6 @@ describe("RecordPageFrame with Contacts rail", () => {
       id: item.id,
       label: item.title,
       targetId: item.targetId,
-      countBadge: item.countBadge,
       moduleKey: item.moduleKey,
       laterModule: resolveLaterModule(item.moduleKey),
       railAction: item.railAction
@@ -504,11 +480,9 @@ describe("RecordPageFrame with Contacts rail", () => {
     // 3. Scroll to Closed Activities -> Closed Activities is selected, no plus button
     scrollToCard("related-list-closed-activities");
     expect(onSelect).toHaveBeenCalledWith("closed-activities");
-    // D-31: the card holds no records, so the rail draws a bare link row without a badge.
     const closedLink = within(rail).getByRole("link", { name: "Closed Activities" });
     const closedRow = closedLink.closest("div[class*='flex items-center']") ?? closedLink;
     expect(closedRow.querySelector("button")).toBeNull();
-    expect(closedRow.querySelector("span[class*='rounded-full']")).toBeNull();
     expect(invoicesRow?.querySelector("button")?.classList.contains("opacity-0")).toBe(true);
 
     // 4. Scroll to Notes -> D-53 appears with laterModule M6

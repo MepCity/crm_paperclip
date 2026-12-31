@@ -8,7 +8,7 @@ import type {
   SortSpec,
 } from "@crm/core/records";
 import { isConnectedModule } from "@crm/core/records/record-links";
-import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   PRINTED_PART_SIZE,
   RELATED_LIST_PAGE_SIZE,
@@ -99,23 +99,6 @@ export function useRecordLinks(
   });
 }
 
-/** How many records of each module are linked; shares its request with the open card. */
-export function useLinkCounts(
-  module: ModuleApiName,
-  recordId: RecordId,
-  related: readonly ModuleApiName[],
-): Readonly<Record<string, number>> {
-  const orgSlug = useOrgSlug();
-  return useQueries({
-    queries: related.map((name) => {
-      const { read: _, ...query } = linksQuery(orgSlug, module, recordId, name, 1, "");
-      return query;
-    }),
-    combine: (results) =>
-      Object.fromEntries(results.map((result, index) => [related[index], result.data?.total ?? 0])),
-  });
-}
-
 const connectionsPath = (module: string, recordId: string) =>
   `/crm/v2.1/${encodeURIComponent(module)}/${encodeURIComponent(recordId)}/connected_records`;
 
@@ -134,8 +117,6 @@ export function useConnections(module: ModuleApiName, recordId: RecordId, page: 
       ...(printing ? ["all-pages"] : []),
     ],
     enabled: isConnectedModule(module),
-    // The rail asks for the count and the card, drawn a moment later, for the same page.
-    staleTime: 5_000,
     queryFn: () => (printing ? everyPage(read) : read(page, LINKS_PAGE_SIZE)),
     placeholderData: (previous, query) => (query?.queryKey[4] === recordId ? previous : undefined),
   });

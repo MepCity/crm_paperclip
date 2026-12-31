@@ -79,40 +79,17 @@ export const accountsContactsTablePreviewRows: readonly RelatedListTableRowDefin
   },
 ];
 
-export type AccountsRelatedListBadges = {
-  notes?: number;
-  contacts?: number;
-  deals?: number;
-  openActivities?: number;
-  closedActivities?: number;
-};
-
 export type CreateAccountsRelatedListsOptions = {
   /** Interface-language lookup; English when omitted. */
   t?: CrmTranslate;
   handlers?: AccountsRelatedListHandlers;
-  badges?: AccountsRelatedListBadges;
   includeContactsPreview?: boolean;
 };
-
-function badgeValue(count: number | undefined): number | undefined {
-  return count !== undefined && count > 0 ? count : undefined;
-}
-
-/** AD-30/AD-31: the rail badge is the number of records the card holds; zero draws no badge. */
-function activityCount(
-  columns: readonly RelatedListActivityColumnDefinition[],
-  supplied: number | undefined,
-): number | undefined {
-  return supplied ?? columns.reduce((total, column) => total + column.count, 0);
-}
 
 export function createAccountsRelatedLists(
   options: CreateAccountsRelatedListsOptions = {},
 ): readonly RelatedListDefinition[] {
-  const { handlers = {}, badges = {}, includeContactsPreview = false, t = englishCrm } = options;
-  const notesBadge = badges.notes !== undefined ? badgeValue(badges.notes) : badgeValue(1);
-  const contactsBadge = badges.contacts !== undefined ? badgeValue(badges.contacts) : badgeValue(1);
+  const { handlers = {}, includeContactsPreview = false, t = englishCrm } = options;
   const openActivityColumns: readonly RelatedListActivityColumnDefinition[] = [
     {
       id: "open-tasks",
@@ -145,10 +122,6 @@ export function createAccountsRelatedLists(
       icon: Icons.calendar,
     },
   ];
-  const openActivitiesBadge = badgeValue(activityCount(openActivityColumns, badges.openActivities));
-  const closedActivitiesBadge = badgeValue(
-    activityCount(closedActivityColumns, badges.closedActivities),
-  );
 
   return [
     {
@@ -158,7 +131,6 @@ export function createAccountsRelatedLists(
       moduleKey: "M2",
       order: 1,
       targetId: "related-list-notes",
-      countBadge: notesBadge,
       railAction: {
         id: "notes-add",
         label: t("common.actions.add"),
@@ -207,7 +179,6 @@ export function createAccountsRelatedLists(
       moduleKey: "M4",
       order: 4,
       targetId: "related-list-deals",
-      countBadge: badgeValue(badges.deals),
       recordFilterField: "Account_Name",
       railAction: {
         id: "deals-add",
@@ -246,7 +217,6 @@ export function createAccountsRelatedLists(
       moduleKey: "M2",
       order: 5,
       targetId: "related-list-contacts",
-      countBadge: contactsBadge,
       upperControls: [
         {
           id: "hierarchy-view",
@@ -324,7 +294,6 @@ export function createAccountsRelatedLists(
       moduleKey: "M5",
       order: 7,
       targetId: "related-list-open-activities",
-      countBadge: openActivitiesBadge,
       upperControls: [
         {
           id: "add-new",
@@ -362,7 +331,6 @@ export function createAccountsRelatedLists(
       moduleKey: "M5",
       order: 8,
       targetId: "related-list-closed-activities",
-      countBadge: closedActivitiesBadge,
       upperControls: [
         {
           id: "column-view-closed",

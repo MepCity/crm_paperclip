@@ -4,7 +4,7 @@ import { linkedFieldList } from "@/modules/linked-records-list";
 import type { RelatedListDefinition } from "@/modules/types";
 import { PicklistHistoryCardBody } from "./deal-stage-history-card-body";
 
-/** Adds the organization's linked lists and picklist history to the module's related lists. */
+/** Adds picklist history, under the notes, and the organization's linked lists, at the end. */
 export function metadataRelatedLists(
   apiName: string,
   lists: readonly RelatedListDefinition[],
@@ -24,8 +24,33 @@ export function metadataRelatedLists(
         : list,
     );
   const linked = metadata.linkedLists ?? [];
+  const afterNotes = own.findIndex(({ id }) => id === "notes") + 1;
+  const historyLists = history
+    .filter(({ module }) => module !== "DealHistory")
+    .map(
+      ({ module, label, parentField }, index): RelatedListDefinition => ({
+        id: module,
+        title: label,
+        typedTitle: true,
+        moduleKey: "P3",
+        order: afterNotes + index,
+        targetId: `related-list-${module}`,
+        emptyStateText: "",
+        renderBody: ({ record }) =>
+          record ? (
+            <PicklistHistoryCardBody
+              module={module}
+              parentModule={apiName}
+              parentId={record.id}
+              parentField={parentField}
+            />
+          ) : null,
+      }),
+    );
   return [
-    ...own,
+    ...own.slice(0, afterNotes),
+    ...historyLists,
+    ...own.slice(afterNotes),
     ...linked.map((list, index) =>
       linkedFieldList(
         apiName,
@@ -35,27 +60,5 @@ export function metadataRelatedLists(
         metadata.linkedListDefaultColumns,
       ),
     ),
-    ...history
-      .filter(({ module }) => module !== "DealHistory")
-      .map(
-        ({ module, label, parentField }, index): RelatedListDefinition => ({
-          id: module,
-          title: label,
-          typedTitle: true,
-          moduleKey: "P3",
-          order: own.length + linked.length + index,
-          targetId: `related-list-${module}`,
-          emptyStateText: "",
-          renderBody: ({ record }) =>
-            record ? (
-              <PicklistHistoryCardBody
-                module={module}
-                parentModule={apiName}
-                parentId={record.id}
-                parentField={parentField}
-              />
-            ) : null,
-        }),
-      ),
   ];
 }

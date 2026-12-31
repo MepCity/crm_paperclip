@@ -34,28 +34,10 @@ export interface ContactsRelatedListHandlers {
   onAddCampaigns?: () => void;
 }
 
-export interface ContactsRelatedListBadges {
-  deals?: number;
-  campaigns?: number;
-  openActivities?: number;
-  closedActivities?: number;
-}
-
-/** D-30/D-31: the rail badge is the number of records the card holds; zero draws no badge. */
-function activityBadge(
-  columns: readonly RelatedListActivityColumnDefinition[],
-  supplied?: number,
-): number | undefined {
-  const total = supplied ?? columns.reduce((sum, column) => sum + column.count, 0);
-  return total > 0 ? total : undefined;
-}
-
 export function createContactsRelatedLists(
   handlers: ContactsRelatedListHandlers = {},
-  badges: ContactsRelatedListBadges = {},
   t: CrmTranslate = englishCrm,
 ): readonly RelatedListDefinition[] {
-  const dealsBadge = badges.deals !== undefined && badges.deals > 0 ? badges.deals : undefined;
   const openActivityColumns: readonly RelatedListActivityColumnDefinition[] = [
     {
       id: "open-tasks",
@@ -163,7 +145,6 @@ export function createContactsRelatedLists(
       moduleKey: "M4",
       order: 5,
       targetId: "related-list-deals",
-      countBadge: dealsBadge,
       recordFilterField: "Contact_Name",
       upperControls: [
         {
@@ -183,7 +164,6 @@ export function createContactsRelatedLists(
       moduleKey: "M5",
       order: 6,
       targetId: "related-list-open-activities",
-      countBadge: activityBadge(openActivityColumns, badges.openActivities),
       upperControls: [
         {
           id: "add-new",
@@ -221,7 +201,6 @@ export function createContactsRelatedLists(
       moduleKey: "M5",
       order: 7,
       targetId: "related-list-closed-activities",
-      countBadge: activityBadge(closedActivityColumns, badges.closedActivities),
       upperControls: [
         {
           id: "column-view-closed",
@@ -436,8 +415,6 @@ export function createContactsRelatedLists(
       title: t("metadata.relatedLists.campaigns"),
       // The card is live; "M2" keeps the rail entry and controls unlocked.
       moduleKey: "M2",
-      countBadge:
-        badges.campaigns !== undefined && badges.campaigns > 0 ? badges.campaigns : undefined,
       order: 16,
       targetId: "related-list-campaigns",
       railAction: {

@@ -4,6 +4,7 @@ import { formatDate } from "@crm/core/format";
 import type { RecordData, RecordInput } from "@crm/core/records";
 import { useState } from "react";
 import { type BoardColumn, RecordBoard } from "@/components/records/board/record-board";
+import { useReportRelatedCount } from "@/components/records/detail/related-counts";
 import { RelatedRecordsListError } from "@/components/records/detail/related-records-list-error";
 import { useSavedSettings } from "@/components/records/presentations/use-saved-settings";
 import { Button } from "@/components/ui/button";
@@ -137,6 +138,7 @@ export function PlanCardBody({
 }) {
   const t = useUiTranslations();
   const plan = useProjectPlan(project.id);
+  useReportRelatedCount(plan.isLoading || plan.isError ? undefined : plan.tasks.length);
   const rights = useProjectRights(project);
   const [settings, change] = useSavedSettings<{ view: string }>("projects.plan", { view: "list" });
   const [open, setOpen] = useState<Open | null>(null);

@@ -3,7 +3,7 @@ import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type ClientPermissions, PermissionsProvider } from "@/lib/access";
 import { parentActivityCriteria } from "./parent-activities";
-import { useParentActivities, useParentActivityBadges } from "./use-parent-activities";
+import { useParentActivities } from "./use-parent-activities";
 
 const api = vi.hoisted(() => ({
   useViews: vi.fn(),
@@ -197,7 +197,6 @@ describe("useParentActivities query states", () => {
     const { result } = renderHook(
       () => ({
         activities: useParentActivities("Contacts", "parent-1", recordPath),
-        badges: useParentActivityBadges("Contacts", "parent-1"),
       }),
       { wrapper },
     );
@@ -212,7 +211,6 @@ describe("useParentActivities query states", () => {
     expect(
       result.current.activities.closed.flatMap(({ rows }) => rows.map(({ id }) => id)),
     ).toEqual(["meeting"]);
-    expect(result.current.badges).toEqual({ openActivities: 1, closedActivities: 1 });
   });
 
   it("returns empty categories and settled flags when no records exist", () => {
@@ -309,7 +307,7 @@ describe("useParentActivities rows and badges", () => {
     ]);
   });
 
-  it("maps all activity routes and sums open/closed categories for rail badges", () => {
+  it("maps all activity routes and sums open/closed categories for the counts", () => {
     lists.Tasks.data = {
       records: [
         rec("task-open", { Subject: "Open task", Status: "Not Started" }),
@@ -355,11 +353,6 @@ describe("useParentActivities rows and badges", () => {
       }
     }
     expect(recordPath).toHaveBeenCalledTimes(7);
-    const badges = renderHook(() => useParentActivityBadges("Contacts", "parent-1"));
-    expect(badges.result.current).toEqual({
-      openActivities: result.current.openCount,
-      closedActivities: result.current.closedCount,
-    });
   });
 });
 

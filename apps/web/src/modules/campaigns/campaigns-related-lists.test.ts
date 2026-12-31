@@ -123,36 +123,6 @@ describe("campaignsRelatedLists definition", () => {
     }
   });
 
-  it("supports rail badges when counts are supplied and hides zero count", () => {
-    const populated = createCampaignsRelatedLists({
-      badges: {
-        notes: 2,
-        leads: 3,
-        contacts: 4,
-        deals: 5,
-        childCampaigns: 1,
-        openActivities: 6,
-        closedActivities: 7,
-      },
-    });
-
-    expect(populated.find((c) => c.id === "notes")?.countBadge).toBe(2);
-    expect(populated.find((c) => c.id === "leads")?.countBadge).toBe(3);
-    expect(populated.find((c) => c.id === "contacts")?.countBadge).toBe(4);
-    expect(populated.find((c) => c.id === "deals")?.countBadge).toBe(5);
-    expect(populated.find((c) => c.id === "child-campaigns")?.countBadge).toBe(1);
-    expect(populated.find((c) => c.id === "open-activities")?.countBadge).toBe(6);
-    expect(populated.find((c) => c.id === "closed-activities")?.countBadge).toBe(7);
-
-    const empty = createCampaignsRelatedLists({
-      badges: { notes: 0, leads: 0, contacts: 0, deals: 0 },
-    });
-    expect(empty.find((c) => c.id === "notes")?.countBadge).toBeUndefined();
-    expect(empty.find((c) => c.id === "leads")?.countBadge).toBeUndefined();
-    expect(empty.find((c) => c.id === "contacts")?.countBadge).toBeUndefined();
-    expect(empty.find((c) => c.id === "deals")?.countBadge).toBeUndefined();
-  });
-
   it("rail chrome has organize aria label and Links group", () => {
     expect(campaignsRelatedListRail.organizeAriaLabel).toBe("Organize Campaigns Details");
     expect(campaignsRelatedListRail.linksGroup?.title).toBe("Links");

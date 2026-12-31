@@ -19,7 +19,6 @@ import { DEAL_REGISTRATIONS } from "@crm/core/records/partners";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useMemo, useState, useSyncExternalStore } from "react";
-import { useAttachments } from "@/components/records/attachments/use-attachments";
 import {
   type EditorSave,
   useRecordConflict,
@@ -38,7 +37,6 @@ import { businessCardFields } from "@/components/records/detail/setup/custom-car
 import { useRecordSetup } from "@/components/records/detail/setup/use-record-setup";
 import { TimelineSurface } from "@/components/records/detail/timeline";
 import { useRailVisible } from "@/components/records/detail/use-rail-visible";
-import { useConnections, useLinkCounts } from "@/components/records/links/use-record-links";
 import {
   LockRecordDialog,
   RecordLockNotice,
@@ -119,11 +117,7 @@ import { RecordWidgetButtons, useWidgetLists } from "@/modules/client-code/offer
 import { useRecordScripts } from "@/modules/client-code/use-view-scripts";
 import { WidgetMail } from "@/modules/client-code/widget-mail";
 import { PrivacyNotice, RecordPrivacySection } from "@/modules/compliance/record-privacy";
-import {
-  PlacedButtonsProvider,
-  splitButtons,
-  useCustomButtons,
-} from "@/modules/custom-actions/placed-buttons";
+import { PlacedButtonsProvider, useCustomButtons } from "@/modules/custom-actions/placed-buttons";
 import { RecordLinks } from "@/modules/custom-actions/record-links";
 import { moduleEntry, resolveModuleLaterKey } from "@/modules/directory";
 import { MergeDialog } from "@/modules/document-merges/merge-dialog";
@@ -151,6 +145,7 @@ import { InlineEditProvider } from "./inline-edit-context";
 import { metadataRelatedLists } from "./metadata-related-lists";
 import { createsActivities, RecordCallProvider } from "./record-call-context";
 import { RelatedCardsContainer } from "./related-cards-container";
+import { RelatedCountsProvider } from "./related-counts";
 import {
   applyRelatedListLayout,
   OrganizeRelatedListsDialog,
@@ -292,7 +287,6 @@ export function RecordDetailScreen({
   const queryClient = useQueryClient();
   const blueprint = useRecordBlueprint(orgSlug, moduleApiName, recordId);
   const [customButtons, buttonWindow] = useCustomButtons(orgSlug, moduleApiName);
-  const detailButtons = splitButtons(customButtons.at("details"));
   const lock = useRecordLock(orgSlug, moduleQuery.data, recordQuery.data);
   const [lockOpen, setLockOpen] = useState(false);
   const canvas = useRecordCanvas(orgSlug, moduleApiName);
@@ -387,12 +381,6 @@ export function RecordDetailScreen({
     rules.relatedLists,
     widgetLists,
   ]);
-  const linkCounts = useLinkCounts(
-    moduleApiName,
-    recordId,
-    rawRelatedLists.flatMap(({ linkedList, linkedModule }) => linkedList ?? linkedModule ?? []),
-  );
-  const connectedCount = useConnections(moduleApiName, recordId, 1).data?.total;
   const usedLists = useUsedLists(
     moduleApiName,
     recordId,
@@ -426,15 +414,10 @@ export function RecordDetailScreen({
         ...item,
         upperControls,
         railAction,
-        ...(item.linkedModule
-          ? { countBadge: linkCounts[item.linkedList ?? item.linkedModule] || undefined }
-          : item.id === "connected-records"
-            ? { countBadge: connectedCount || undefined }
-            : {}),
         title: item.typedTitle ? item.title : adapter.getRelatedListTitle(item.id, item.title),
       };
     });
-  }, [adapter, connectedCount, linkCounts, moduleApiName, permissions, rawRelatedLists, usedKey]);
+  }, [adapter, moduleApiName, permissions, rawRelatedLists, usedKey]);
   const hasRelatedLists = relatedLists.length > 0;
   const [listLayout, setListLayout] = useRelatedListLayout(moduleApiName);
   const [organizeOpen, setOrganizeOpen] = useState(false);
@@ -442,7 +425,6 @@ export function RecordDetailScreen({
     () => applyRelatedListLayout(relatedLists, listLayout),
     [relatedLists, listLayout],
   );
-  const { total: attachmentTotal } = useAttachments(moduleApiName, recordId, { enabled: false });
   const relatedEntries = useMemo(() => {
     const selfModuleKey = resolveModuleLaterKey(moduleApiName);
     const railLaterModule = (key?: (typeof relatedLists)[number]["moduleKey"]) =>
@@ -451,7 +433,6 @@ export function RecordDetailScreen({
       id: item.id,
       label: item.title,
       targetId: item.targetId,
-      countBadge: item.id === "attachments" ? attachmentTotal || undefined : item.countBadge,
       moduleKey: item.moduleKey,
       laterModule: railLaterModule(item.moduleKey),
       railAction: item.railAction
@@ -464,7 +445,7 @@ export function RecordDetailScreen({
           }
         : undefined,
     }));
-  }, [attachmentTotal, moduleApiName, shownRelatedLists]);
+  }, [moduleApiName, shownRelatedLists]);
 
   const singularLabel = adaptedModule?.singularLabel ?? definition.singularLabel;
   const loading =
@@ -560,6 +541,11 @@ export function RecordDetailScreen({
         value: coordinatesText(entry.field.apiName, shownRecord.fields, orgFormat) ?? entry.value,
       })),
     }));
+
+  const drawnSections = detailSections.flatMap((section) => {
+    const fields = section.fields.filter(({ field }) => !rules.unpainted?.(field));
+    return section.fields.length && !fields.length ? [] : [{ ...section, fields }];
+  });
 
   const seenOnPage = record.fields;
   const conflictFields = (adaptedModule ?? module).fields;
@@ -900,7 +886,7 @@ export function RecordDetailScreen({
                         />
                       ) : null)}
                     <DetailsCard
-                      sections={detailSections}
+                      sections={drawnSections}
                       ownerNames={ownerNames}
                       format={orgFormat}
                       railLayout={railVisible ? "shown" : "hidden"}
@@ -1184,209 +1170,210 @@ export function RecordDetailScreen({
         isOpen={compose !== null}
         onOpen={setCompose}
       >
-        <DesignedRecordFrame
-          key={recordId}
-          canvas={canvas}
-          header={
-            <RecordHeader
-              title={title}
-              subtitle={subtitle}
-              subtitleLaterModule={subtitleLaterModule}
-              subtitleHref={subtitleHref}
-              portraitIcon={portraitIcon ?? rules.portraitIcon}
-              renderPortrait={(icon) => (
-                <RecordPortrait
-                  module={moduleApiName}
-                  recordId={recordId}
-                  value={shownRecord.fields.Record_Image}
-                  fallback={icon}
-                />
-              )}
-              showPortrait={hasPortrait ?? rules.hasPortrait ?? true}
-              portraitAppearance={rules.portraitAppearance}
-              showRecordNavigation={recordNavigation ?? rules.recordNavigation ?? true}
-              tagsContent={
-                module.fields.some((field) => field.apiName === "Tag") ? (
-                  <RecordTags
-                    key={`${orgSlug}:${definition.apiName}:${recordId}`}
-                    orgSlug={orgSlug}
-                    module={definition.apiName}
+        <RelatedCountsProvider key={recordId}>
+          <DesignedRecordFrame
+            canvas={canvas}
+            header={
+              <RecordHeader
+                title={title}
+                subtitle={subtitle}
+                subtitleLaterModule={subtitleLaterModule}
+                subtitleHref={subtitleHref}
+                portraitIcon={portraitIcon ?? rules.portraitIcon}
+                renderPortrait={(icon) => (
+                  <RecordPortrait
+                    module={moduleApiName}
                     recordId={recordId}
-                    label={t("records.actions.addTags")}
-                    readOnly={lock.forbids("tags")}
+                    value={shownRecord.fields.Record_Image}
+                    fallback={icon}
                   />
-                ) : undefined
-              }
-              back={{ label: t("common.actions.back"), href: backHref }}
-              titleGlyph={rules.titleGlyph}
-              lockedLabel={lock.locked ? t("recordUi.lock.icon") : undefined}
-              shared={sharing?.type}
-              titleSuffix={titleSuffix}
-              commands={(rules.buildHeaderCommands
-                ? rules.buildHeaderCommands(displayRecord, {
-                    editHref: paths.edit(orgSlug, definition.tab, recordId),
-                    orgSlug,
-                    text: translator(language),
-                    save: saveFromAction,
-                    navigate: (href) => router.push(href),
-                    confirm: (request) => {
-                      setHeaderConfirmError(null);
-                      setHeaderConfirm(request);
-                    },
-                    dialog: (content) => setHeaderDialog(() => content),
-                    convertTo: (target) => convertDocument.mutateAsync(target),
-                    convertTargets,
-                    findRecords: recordService
-                      ? async (module, query) => (await recordService.list(module, query)).records
-                      : undefined,
-                  })
-                : [
-                    ...(rules.headerCommands ?? []),
-                    {
-                      id: "edit",
-                      label: t("common.actions.edit"),
-                      variant: "secondary" as const,
-                      href: paths.edit(orgSlug, definition.tab, recordId),
-                    },
-                    ...(moduleQuery.data
-                      ? (rules.recordCommands?.(displayRecord, moduleQuery.data, (content) =>
-                          setHeaderDialog(() => content),
-                        ) ?? [])
-                      : []),
-                  ]
-              )
-                .filter((command) => !hiddenActionIds.has(command.id))
-                .map((command): RecordCommand => {
-                  const label = recordLabel(command.label);
-                  if (command.id === "send-email") {
-                    const { id, variant } = command;
-                    return { id, label, variant, onPress: () => setCompose({}) };
-                  }
-                  if (command.menu) {
+                )}
+                showPortrait={hasPortrait ?? rules.hasPortrait ?? true}
+                portraitAppearance={rules.portraitAppearance}
+                showRecordNavigation={recordNavigation ?? rules.recordNavigation ?? true}
+                tagsContent={
+                  module.fields.some((field) => field.apiName === "Tag") ? (
+                    <RecordTags
+                      key={`${orgSlug}:${definition.apiName}:${recordId}`}
+                      orgSlug={orgSlug}
+                      module={definition.apiName}
+                      recordId={recordId}
+                      label={t("records.actions.addTags")}
+                      readOnly={lock.forbids("tags")}
+                    />
+                  ) : undefined
+                }
+                back={{ label: t("common.actions.back"), href: backHref }}
+                titleGlyph={rules.titleGlyph}
+                lockedLabel={lock.locked ? t("recordUi.lock.icon") : undefined}
+                shared={sharing?.type}
+                titleSuffix={titleSuffix}
+                commands={(rules.buildHeaderCommands
+                  ? rules.buildHeaderCommands(displayRecord, {
+                      editHref: paths.edit(orgSlug, definition.tab, recordId),
+                      orgSlug,
+                      text: translator(language),
+                      save: saveFromAction,
+                      navigate: (href) => router.push(href),
+                      confirm: (request) => {
+                        setHeaderConfirmError(null);
+                        setHeaderConfirm(request);
+                      },
+                      dialog: (content) => setHeaderDialog(() => content),
+                      convertTo: (target) => convertDocument.mutateAsync(target),
+                      convertTargets,
+                      findRecords: recordService
+                        ? async (module, query) => (await recordService.list(module, query)).records
+                        : undefined,
+                    })
+                  : [
+                      ...(rules.headerCommands ?? []),
+                      {
+                        id: "edit",
+                        label: t("common.actions.edit"),
+                        variant: "secondary" as const,
+                        href: paths.edit(orgSlug, definition.tab, recordId),
+                      },
+                      ...(moduleQuery.data
+                        ? (rules.recordCommands?.(displayRecord, moduleQuery.data, (content) =>
+                            setHeaderDialog(() => content),
+                          ) ?? [])
+                        : []),
+                    ]
+                )
+                  .filter((command) => !hiddenActionIds.has(command.id))
+                  .map((command): RecordCommand => {
+                    const label = recordLabel(command.label);
+                    if (command.id === "send-email") {
+                      const { id, variant } = command;
+                      return { id, label, variant, onPress: () => setCompose({}) };
+                    }
+                    if (command.menu) {
+                      return {
+                        ...command,
+                        label,
+                        menu: command.menu.map((item) => ({
+                          ...item,
+                          label: recordLabel(item.label),
+                        })),
+                      };
+                    }
                     return {
                       ...command,
                       label,
-                      menu: command.menu.map((item) => ({
-                        ...item,
-                        label: recordLabel(item.label),
-                      })),
                     };
-                  }
-                  return {
-                    ...command,
-                    label,
-                  };
-                })
-                .concat(
-                  detailButtons.shown.map((button) => ({
+                  })}
+                customButtons={{
+                  buttons: customButtons.at("details").map((button) => ({
                     id: button.id,
                     label: button.name,
                     onPress: () => customButtons.press(button, { recordIds: [recordId] }),
                   })),
-                )}
-              onMenuOpen={() => setMenuOpened(true)}
-              menuGroups={[
-                ...moreMenuGroups,
-                ...madeMacroGroup,
-                ...lockGroup,
-                ...(followGroup ? [followGroup] : []),
-              ]
-                .map((group) => ({
-                  ...group,
-                  items: group.items.filter((item) => !hiddenActionIds.has(item.id)),
-                }))
-                .filter((group) => group.items.length > 0)
-                .map((group) => ({
-                  ...group,
-                  items: group.items.map((item) => ({
-                    ...item,
-                    label: recordLabel(item.label),
-                    ...(item.id === "send-email" ? { onAction: () => setCompose({}) } : {}),
-                    ...(item.id === "mail-merge" && isMergeModule(moduleApiName)
-                      ? { laterModule: undefined, onAction: () => setMergeOpen(true) }
-                      : {}),
-                    ...(item.id === "export-meeting"
-                      ? { onAction: () => downloadIcs([record], "meeting.ics") }
-                      : {}),
-                    ...(item.id === "run-macro"
-                      ? { laterModule: undefined, submenu: macroRows(title) }
-                      : {}),
-                  })),
-                }))
-                .concat(
-                  detailButtons.rest.length
-                    ? {
-                        id: "custom-buttons",
-                        items: detailButtons.rest.map((button) => ({
-                          id: button.id,
-                          label: button.name,
-                          onAction: () => customButtons.press(button, { recordIds: [recordId] }),
-                        })),
-                      }
-                    : [],
-                )}
-              moreLabel={t("records.actions.moreOptions")}
-              previousLabel={t("records.detail.previousRecord")}
-              nextLabel={t("records.detail.nextRecord")}
-              previousHref={
-                previousId ? paths.record(orgSlug, definition.tab, previousId) : undefined
-              }
-              nextHref={nextId ? paths.record(orgSlug, definition.tab, nextId) : undefined}
-            />
-          }
-          relatedListLabel={t("records.detail.relatedList")}
-          relatedEntries={relatedEntries}
-          relatedRailHeaderAction={
-            hasRelatedLists ? (
-              <Button
-                variant="icon"
-                size="compact"
-                aria-label={t("records.detail.organizeTitle")}
-                onPress={() => setOrganizeOpen(true)}
-              >
-                <Icons.sort aria-hidden className="size-4" />
-              </Button>
-            ) : undefined
-          }
-          relatedRailFooter={relatedRailFooter}
-          tabRowEnd={
-            lastUpdateInTabRow && lastUpdate ? (
-              <LastUpdateLabel text={lastUpdate} inTabRow />
-            ) : undefined
-          }
-          tabsLabel={t("records.detail.recordDetail")}
-          selectedTabId={selectedTabId}
-          onTabChange={setSelectedTabId}
-          tabs={[
-            { id: "overview", label: t("records.detail.overview"), content: overview },
-            ...(showTimeline
-              ? [{ id: "timeline", label: t("records.detail.timeline"), content: timeline }]
-              : []),
-            ...(feedsAccess.view && hasRecordFeed(definition.apiName)
-              ? [
-                  {
-                    id: "feeds",
-                    label: t("feeds.tab"),
-                    content: (
-                      <RecordFeedTab
-                        orgSlug={orgSlug}
-                        module={definition.apiName}
-                        recordId={recordId}
-                      />
-                    ),
-                  },
+                  menuLabel: t("customActions.buttons.more"),
+                  links: (
+                    [
+                      ["newButton", t("records.chrome.createButton")],
+                      ["buttons", t("customActions.buttons.manage")],
+                    ] as const
+                  ).flatMap(([id, label]) => {
+                    const path = setup.customize[id];
+                    return path
+                      ? { id, label, onPress: () => setup.openSettings(path, thisPage) }
+                      : [];
+                  }),
+                }}
+                onMenuOpen={() => setMenuOpened(true)}
+                menuGroups={[
+                  ...moreMenuGroups,
+                  ...madeMacroGroup,
+                  ...lockGroup,
+                  ...(followGroup ? [followGroup] : []),
                 ]
-              : []),
-          ]}
-          relatedRailVisible={railVisible}
-          onRailVisibleChange={setRailVisible}
-          sidePanel={
-            rules.SidePanel ? (
-              <rules.SidePanel record={displayRecord} orgSlug={orgSlug} />
-            ) : undefined
-          }
-          scrollTopLabel={t("records.detail.scrollToTop")}
-        />
+                  .map((group) => ({
+                    ...group,
+                    items: group.items.filter((item) => !hiddenActionIds.has(item.id)),
+                  }))
+                  .filter((group) => group.items.length > 0)
+                  .map((group) => ({
+                    ...group,
+                    items: group.items.map((item) => ({
+                      ...item,
+                      label: recordLabel(item.label),
+                      ...(item.id === "send-email" ? { onAction: () => setCompose({}) } : {}),
+                      ...(item.id === "mail-merge" && isMergeModule(moduleApiName)
+                        ? { laterModule: undefined, onAction: () => setMergeOpen(true) }
+                        : {}),
+                      ...(item.id === "export-meeting"
+                        ? { onAction: () => downloadIcs([record], "meeting.ics") }
+                        : {}),
+                      ...(item.id === "run-macro"
+                        ? { laterModule: undefined, submenu: macroRows(title) }
+                        : {}),
+                    })),
+                  }))}
+                moreLabel={t("records.actions.moreOptions")}
+                previousLabel={t("records.detail.previousRecord")}
+                nextLabel={t("records.detail.nextRecord")}
+                previousHref={
+                  previousId ? paths.record(orgSlug, definition.tab, previousId) : undefined
+                }
+                nextHref={nextId ? paths.record(orgSlug, definition.tab, nextId) : undefined}
+              />
+            }
+            relatedListLabel={t("records.detail.relatedList")}
+            relatedEntries={relatedEntries}
+            relatedRailHeaderAction={
+              hasRelatedLists ? (
+                <Button
+                  variant="icon"
+                  size="compact"
+                  aria-label={t("records.detail.organizeTitle")}
+                  onPress={() => setOrganizeOpen(true)}
+                >
+                  <Icons.sort aria-hidden className="size-4" />
+                </Button>
+              ) : undefined
+            }
+            relatedRailFooter={relatedRailFooter}
+            tabRowEnd={
+              lastUpdateInTabRow && lastUpdate ? (
+                <LastUpdateLabel text={lastUpdate} inTabRow />
+              ) : undefined
+            }
+            tabsLabel={t("records.detail.recordDetail")}
+            selectedTabId={selectedTabId}
+            onTabChange={setSelectedTabId}
+            tabs={[
+              { id: "overview", label: t("records.detail.overview"), content: overview },
+              ...(showTimeline
+                ? [{ id: "timeline", label: t("records.detail.timeline"), content: timeline }]
+                : []),
+              ...(feedsAccess.view && hasRecordFeed(definition.apiName)
+                ? [
+                    {
+                      id: "feeds",
+                      label: t("feeds.tab"),
+                      content: (
+                        <RecordFeedTab
+                          orgSlug={orgSlug}
+                          module={definition.apiName}
+                          recordId={recordId}
+                        />
+                      ),
+                    },
+                  ]
+                : []),
+            ]}
+            relatedRailVisible={railVisible}
+            onRailVisibleChange={setRailVisible}
+            sidePanel={
+              rules.SidePanel ? (
+                <rules.SidePanel record={displayRecord} orgSlug={orgSlug} />
+              ) : undefined
+            }
+            scrollTopLabel={t("records.detail.scrollToTop")}
+          />
+        </RelatedCountsProvider>
       </WidgetMail>
     </>
   );

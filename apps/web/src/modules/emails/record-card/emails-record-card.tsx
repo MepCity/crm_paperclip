@@ -2,6 +2,7 @@
 
 import { formatDateTime } from "@crm/core/format";
 import { useEffect, useId, useState } from "react";
+import { useReportRelatedCount } from "@/components/records/detail/related-counts";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Icons } from "@/components/ui/icon";
@@ -94,6 +95,9 @@ export function EmailsRecordCard({
     activeTab === "drafts" ? null : activeTab,
   );
   const { status, conversations, next, more, loadMore } = emails;
+  useReportRelatedCount(
+    activeTab === "mails" && status === "ready" ? conversations.length + (next ? 1 : 0) : undefined,
+  );
   const printing = usePrintContent();
   // On paper there is no button for the older messages.
   const following = printing && status === "ready" && Boolean(next) && more === undefined;

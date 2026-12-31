@@ -20,6 +20,10 @@ test("a made module gets into the menu, keeps records and leaves the menu when h
   await page.getByRole("textbox", { name: "Machine Name", exact: true }).fill("Drill");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Drill" }).first()).toBeVisible();
+  const details = page.getByRole("region", { name: "Details card" });
+  await expect(details.getByText("Created By", { exact: true })).toBeVisible();
+  for (const label of ["Created Time", "Modified Time", "Last Activity Time", "Tag", "Record Id"])
+    await expect(details.getByText(label, { exact: true })).toHaveCount(0);
   await nav.getByRole("link", { name: "Machines", exact: true }).click();
   await expect(page.getByRole("row", { name: /Drill/ })).toBeVisible();
 

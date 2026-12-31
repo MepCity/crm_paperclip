@@ -100,12 +100,10 @@ export interface RelatedListDefinition {
   onlyWhenUsed?: boolean;
   /** Replaces the whole card (header included); return null or undefined to use the generic card. */
   /**
-   * The list shows records linked many-to-many to this module: the record page adds the count
-   * and leaves the list out for members who cannot view the module.
+   * The list shows records linked many-to-many to this module: the record page leaves it out for
+   * members who cannot view the module.
    */
   linkedModule?: ModuleApiName;
-  /** Address of the linked records where a field makes the list; the module otherwise. */
-  linkedList?: string;
   /** The title is shown as an administrator typed it. */
   typedTitle?: boolean;
   renderCard?: (
@@ -121,7 +119,6 @@ export interface RelatedListDefinition {
   moduleKey: ModuleKey | "M2";
   order: number;
   targetId: string;
-  countBadge?: number | string;
   railAction?: {
     id: string;
     label: string;
@@ -294,6 +291,8 @@ export interface ModuleScreenDefinition {
     headerCommands?: readonly RecordCommand[];
     businessCard: (module: ModuleMetadata, record: RecordData) => BusinessCardField[];
     sections: (module: ModuleMetadata, record: RecordData) => DetailSection[];
+    /** Fields of the sections that print and designed pages offer, but this page does not draw. */
+    unpainted?: (field: FieldDefinition) => boolean;
     inlineEditable: (field: FieldDefinition) => boolean;
     lastUpdate: (record: RecordData, now: Date, format: FormatOptions) => string | null;
     /**

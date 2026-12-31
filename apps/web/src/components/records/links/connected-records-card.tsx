@@ -5,6 +5,7 @@ import type { ModuleApiName, RecordData, RecordId } from "@crm/core/records";
 import { CONNECTED_MODULES, type ConnectedRecord } from "@crm/core/records/record-links";
 import { searchKey } from "@crm/core/text";
 import { useState } from "react";
+import { useReportRelatedCount } from "@/components/records/detail/related-counts";
 import { RelatedListPager } from "@/components/records/detail/related-list-pager";
 import { RelatedRecordsListError } from "@/components/records/detail/related-records-list-error";
 import { FormErrorBanner } from "@/components/records/form/form-error-banner";
@@ -49,6 +50,7 @@ export function ConnectedRecordsCard({
   const [removing, setRemoving] = useState<ConnectedRecord | null>(null);
   const [error, setError] = useState<string | null>(null);
   const connections = useConnections(module, record.id, page);
+  useReportRelatedCount(connections.isPlaceholderData ? undefined : connections.data?.total);
   const change = useChangeConnections(module, record.id);
   const mayEdit = useModulePermission(module, "edit") && recordAllows(record.$access, "edit");
 

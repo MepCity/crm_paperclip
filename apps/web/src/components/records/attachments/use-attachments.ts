@@ -90,11 +90,7 @@ export interface UseAttachments {
 
 const PAGE_SIZE = 20;
 
-export function useAttachments(
-  parentModule: ModuleApiName,
-  parentId: string,
-  options: { enabled?: boolean } = {},
-): UseAttachments {
+export function useAttachments(parentModule: ModuleApiName, parentId: string): UseAttachments {
   const orgSlug = useOrgSlug();
   const format = useFormat();
   const t = useStableTranslations();
@@ -104,7 +100,7 @@ export function useAttachments(
   // Pages load on demand (the card's "Show more"); never the whole list up front.
   const query = useInfiniteQuery({
     queryKey: key,
-    enabled: options.enabled ?? supportsAttachmentCard(parentModule),
+    enabled: supportsAttachmentCard(parentModule),
     initialPageParam: 1,
     queryFn: async ({ pageParam }) => {
       const body = (await apiFetch(

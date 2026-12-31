@@ -99,3 +99,41 @@ it("renders previous/next links when hrefs exist and disabled buttons otherwise"
   rerender(<RecordHeader {...baseProps} showRecordNavigation={false} />);
   expect(screen.queryByRole("button", { name: "Next record" })).toBeNull();
 });
+
+const visit = { id: "visit", label: "Begin visit", onPress: vi.fn() };
+const quote = { id: "quote", label: "Ask for a price", onPress: vi.fn() };
+const manage = { id: "buttons", label: "Manage Buttons", onPress: vi.fn() };
+
+it("draws one custom button alone, without a menu", () => {
+  render(
+    <RecordHeader
+      {...baseProps}
+      customButtons={{ buttons: [visit], menuLabel: "More buttons", links: [manage] }}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Begin visit" }));
+  expect(visit.onPress).toHaveBeenCalledTimes(1);
+  expect(screen.queryByRole("button", { name: "More buttons" })).toBeNull();
+});
+
+it("draws several custom buttons as one: the first runs, the menu holds all and the links", () => {
+  const customButtons = { buttons: [visit, quote], menuLabel: "More buttons", links: [manage] };
+  const { rerender } = render(<RecordHeader {...baseProps} customButtons={customButtons} />);
+  visit.onPress.mockClear();
+  fireEvent.click(screen.getByRole("button", { name: "Begin visit" }));
+  expect(visit.onPress).toHaveBeenCalledTimes(1);
+  expect(screen.queryByRole("button", { name: "Ask for a price" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "More buttons" }));
+  expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
+    "Begin visit",
+    "Ask for a price",
+    "Manage Buttons",
+  ]);
+  fireEvent.click(screen.getByRole("menuitem", { name: "Ask for a price" }));
+  expect(quote.onPress).toHaveBeenCalledTimes(1);
+
+  rerender(<RecordHeader {...baseProps} customButtons={{ ...customButtons, links: [] }} />);
+  fireEvent.click(screen.getByRole("button", { name: "More buttons" }));
+  expect(screen.getAllByRole("menuitem")).toHaveLength(2);
+  expect(screen.queryByRole("separator")).toBeNull();
+});

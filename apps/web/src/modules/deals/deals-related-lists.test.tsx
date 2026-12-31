@@ -81,7 +81,6 @@ function mapRailEntries(lists: typeof dealsRelatedLists) {
     id: item.id,
     label: item.title,
     targetId: item.targetId,
-    countBadge: item.countBadge,
     moduleKey: item.moduleKey,
     laterModule: resolveLaterModule(item.moduleKey),
     railAction: item.railAction
@@ -124,40 +123,6 @@ describe("createDealsRelatedLists definition", () => {
       expect(structuralLists[index]?.id).toBe(row.id);
       expect(structuralLists[index]?.moduleKey).toBe(row.moduleKey);
     });
-  });
-
-  it("draws Stage History rail badge only when count is positive", () => {
-    expect(
-      createDealsRelatedLists({ badges: { stageHistory: 0 } }).find((c) => c.id === "stage-history")
-        ?.countBadge,
-    ).toBeUndefined();
-    expect(
-      createDealsRelatedLists({ badges: { stageHistory: 2 } }).find((c) => c.id === "stage-history")
-        ?.countBadge,
-    ).toBe(2);
-    expect(
-      createDealsRelatedLists().find((c) => c.id === "contact-roles")?.countBadge,
-    ).toBeUndefined();
-  });
-
-  it("draws the Contact Roles rail badge only for positive counts", () => {
-    for (const count of [undefined, 0, 2]) {
-      expect(
-        createDealsRelatedLists({ badges: { contactRoles: count } }).find(
-          (card) => card.id === "contact-roles",
-        )?.countBadge,
-      ).toBe(count ? count : undefined);
-    }
-  });
-
-  it("omits activity rail badges when card holds zero records", () => {
-    expect(structuralLists.find((c) => c.id === "open-activities")?.countBadge).toBeUndefined();
-    expect(structuralLists.find((c) => c.id === "closed-activities")?.countBadge).toBeUndefined();
-    const populated = createDealsRelatedLists({
-      badges: { openActivities: 2, closedActivities: 3 },
-    });
-    expect(populated.find((c) => c.id === "open-activities")?.countBadge).toBe(2);
-    expect(populated.find((c) => c.id === "closed-activities")?.countBadge).toBe(3);
   });
 
   it("exposes stage history columns and deals-specific email scope label", () => {

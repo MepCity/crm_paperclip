@@ -10,6 +10,7 @@ import type {
 import { isRestrictedId } from "@crm/core/records/restricted";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
+import { useReportListedCount } from "@/components/records/detail/related-counts";
 import {
   RelatedListPager,
   useRelatedListPageSize,
@@ -81,6 +82,7 @@ export function CampaignMembersCardBody({
     { enabled: Boolean(campaignRecord.id) },
   );
   order.check(membersQuery.error);
+  useReportListedCount(page, membersQuery);
 
   const targetField = memberKind;
   const targetModule: ModuleApiName = memberKind === "Lead" ? "Leads" : "Contacts";

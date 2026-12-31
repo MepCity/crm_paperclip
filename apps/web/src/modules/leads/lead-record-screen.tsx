@@ -5,7 +5,6 @@ import {
   RecordDetailScreen,
   type RecordDetailScreenProps,
 } from "@/components/records/detail/record-detail-screen";
-import { useParentActivityBadges } from "@/lib/records/use-parent-activities";
 import { useCrmTranslate, useLocalizedDefinition } from "./crm-i18n";
 import { leadsScreenDefinition } from "./definition";
 import { leadsDetailTexts } from "./leads-detail-texts";
@@ -20,16 +19,10 @@ export function LeadRecordScreen({
 }) {
   const t = useCrmTranslate();
   const localized = useLocalizedDefinition(definition, leadsDetailTexts);
-  const badges = useParentActivityBadges("Leads", props.recordId);
   const campaigns = useCampaignsCard("Leads", props.recordId);
   const buildRelatedLists = useCallback(
-    () =>
-      createLeadsRelatedLists(
-        { ...badges, campaigns: campaigns.badge },
-        { onAddCampaigns: campaigns.onAdd },
-        t,
-      ),
-    [badges, campaigns.badge, campaigns.onAdd, t],
+    () => createLeadsRelatedLists({ onAddCampaigns: campaigns.onAdd }, t),
+    [campaigns.onAdd, t],
   );
   return (
     <>

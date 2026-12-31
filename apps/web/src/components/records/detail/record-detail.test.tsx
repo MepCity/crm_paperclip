@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
@@ -311,28 +311,6 @@ test("the tab row keeps its right end empty until a module supplies one", () => 
   expect(label?.querySelector("svg")).toBeTruthy();
   // The panels keep the label out of the overview flow.
   expect(document.querySelector("[data-record-scroller] .detail-last-update")).toBeNull();
-});
-
-test("rail badges follow the record count; an empty card draws none", () => {
-  render(
-    <RecordPageFrame
-      header={<RecordHeader {...base} />}
-      relatedListLabel="Related List"
-      relatedEntries={[
-        { id: "notes", label: "Notes", targetId: "target-notes", countBadge: 2 },
-        { id: "open", label: "Open Activities", targetId: "target-open", countBadge: undefined },
-      ]}
-      tabsLabel="Record views"
-      selectedTabId="overview"
-      onTabChange={() => {}}
-      scrollTopLabel="Scroll To Top"
-      tabs={[{ id: "overview", label: "Overview", content: <article id="target-notes" /> }]}
-    />,
-  );
-  const rail = screen.getByRole("navigation", { name: "Related List" });
-  expect(within(rail).getByText("2")).toBeTruthy();
-  expect(within(rail).queryByText("1")).toBeNull();
-  expect(rail.querySelectorAll("[class*='rounded-full']")).toHaveLength(1);
 });
 
 test("clicking rail link on alternate tab calls onTabChange, scrolls target, and selects entry", async () => {

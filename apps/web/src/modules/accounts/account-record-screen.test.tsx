@@ -118,7 +118,7 @@ describe("AccountRecordScreen with real RecordDetailScreen", () => {
         return within(item).getByText(total);
       };
       expect(await within(card).findByText("26")).toBeTruthy();
-      expect(railBadge("26")).toBeTruthy();
+      expect(railBadge("10+")).toBeTruthy();
       expect(within(card).getAllByRole("row")).toHaveLength(21);
       expect(
         attachmentRequests.mock.calls.filter(([address]) => address.startsWith(endpoint)),
@@ -134,7 +134,7 @@ describe("AccountRecordScreen with real RecordDetailScreen", () => {
       const failedRow = within(card).getByRole("row", { name: /rejected.txt/ });
       expect(within(failedRow).getByRole("alert")).toBeTruthy();
       expect(within(card).getByText("27")).toBeTruthy();
-      expect(railBadge("27")).toBeTruthy();
+      expect(railBadge("10+")).toBeTruthy();
     } finally {
       vi.unstubAllGlobals();
     }

@@ -14,6 +14,7 @@ import {
   type TeamMemberInput,
 } from "@crm/core/records/deal-team";
 import { useState } from "react";
+import { useReportRelatedCount } from "@/components/records/detail/related-counts";
 import { changeError } from "@/components/records/territories/territory-card";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -227,6 +228,8 @@ export function DealTeamCard({ record, targetId }: { record: RecordData; targetI
   const t = useUiTranslations();
   const format = recordFormat(useFormat(), record.fields);
   const { data: team, isError } = useDealTeam(record.id);
+  // Somebody can be in the team by two splits.
+  useReportRelatedCount(team ? new Set(team.lines.map(({ user }) => user)).size : undefined);
   const change = useChangeDealTeam(record.id);
   const [adding, setAdding] = useState<{ split: SplitKind | null } | null>(null);
   const [editing, setEditing] = useState<string | null>(null);

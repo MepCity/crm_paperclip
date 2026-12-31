@@ -15,6 +15,7 @@ import {
   scrollRecord,
 } from "./record-page-motion";
 import { RecordRailToggle } from "./record-rail-toggle";
+import { useRelatedCountText } from "./related-counts";
 import "@/components/parts.css";
 
 export interface RelatedListEntry {
@@ -22,7 +23,6 @@ export interface RelatedListEntry {
   label: string;
   targetId: string;
   tabId?: string;
-  countBadge?: number | string;
   moduleKey?: ModuleKey | "M2";
   laterModule?: ModuleKey;
   railAction?: {
@@ -165,8 +165,6 @@ export function RecordPageFrame({
   relatedRailFooter,
   sidePanel,
 }: RecordPageFrameProps) {
-  const recordLabel = useRecordLabel();
-  const t = useUiTranslations();
   const scrollRef = useRef<HTMLDivElement>(null);
   const scrollTopRef = useRef<HTMLButtonElement>(null);
   const railRef = useRef<HTMLElement>(null);
@@ -368,83 +366,14 @@ export function RecordPageFrame({
               ) : null}
             </div>
             <div className="flex flex-col gap-(--size-rail-nested-row-gap)">
-              {relatedEntries.map((entry) => {
-                const isSelected = activeSelectedId === entry.id;
-                const hasExtra = Boolean(entry.countBadge !== undefined || entry.railAction);
-                if (!hasExtra) {
-                  return (
-                    <Link
-                      key={entry.id}
-                      data-record-rail-entry
-                      href={`#${entry.targetId}`}
-                      variant="body"
-                      aria-current={isSelected ? "page" : undefined}
-                      laterModule={entry.laterModule}
-                      onPress={() => selectRelated(entry)}
-                      onClick={(event) => event.preventDefault()}
-                      className={`flex items-center h-(--size-menu-item-height) px-(--size-record-rail-text-inset) text-md font-normal rounded-(--radius-md) ${
-                        isSelected ? "bg-(--color-surface-active)" : ""
-                      }`}
-                    >
-                      <span className="truncate" title={entry.label}>
-                        {entry.label}
-                      </span>
-                    </Link>
-                  );
-                }
-
-                return (
-                  <div
-                    key={entry.id}
-                    data-record-rail-entry
-                    className={`group/row flex items-center justify-between h-(--size-menu-item-height) px-(--size-record-rail-text-inset) rounded-(--radius-md) ${
-                      isSelected ? "bg-(--color-surface-active)" : ""
-                    }`}
-                  >
-                    <Link
-                      href={`#${entry.targetId}`}
-                      variant="body"
-                      aria-current={isSelected ? "page" : undefined}
-                      laterModule={entry.laterModule}
-                      onPress={() => selectRelated(entry)}
-                      onClick={(event) => event.preventDefault()}
-                      className="flex flex-1 min-w-0 items-center text-md font-normal text-text truncate"
-                    >
-                      <span className="truncate" title={entry.label}>
-                        {entry.label}
-                      </span>
-                    </Link>
-                    <div className="flex shrink-0 items-center gap-1.5 ml-1">
-                      {entry.countBadge !== undefined && (
-                        <span className="inline-flex items-center justify-center min-w-5 h-4 px-1 rounded-full bg-surface-active text-2xs font-semibold text-text-muted">
-                          {entry.countBadge}
-                        </span>
-                      )}
-                      {entry.railAction && (
-                        <Button
-                          variant="icon"
-                          size="compact"
-                          aria-label={
-                            entry.railAction.label === english.common.actions.add ||
-                            entry.railAction.label === t("common.actions.add")
-                              ? t("recordUi.detail.addRelatedEntry", { list: entry.label })
-                              : recordLabel(entry.railAction.label)
-                          }
-                          laterModule={entry.railAction.laterModule}
-                          onPress={entry.railAction.onAction}
-                          className={`shrink-0 size-5 text-text-muted hover:text-text ${
-                            isSelected
-                              ? ""
-                              : "opacity-0 pointer-events-none group-hover/row:opacity-100 group-hover/row:pointer-events-auto group-focus-within/row:opacity-100 group-focus-within/row:pointer-events-auto"
-                          }`}
-                        >
-                          <Icons.plus aria-hidden className="size-3.5" />
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
+              {relatedEntries.map((entry) => (
+                <RailEntry
+                  key={entry.id}
+                  entry={entry}
+                  isSelected={activeSelectedId === entry.id}
+                  onSelect={selectRelated}
+                />
+              ))}
               {relatedRailFooter}
             </div>
           </nav>
@@ -567,5 +496,76 @@ export function RecordPageFrame({
         </Button>
       )}
     </section>
+  );
+}
+
+/** A list in the rail, with the number of its records right after the name. */
+function RailEntry({
+  entry,
+  isSelected,
+  onSelect,
+}: {
+  entry: RelatedListEntry;
+  isSelected: boolean;
+  onSelect: (entry: RelatedListEntry) => void;
+}) {
+  const recordLabel = useRecordLabel();
+  const t = useUiTranslations();
+  const count = useRelatedCountText(entry.id);
+  const { railAction } = entry;
+  return (
+    <div
+      data-record-rail-entry
+      className={`group/row relative flex items-center h-(--size-menu-item-height) rounded-(--radius-md) ${
+        isSelected ? "bg-(--color-surface-active)" : ""
+      }`}
+    >
+      {/* The link covers the row, so that the count can stand beside its name. */}
+      <Link
+        href={`#${entry.targetId}`}
+        variant="body"
+        aria-current={isSelected ? "page" : undefined}
+        laterModule={entry.laterModule}
+        onPress={() => onSelect(entry)}
+        onClick={(event) => event.preventDefault()}
+        className={`flex min-w-0 items-center self-stretch text-md font-normal text-text after:absolute after:inset-0 after:content-[''] ps-(--size-record-rail-text-inset) ${
+          count === null ? "flex-1 pe-(--size-record-rail-text-inset)" : ""
+        }`}
+      >
+        <span className="truncate" title={entry.label}>
+          {entry.label}
+        </span>
+      </Link>
+      {count === null ? null : (
+        <span
+          data-rail-count
+          dir="ltr"
+          className="ms-2 me-(--size-record-rail-text-inset) inline-flex min-w-(--size-record-rail-count) shrink-0 justify-center rounded-[7px] bg-(--color-record-rail-count) px-[5px] py-0.5 text-(length:--text-record-rail-count)/[15px] font-semibold text-text"
+        >
+          {count}
+        </span>
+      )}
+      {railAction && (
+        <Button
+          variant="icon"
+          size="compact"
+          aria-label={
+            railAction.label === english.common.actions.add ||
+            railAction.label === t("common.actions.add")
+              ? t("recordUi.detail.addRelatedEntry", { list: entry.label })
+              : recordLabel(railAction.label)
+          }
+          laterModule={railAction.laterModule}
+          onPress={railAction.onAction}
+          className={`relative z-1 ms-auto me-(--size-record-rail-text-inset) shrink-0 size-5 text-text-muted hover:text-text ${
+            isSelected
+              ? ""
+              : "opacity-0 pointer-events-none group-hover/row:opacity-100 group-hover/row:pointer-events-auto group-focus-within/row:opacity-100 group-focus-within/row:pointer-events-auto"
+          }`}
+        >
+          <Icons.plus aria-hidden className="size-3.5" />
+        </Button>
+      )}
+    </div>
   );
 }

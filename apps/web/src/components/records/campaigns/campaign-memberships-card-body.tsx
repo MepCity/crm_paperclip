@@ -13,6 +13,7 @@ import { isRestrictedId } from "@crm/core/records/restricted";
 import { useId, useMemo, useState } from "react";
 import { Dialog as AriaDialog, Heading, Modal } from "react-aria-components";
 import { FieldValueView } from "@/components/records/detail/field-value";
+import { useReportListedCount } from "@/components/records/detail/related-counts";
 import {
   RelatedListPager,
   useRelatedListPageSize,
@@ -179,6 +180,7 @@ export function CampaignMembershipsCardBody({
     { enabled: true },
   );
   order.check(members.error);
+  useReportListedCount(page, members);
   const rows = members.data?.records ?? [];
   const campaigns = useRecordsByIds(
     "Campaigns",

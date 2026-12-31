@@ -17,7 +17,7 @@ test("builds the contact detail menu, rail and timeline in Turkish", () => {
 });
 
 test("builds the contact related lists in Turkish", () => {
-  const lists = createContactsRelatedLists({}, {}, tr);
+  const lists = createContactsRelatedLists({}, tr);
   expect(lists.find((list) => list.id === "reporting-contacts")?.title).toBe("Kişiler Raporlama");
   expect(lists.find((list) => list.id === "notes")?.emptyStateText).toBe("Kayıt bulunamadı");
 });

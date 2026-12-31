@@ -3,6 +3,7 @@
 import type { Criteria, FieldValue, ModuleRecordReference, RecordId } from "@crm/core/records";
 import { isRestrictedId } from "@crm/core/records/restricted";
 import { type ReactNode, useMemo, useState } from "react";
+import { useReportListedCount } from "@/components/records/detail/related-counts";
 import {
   RelatedListPager,
   useRelatedListPageSize,
@@ -76,6 +77,7 @@ export function ContactRolesCardBody({
     { enabled: true },
   );
   order.check(roles.error);
+  useReportListedCount(page, roles);
   const roleRows = roles.data?.records ?? [];
   // One batched read for the people on this deal; no per-row requests.
   const contacts = useRecordsByIds(

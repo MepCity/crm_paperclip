@@ -3,6 +3,7 @@
 import type { Criteria, FieldDefinition, ModuleApiName, RecordId } from "@crm/core/records";
 import { type ReactNode, useMemo, useState } from "react";
 import { FieldValueView } from "@/components/records/detail/field-value";
+import { useReportListedCount } from "@/components/records/detail/related-counts";
 import {
   RelatedListPager,
   useRelatedListPageSize,
@@ -92,6 +93,7 @@ export function RelatedRecordsTable({
   }, [filterField, page, parentId, perPage, sortField, sortOrder, viewId]);
   const list = useRecordList(module, listQuery, { enabled: Boolean(viewId && parentId) });
   order.check(list.error);
+  useReportListedCount(page, list);
   const { columns, linkById, withColumnControl } = useRelatedListColumns(
     moduleQuery.data,
     columnNames ?? defaultView.data?.columns ?? NO_COLUMNS,

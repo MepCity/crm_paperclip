@@ -34,7 +34,7 @@ interface RecordSetup {
   /** Opens a settings page that leads back to the record. */
   openSettings: (path: string, page: SettingsReturn) => void;
   /** Address of the settings pages about this module; null without the right to customize. */
-  customize: { layouts: string | null; newDesign: string | null };
+  customize: Record<"layouts" | "newDesign" | "buttons" | "newButton", string | null>;
   dialog: (cardFields: readonly string[], moduleName: string) => ReactNode;
 }
 
@@ -63,6 +63,8 @@ export function useRecordSetup(
     openSettings,
     customize: {
       layouts: customizes ? `${settings}/modules/${ofModule}/layouts?edit=1` : null,
+      buttons: customizes ? `${settings}/modules/${ofModule}/buttons` : null,
+      newButton: customizes ? `${settings}/modules/${ofModule}/buttons/create?place=details` : null,
       newDesign: customizes ? `${settings}/canvas/new?kind=detail&module=${ofModule}` : null,
     },
     connect(groups, page) {

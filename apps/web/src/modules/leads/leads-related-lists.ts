@@ -15,18 +15,8 @@ import { SocialRecordCardBody } from "../social/social-record-card";
 import type { RelatedListDefinition } from "../types";
 import { type CrmTranslate, englishCrm } from "./crm-i18n";
 
-export interface LeadsRelatedListBadges {
-  openActivities?: number;
-  closedActivities?: number;
-  campaigns?: number;
-}
-
 export interface LeadsRelatedListHandlers {
   onAddCampaigns?: () => void;
-}
-
-function badgeValue(count: number | undefined): number | undefined {
-  return count !== undefined && count > 0 ? count : undefined;
 }
 
 function viewControls(suffix: "open" | "closed", t: CrmTranslate) {
@@ -55,7 +45,6 @@ function viewControls(suffix: "open" | "closed", t: CrmTranslate) {
 }
 
 export function createLeadsRelatedLists(
-  badges: LeadsRelatedListBadges = {},
   handlers: LeadsRelatedListHandlers = {},
   t: CrmTranslate = englishCrm,
 ): readonly RelatedListDefinition[] {
@@ -122,7 +111,6 @@ export function createLeadsRelatedLists(
       moduleKey: "M5",
       order: 5,
       targetId: "related-list-open-activities",
-      countBadge: badgeValue(badges.openActivities),
       upperControls: [
         { id: "add-new", label: t("records.chrome.addNew"), type: "split-button", moduleKey: "M5" },
         ...viewControls("open", t),
@@ -135,7 +123,6 @@ export function createLeadsRelatedLists(
       moduleKey: "M5",
       order: 6,
       targetId: "related-list-closed-activities",
-      countBadge: badgeValue(badges.closedActivities),
       upperControls: [...viewControls("closed", t)],
     },
     {
@@ -179,7 +166,6 @@ export function createLeadsRelatedLists(
       moduleKey: "M2",
       order: 9,
       targetId: "related-list-campaigns",
-      countBadge: badgeValue(badges.campaigns),
       railAction: {
         id: "add-campaigns",
         label: t("records.chrome.addCampaignRecords"),

@@ -76,12 +76,11 @@ describe("createLeadsRelatedLists", () => {
 
   it("adds a live Campaigns card wired to Add Campaigns", () => {
     const onAddCampaigns = () => {};
-    const campaigns = createLeadsRelatedLists({ campaigns: 2 }, { onAddCampaigns }).find(
+    const campaigns = createLeadsRelatedLists({ onAddCampaigns }).find(
       (list) => list.id === "campaigns",
     );
     expect(campaigns?.title).toBe("Campaigns");
     expect(campaigns?.moduleKey).not.toBe("M7");
-    expect(campaigns?.countBadge).toBe(2);
     expect(campaigns?.upperControls?.[0]?.label).toBe("Add Campaigns");
     expect(campaigns?.upperControls?.[0]?.onAction).toBe(onAddCampaigns);
     expect(campaigns?.railAction?.onAction).toBe(onAddCampaigns);
@@ -135,55 +134,6 @@ describe("createLeadsRelatedLists", () => {
         icon: Icons.diagonalExpand,
       },
     ]);
-  });
-
-  it("applies positive activity badges to corresponding cards", () => {
-    const lists = createLeadsRelatedLists({
-      openActivities: 4,
-      closedActivities: 2,
-    });
-
-    const openActivities = lists.find((card) => card.id === "open-activities");
-    const closedActivities = lists.find((card) => card.id === "closed-activities");
-
-    expect(openActivities?.countBadge).toBe(4);
-    expect(closedActivities?.countBadge).toBe(2);
-  });
-
-  it("edge case: suppresses countBadge when counts are zero or negative", () => {
-    const zeroBadges = createLeadsRelatedLists({
-      openActivities: 0,
-      closedActivities: 0,
-    });
-    expect(zeroBadges.find((card) => card.id === "open-activities")?.countBadge).toBeUndefined();
-    expect(zeroBadges.find((card) => card.id === "closed-activities")?.countBadge).toBeUndefined();
-
-    const negativeBadges = createLeadsRelatedLists({
-      openActivities: -1,
-      closedActivities: -5,
-    });
-    expect(
-      negativeBadges.find((card) => card.id === "open-activities")?.countBadge,
-    ).toBeUndefined();
-    expect(
-      negativeBadges.find((card) => card.id === "closed-activities")?.countBadge,
-    ).toBeUndefined();
-  });
-
-  it("edge case: handles partial badge options and default empty badge argument", () => {
-    const defaultLists = createLeadsRelatedLists();
-    expect(defaultLists.find((card) => card.id === "open-activities")?.countBadge).toBeUndefined();
-    expect(
-      defaultLists.find((card) => card.id === "closed-activities")?.countBadge,
-    ).toBeUndefined();
-
-    const openOnly = createLeadsRelatedLists({ openActivities: 3 });
-    expect(openOnly.find((card) => card.id === "open-activities")?.countBadge).toBe(3);
-    expect(openOnly.find((card) => card.id === "closed-activities")?.countBadge).toBeUndefined();
-
-    const closedOnly = createLeadsRelatedLists({ closedActivities: 5 });
-    expect(closedOnly.find((card) => card.id === "open-activities")?.countBadge).toBeUndefined();
-    expect(closedOnly.find((card) => card.id === "closed-activities")?.countBadge).toBe(5);
   });
 
   it("edge case: provides executable renderBody functions for each card", () => {

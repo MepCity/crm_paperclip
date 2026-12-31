@@ -11,6 +11,7 @@ import {
   moduleRecordPath,
   moduleTab,
 } from "@/lib/crm-paths";
+import { isUnpaintedDetailField } from "@/lib/records/detail-hidden-fields";
 import type { ListQueryConfig } from "@/lib/records/list-page-query";
 import {
   ACCOUNTS_TIMELINE_MODULE_OPTIONS,
@@ -150,6 +151,7 @@ export function inventoryScreenDefinition(screen: InventoryScreen): ModuleScreen
         ...buildInventoryDetailSections(module, record, screen.subforms),
         ...(screen.extraSections?.(record) ?? []),
       ],
+      unpainted: (field) => !field.custom && isUnpaintedDetailField(field.apiName),
       inlineEditable: (field: FieldDefinition) =>
         field.dataType !== "subform" &&
         !NOT_INLINE.includes(field.apiName) &&

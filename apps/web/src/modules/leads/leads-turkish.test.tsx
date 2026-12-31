@@ -41,7 +41,7 @@ test("builds the lead detail commands, menu, timeline and related lists in Turki
   expect(menu.flatMap((group) => group.items.map((item) => item.label))).toContain("Kopyala");
   expect(texts.timeline.sources.map((option) => option.label)).toContain("Manuel");
 
-  const lists = createLeadsRelatedLists({}, {}, tr);
+  const lists = createLeadsRelatedLists({}, tr);
   const emails = lists.find((list) => list.id === "emails");
   expect(emails?.title).toBe("E-postalar");
   expect(emails?.upperControls?.[0]?.label).toBe("E-posta Oluştur");

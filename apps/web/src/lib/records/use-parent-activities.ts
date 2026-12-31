@@ -192,19 +192,3 @@ export function useParentActivities(
     appointmentText,
   ]);
 }
-
-const noPath = () => "#";
-
-/** Rail badge counts for a parent record's Open / Closed Activities cards. */
-export function useParentActivityBadges(parentModule: string, parentId: string) {
-  const { openCount, closedCount, isLoading, isError } = useParentActivities(
-    parentModule,
-    parentId,
-    noPath,
-  );
-  return useMemo(
-    () =>
-      isLoading || isError ? {} : { openActivities: openCount, closedActivities: closedCount },
-    [openCount, closedCount, isLoading, isError],
-  );
-}

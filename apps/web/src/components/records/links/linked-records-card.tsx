@@ -3,6 +3,7 @@
 import type { ModuleApiName, RecordData, RecordId } from "@crm/core/records";
 import { useState } from "react";
 import { FieldValueView } from "@/components/records/detail/field-value";
+import { useReportRelatedCount } from "@/components/records/detail/related-counts";
 import { useRelatedListColumns } from "@/components/records/detail/related-list-columns";
 import { RelatedListPager } from "@/components/records/detail/related-list-pager";
 import {
@@ -84,6 +85,10 @@ export function LinkedRecordsCard({
   ];
   const links = useRecordLinks(module, record.id, list, page, search.trim(), order.sort);
   order.check(links.error);
+  // A search narrows the rows, not the list.
+  useReportRelatedCount(
+    links.data && !links.isPlaceholderData && !search.trim() ? links.data.total : undefined,
+  );
   const change = useChangeRecordLinks(module, record.id, list);
 
   // A product's lists belong to the other record, whose edit right the server checks per row; so
