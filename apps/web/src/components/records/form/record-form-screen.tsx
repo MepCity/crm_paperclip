@@ -2152,12 +2152,36 @@ function LoadedRecordForm({
             return [{ parent, rule, subfieldApiNames }];
           });
           if (sectionFields.length === 0 && groupsInSection.length === 0) return null;
-          const mixed = sectionFields.some((field) => field.dataType === "address");
           const grouped = new Set(
             groupsInSection.flatMap(({ rule, subfieldApiNames }) => [
               ...subfieldApiNames,
               rule.coordinates,
             ]),
+          );
+          // Fields of another kind keep their place between the addresses.
+          const mixed = sectionFields.some(
+            (field) =>
+              !field.addressPart &&
+              !field.subform &&
+              !grouped.has(field.apiName) &&
+              !isPutAway(field.apiName) &&
+              !groupsInSection.some(({ parent }) => parent.apiName === field.apiName),
+          );
+          const addressGroups = (groups: typeof groupsInSection) => (
+            <AddressFieldGroups
+              key={groups.map(({ parent }) => parent.apiName).join()}
+              groups={groups}
+              disabled={saving}
+              renderGroupFields={(parent) =>
+                groups
+                  .find((group) => group.parent.apiName === parent.apiName)
+                  ?.subfieldApiNames.map((apiName) => {
+                    const field = byName.get(apiName);
+                    return field ? row(field, "left", parent) : null;
+                  })
+              }
+              onClearGroup={clearAddress}
+            />
           );
           const renderColumn = (
             column: readonly FieldDefinition[] | undefined,
@@ -2165,10 +2189,9 @@ function LoadedRecordForm({
           ) =>
             column?.map((field) => {
               if (field.addressPart || grouped.has(field.apiName)) return null;
-              return field.dataType === "address" ||
-                groupsInSection.some(({ parent }) => parent.apiName === field.apiName)
-                ? wizardRow(field.apiName, position)
-                : row(field, position);
+              if (field.dataType === "address") return wizardRow(field.apiName, position);
+              const own = groupsInSection.filter(({ parent }) => parent.apiName === field.apiName);
+              return own.length ? addressGroups(own) : row(field, position);
             });
           const layout = columns.length === 1 ? "single" : "two-column";
           const controls = () =>
@@ -2221,31 +2244,7 @@ function LoadedRecordForm({
                   ) : undefined
                 }
               >
-                {mixed ? (
-                  controls()
-                ) : (
-                  <AddressFieldGroups
-                    groups={groupsInSection.map((group) => ({
-                      parent: group.parent,
-                      subfieldApiNames: group.subfieldApiNames,
-                    }))}
-                    disabled={saving}
-                    renderGroupFields={(parent) => {
-                      const group = groupsInSection.find(
-                        (item) => item.parent.apiName === parent.apiName,
-                      );
-                      if (!group) return null;
-                      const fieldsByApiName = new Map(
-                        sectionFields.map((field) => [field.apiName, field]),
-                      );
-                      return group.subfieldApiNames.map((apiName) => {
-                        const field = fieldsByApiName.get(apiName);
-                        return field ? row(field, "left", parent) : null;
-                      });
-                    }}
-                    onClearGroup={clearAddress}
-                  />
-                )}
+                {mixed ? controls() : addressGroups(groupsInSection)}
                 {subforms}
               </FormSection>
             );

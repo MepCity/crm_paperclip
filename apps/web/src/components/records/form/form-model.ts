@@ -28,7 +28,10 @@ export interface FormSectionModel {
   columns: FieldDefinition[][];
 }
 
-/** Placement comes from columns, never from field dictionary or sequence order. */
+/**
+ * Placement comes from columns, never from field dictionary or sequence order. A layout that the
+ * organization arranged stands as it is.
+ */
 export function buildFormModel(
   metadata: ModuleMetadata,
   mode: FormMode,
@@ -38,10 +41,11 @@ export function buildFormModel(
   const fields = new Map(metadata.fields.map((field) => [field.apiName, field]));
   const placedFields = (name: string) =>
     fields.get(name)?.dataType === "address" ? [name, ...addressPartNames(name)] : [name];
+  const ownColumns = metadata.layoutArranged ? undefined : rules?.layoutColumns;
   return metadata.layout.map((section) => ({
     ...(section.id ? { id: section.id } : {}),
     label: section.label,
-    columns: (rules?.layoutColumns?.(section) ?? section.columns).map((column) =>
+    columns: (ownColumns?.(section) ?? section.columns).map((column) =>
       column.flatMap(placedFields).flatMap((name) => {
         const field = fields.get(name);
         if (!field) return [];
