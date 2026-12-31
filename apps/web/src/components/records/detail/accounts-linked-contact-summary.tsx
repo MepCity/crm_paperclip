@@ -68,8 +68,9 @@ export function AccountsLinkedContactSummary({
   );
 
   const loaded = first.data?.records ?? [];
-  if (!ready || !loaded.length) return null;
-  const everyone = more ? all.data : loaded;
+  // What was read before is not shown any more once the server refuses it.
+  if (!ready || first.isError || !loaded.length) return null;
+  const everyone = more ? (all.isError ? undefined : all.data) : loaded;
   const open = expanded && everyone !== undefined;
   const contacts = open ? everyone : loaded.slice(0, 1);
   const total = more ? counted.data : loaded.length;

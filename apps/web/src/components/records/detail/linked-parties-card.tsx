@@ -1,7 +1,6 @@
 "use client";
 
-import type { FieldValue, ModuleRecordReference, RecordData } from "@crm/core/records";
-import { isRestrictedId } from "@crm/core/records/restricted";
+import type { FieldValue, RecordData } from "@crm/core/records";
 import type { ReactNode } from "react";
 import { isMaskText } from "@/components/records/masked-values";
 import { Link } from "@/components/ui/link";
@@ -13,27 +12,19 @@ import { moduleRecordPath } from "@/lib/crm-paths";
 import { websiteHref } from "../field-format";
 import { DeskPhoneLineIcon } from "./contact-line-icons";
 import { ContactLine, ContactLines, textOf } from "./contact-lines";
-
-/** The lookup fields whose records the card introduces; a contact names its own company alike. */
-export interface LinkedPartiesFields {
-  company: string;
-  contact: string;
-}
-
-/** A lookup the reader may know about; a restricted one looks like an empty one. */
-const linkOf = (value: FieldValue | undefined) => {
-  if (!value || typeof value !== "object" || !("module" in value) || !("id" in value)) return null;
-  const link = value as ModuleRecordReference;
-  return isRestrictedId(link.id) ? null : link;
-};
+import { type LinkedPartiesFields, linkOf } from "./linked-parties";
 
 /** The record behind a lookup; nothing is asked for that the reader may not open. */
 function useParty(value: FieldValue | undefined) {
   const link = linkOf(value);
   const readable = useModulePermission(link?.module, "view");
   const open = readable ? link : null;
-  const { data, isLoading } = useRecord(open?.module ?? "", open?.id ?? "");
-  return { module: open?.module ?? "", record: open ? data : undefined, isLoading };
+  const { data, isLoading, isError } = useRecord(open?.module ?? "", open?.id ?? "");
+  return {
+    ...{ module: open?.module ?? "", id: open?.id, isLoading, isError },
+    // What was read before is not shown any more once the server refuses it.
+    record: open && !isError ? data : undefined,
+  };
 }
 
 /** The company and the contact of a document, side by side; whichever is missing is left out. */
@@ -50,7 +41,9 @@ export function LinkedPartiesCard({
   const display = useMetadataDisplayAdapter();
   const company = useParty(record.fields[fields.company]);
   const contact = useParty(record.fields[fields.contact]);
-  const employer = linkOf(contact.record?.fields[fields.company]);
+  const named = linkOf(contact.record?.fields[fields.company]);
+  // The contact may have been read before the company was refused.
+  const employer = named && company.isError && named.id === company.id ? null : named;
   const employerOpens = useModulePermission(employer?.module, "view");
 
   if (company.isLoading || contact.isLoading || !(company.record || contact.record)) return null;

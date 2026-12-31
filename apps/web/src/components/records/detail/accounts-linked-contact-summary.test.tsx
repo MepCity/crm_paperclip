@@ -186,4 +186,21 @@ describe("AccountsLinkedContactSummary", () => {
     for (const mask of [fields.Email, fields.Phone])
       expect(screen.getByText(mask).closest("a, button")).toBeNull();
   });
+
+  it("draws nobody it read before once the server refuses them", async () => {
+    const user = userEvent.setup();
+    answers(people(10), true);
+    api.useAllRecordPages.mockReturnValue({ data: people(11), isFetching: false, isError: true });
+    const { container, rerender } = render(box());
+    api.useRecordCount.mockReturnValue({ data: 11 });
+    rerender(box());
+    await user.click(screen.getByRole("button", { name: "10 more" }));
+    expect(within(region()).getAllByRole("listitem")).toHaveLength(1);
+    api.useRecordList.mockReturnValue({
+      data: { records: people(10), moreRecords: true },
+      isError: true,
+    });
+    rerender(box());
+    expect(container.firstChild).toBeNull();
+  });
 });

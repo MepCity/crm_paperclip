@@ -1,7 +1,9 @@
+import { NotFoundError } from "@crm/core/errors";
 import type { ModuleRecordReference, RecordData } from "@crm/core/records";
-import { cleanup, screen, within } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { type ClientPermissions, PermissionsProvider } from "@/lib/access";
+import { ApiProvider, type ClientRecordService } from "@/lib/api/client/provider";
 import { render } from "@/test/render";
 import { LinkedPartiesCard } from "./linked-parties-card";
 
@@ -122,6 +124,57 @@ it("waits for both, and leaves out the one that could not be read", () => {
     isLoading: false,
   }));
   card(both);
+  expect(headings()).toEqual(["Accounts"]);
+});
+
+it("draws nothing it read before once the server refuses it", () => {
+  const refuse = (...ids: string[]) =>
+    api.useRecord.mockImplementation((_: string, id: string) => ({
+      data: records[id],
+      isLoading: false,
+      isError: ids.includes(id),
+    }));
+  refuse("c-1");
+  card(both);
+  expect(headings()).toEqual(["Accounts"]);
+  expect(screen.queryByText("Person One")).toBeNull();
+  cleanup();
+  refuse("a-1");
+  card(both);
+  expect(headings()).toEqual(["Contacts"]);
+  // Neither as the employer of the contact.
+  expect(screen.queryByText("Example Ltd")).toBeNull();
+  cleanup();
+  refuse("a-1", "c-1");
+  expect(card(both).container.firstChild).toBeNull();
+});
+
+it("forgets a cached person when the next read finds the record closed", async () => {
+  const { useRecord } =
+    await vi.importActual<typeof import("@/lib/api/client/hooks")>("@/lib/api/client/hooks");
+  api.useRecord.mockImplementation(useRecord);
+  let closed = false;
+  const get = vi.fn(async (_: string, id: string) => {
+    if (closed && id === "c-1") throw new NotFoundError();
+    return records[id];
+  });
+  const page = (shown: boolean) => (
+    <ApiProvider orgSlug="acme" service={{ get } as unknown as ClientRecordService}>
+      {shown ? (
+        <LinkedPartiesCard
+          record={{ id: "q-1", fields: both }}
+          fields={{ company: "Account_Name", contact: "Contact_Name" }}
+          orgSlug="acme"
+        />
+      ) : null}
+    </ApiProvider>
+  );
+  const { rerender } = render(page(true));
+  expect(await screen.findByText("person@example.test")).toBeTruthy();
+  rerender(page(false));
+  closed = true;
+  rerender(page(true));
+  await waitFor(() => expect(screen.queryByText("person@example.test")).toBeNull());
   expect(headings()).toEqual(["Accounts"]);
 });
 
