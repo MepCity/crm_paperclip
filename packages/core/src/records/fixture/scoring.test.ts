@@ -65,6 +65,14 @@ const settled = async (scoring: ScoringService, id: string) => {
 };
 
 describe("scoring rules", () => {
+  it("add their fields without arranging the layout", async () => {
+    const { records, scoring } = setup();
+    await scoring.save(rule());
+    const { layout, layoutArranged } = await records.getModule("Leads");
+    expect(layout.flatMap(({ columns }) => columns.flat())).toContain("Score");
+    expect(layoutArranged).toBeUndefined();
+  });
+
   it("scores a record when it is written and never lets anybody type a score", async () => {
     const { records, scoring } = setup();
     await scoring.save(rule());

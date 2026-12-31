@@ -14,6 +14,11 @@ const layout = (...sections: [id: string, ...columns: string[][]][]): LayoutDefi
     fields: columns.flat(),
   })),
 });
+const CURRENCY = "system:Currency";
+const RATE = "system:Exchange_Rate";
+const currency = [CURRENCY, RATE];
+/** "phone" stands for the amount of the module, "fee" for one that was added. */
+const fields = ["phone", "fee"].map((id) => ({ id, dataType: "currency" as const }));
 const own = layout(["info", ["name", "type"], ["phone", "city"]], ["notes", ["text"]]);
 
 test.each([
@@ -26,10 +31,26 @@ test.each([
   ],
   [
     "fields that the system placed",
-    layout(["info", ["name", "system:Currency", "type"], ["phone", "city"]], ["notes", ["text"]]),
+    layout(["info", ["name", "type"], ["phone", ...currency, "city"]], ["notes", ["text"]]),
+  ],
+  [
+    "the amount beside such fields taken out",
+    layout(["info", ["name", "type"], [...currency, "city"]], ["notes", ["text"]]),
+  ],
+  [
+    "such fields after an added amount that comes first",
+    layout(["info", ["name", "type", "fee", ...currency], ["phone", "city"]], ["notes", ["text"]]),
+  ],
+  [
+    "an amount added since",
+    layout(["info", ["name", "type", "fee"], ["phone", ...currency, "city"]], ["notes", ["text"]]),
+  ],
+  [
+    "system fields at the end",
+    layout(["info", ["name", "type", "system:Score"], ["phone", "city"]]),
   ],
 ])("%s arranges nothing", (_name, saved) => {
-  expect(isArranged(own, saved)).toBe(false);
+  expect(isArranged(own, saved, fields)).toBe(false);
 });
 
 test.each([
@@ -39,7 +60,11 @@ test.each([
   ["one column", layout(["info", ["name", "type", "phone", "city"]])],
   ["a new field in between", layout(["info", ["name", "new", "type"], ["phone", "city"]])],
   ["a field in a new section", layout(["more", ["name"]], ["info", ["type"], ["phone", "city"]])],
+  ["a currency moved above", layout(["info", ["name", "type"], [...currency, "phone", "city"]])],
+  ["a currency moved below", layout(["info", ["name", "type"], ["phone", "city", ...currency]])],
+  ["a currency moved across", layout(["info", ["name", ...currency, "type"], ["phone", "city"]])],
+  ["a currency moved alone", layout(["info", ["name", "type"], [CURRENCY, "phone", RATE, "city"]])],
   ["an empty column more", layout(["info", ["name", "type"], ["phone", "city"], []])],
 ])("%s is an arrangement", (_name, saved) => {
-  expect(isArranged(own, saved)).toBe(true);
+  expect(isArranged(own, saved, fields)).toBe(true);
 });

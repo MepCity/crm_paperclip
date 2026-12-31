@@ -1,10 +1,7 @@
 import { z } from "zod";
 import { type AccessLoader, adminPermitted } from "../../access-gate";
-import type {
-  CustomizationField,
-  CustomizationPatch,
-  LayoutDefinition,
-} from "../../customization/types";
+import { withCurrencyFields } from "../../customization/layout-placement";
+import type { CustomizationField, CustomizationPatch } from "../../customization/types";
 import { ConflictError, errorText, ForbiddenError, ValidationError } from "../../errors";
 import type { OrgContext } from "../../tenancy/types";
 import {
@@ -121,33 +118,6 @@ const systemField = (field: Partial<CustomizationField> & { apiName: string }) =
   views: { view: true, create: true, edit: true, quickCreate: false },
   ...field,
 });
-
-/** Both fields follow the first amount of the layout. */
-function placed(layout: LayoutDefinition, amounts: ReadonlySet<string>): LayoutDefinition {
-  const ids = [CURRENCY_FIELD, EXCHANGE_RATE_FIELD].map((name) => `${SYSTEM_FIELD_PREFIX}${name}`);
-  let done = false;
-  const after = (list: readonly string[]) => {
-    const index = list.findIndex((id) => amounts.has(id));
-    return index < 0 ? undefined : [...list.slice(0, index + 1), ...ids, ...list.slice(index + 1)];
-  };
-  return {
-    ...layout,
-    sections: layout.sections.map((section) => {
-      const column = done
-        ? -1
-        : section.columns.findIndex((entries) => after(entries) !== undefined);
-      if (column < 0) return section;
-      done = true;
-      return {
-        ...section,
-        fields: after(section.fields) ?? [...section.fields, ...ids],
-        columns: section.columns.map((entries, index) =>
-          index === column ? (after(entries) ?? entries) : entries,
-        ),
-      };
-    }),
-  };
-}
 
 /** Currency settings of one organization (`admin.manageCurrencies`). */
 export class CurrencyService {
@@ -293,7 +263,7 @@ export class CurrencyService {
               views: { view: true, create: false, edit: false, quickCreate: false },
             }),
           ] as readonly CustomizationField[],
-          layouts: [placed(layout, amounts)],
+          layouts: [withCurrencyFields(layout, amounts)],
         };
       }
       await metadata.applyPatch(orgId, module, effective.revision, patch, {

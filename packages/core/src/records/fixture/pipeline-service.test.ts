@@ -168,6 +168,7 @@ describe("pipelines", () => {
     ).toEqual(RENEWAL);
     const names = metadata.layout.flatMap((section) => section.columns.flat());
     expect(names[names.indexOf("Stage") - 1]).toBe("Pipeline");
+    expect(metadata.layoutArranged).toBeUndefined();
     expect((await setup().records().getModule("Deals")).fieldDependencies).toBeUndefined();
   });
 

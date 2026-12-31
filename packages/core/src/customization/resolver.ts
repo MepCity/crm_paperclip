@@ -925,7 +925,7 @@ export function resolveEffectiveModule(
   const pluralLabel = overlay.moduleProperties?.pluralLabel ?? baseline.pluralLabel;
   return immutable({
     inheritsBaselineLayouts: overlay.layouts === undefined,
-    arrangesLayout: isArranged(baseline.layouts[0], layouts[0]),
+    arrangesLayout: isArranged(baseline.layouts[0], layouts[0], fields),
     apiName: baseline.apiName,
     singularLabel: overlay.moduleProperties?.singularLabel ?? baseline.singularLabel,
     pluralLabel,

@@ -2,12 +2,12 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { type AccessLoader, adminPermitted } from "../../access-gate";
 import { schemaRevision } from "../../customization/coordinator";
+import { withPipelineField } from "../../customization/layout-placement";
 import { refusal } from "../../customization/refusals";
 import type {
   CustomizationField,
   CustomizationPatch,
   EffectiveModuleDefinition,
-  LayoutDefinition,
   PipelineDefinition,
   RuleStamp,
 } from "../../customization/types";
@@ -102,19 +102,6 @@ async function openStore(ctx: OrgContext, now: () => Date): Promise<FixtureStore
   return store;
 }
 
-/** The pipeline stands before the stage it decides. */
-function withPipelineField(layout: LayoutDefinition): LayoutDefinition {
-  const before = (list: readonly string[]) =>
-    list.flatMap((id) => (id === STAGE_FIELD_ID ? [PIPELINE_FIELD_ID, id] : [id]));
-  return {
-    ...layout,
-    sections: layout.sections.map((section) => ({
-      ...section,
-      fields: before(section.fields),
-      columns: section.columns.map(before),
-    })),
-  };
-}
 const optionsOf = (pipelines: readonly PipelineDefinition[]): PicklistOption[] =>
   pipelines.map(({ name, storedValue }) => ({ displayValue: name, storedValue }));
 

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { schemaRevision } from "../../customization/coordinator";
 import { CustomizationService } from "../../customization/service";
 import { addTestFields, fieldBase } from "../../customization/test-fields";
 import { ForbiddenError } from "../../errors";
@@ -45,6 +46,39 @@ describe("organization currencies", () => {
         ]);
     for (const module of amounts)
       expect((await records.getModule(module)).layoutArranged, module).toBeUndefined();
+  });
+
+  it("takes a currency that somebody moved for an arrangement", async () => {
+    const { ctx, records } = await twoCurrencies();
+    const port = fixtureCustomizationPort();
+    const current = port.readEffectiveSync(ctx.orgId, "Deals");
+    const [own] = current.layouts;
+    if (!own) throw new Error("No layout");
+    const [amount, currency] = ["field:Amount", "system:Currency"];
+    const swap = (ids: readonly string[]) =>
+      ids.map((id) => (id === amount ? currency : id === currency ? amount : id));
+    const layout = {
+      ...own,
+      sections: own.sections.map((section) => ({
+        ...section,
+        fields: swap(section.fields),
+        columns: section.columns.map(swap),
+      })),
+    };
+    await new CustomizationService(ctx, port, true).execute(
+      "Deals",
+      {
+        expectedRevision: schemaRevision(current),
+        command: { type: "layout.save", layout, create: [], patch: [], retire: [] },
+      },
+      ["layout.save"],
+    );
+    const metadata = await records.getModule("Deals");
+    expect(metadata.layoutArranged).toBe(true);
+    const column = metadata.layout
+      .flatMap(({ columns }) => columns)
+      .find((c) => c.includes("Amount"));
+    expect(column?.slice(column.indexOf("Currency")).slice(0, 2)).toEqual(["Currency", "Amount"]);
   });
 
   it("proposes a home currency and fixes it once confirmed", async () => {
