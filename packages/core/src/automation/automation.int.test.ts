@@ -319,6 +319,41 @@ describe("workflow rules", () => {
     expect(runs.every((run) => run.trigger === "field" && run.status === "done")).toBe(true);
   });
 
+  it("starts for a formula only when its result changed, whenever the field was made", async () => {
+    const { ctx, rules, records, lead } = await setup();
+    const old = await lead({ Annual_Revenue: 100 });
+    await addTestFields(ctx, "Leads", [
+      {
+        ...{ ...fieldBase, readOnly: true, massUpdate: false },
+        ...{ apiName: "Double", label: "Double", dataType: "double" },
+        formula: { expression: `\${Annual_Revenue} * 2`, blank: "zero" },
+      },
+    ]);
+    const late = await lead({ Annual_Revenue: 100 });
+    const note = (values: Partial<WorkflowRuleInput>) =>
+      rules.saveWorkflow(ctx, rule({ ...values, branches: only(set("City", "Bursa")) }));
+    const any = await note({ name: "Any", trigger: edited });
+    const double = await note({
+      name: "Double",
+      trigger: { kind: "field", match: "any", fields: [{ field: "Double" }], repeat: true },
+    });
+    const counts = async () => [
+      (await rules.runs(ctx, any.id)).length,
+      (await rules.runs(ctx, double.id)).length,
+    ];
+    await records().update("Leads", old.id, { Company: "Mep" });
+    await records().update("Leads", late.id, { Company: "Mep" });
+    expect(await counts()).toEqual([0, 0]);
+    await records().update("Leads", old.id, { Company: "Other" });
+    await records().update("Leads", late.id, { Company: "Other" });
+    expect(await counts()).toEqual([2, 0]);
+    await records().update("Leads", old.id, { Annual_Revenue: 200 });
+    await records().update("Leads", late.id, { Annual_Revenue: 200 });
+    expect(await counts()).toEqual([4, 2]);
+    await records().massUpdate("Leads", [old.id, late.id], { Annual_Revenue: 300 });
+    expect(await counts()).toEqual([6, 4]);
+  });
+
   it("alerts only the assignee of a checked workflow task, excluding the acting user", async () => {
     const { ctx, rules, lead } = await setup();
     vi.stubEnv("GMAIL_TEST_ORIGIN", "http://127.0.0.1:8810");

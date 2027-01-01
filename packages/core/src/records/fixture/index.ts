@@ -2399,6 +2399,10 @@ export function createFixtureRecordService(
       return [...current.values()].filter((row) => pointsAt(row.fields[field], parent, id));
     return committed ? (rowsByParent(committed, field, parent).get(id) ?? []) : [];
   };
+  /** The rows each roll-up of one record adds up, while both sides of its edit are read. */
+  let sharedRows:
+    | Map<string, { source: unknown; children: readonly RecordData["fields"][] }>
+    | undefined;
   const withRollups = (
     module: string,
     record: RecordData,
@@ -2415,6 +2419,12 @@ export function createFixtureRecordService(
     for (const field of summed) {
       const { rollup } = field;
       if (!rollup || skip?.has(field.apiName)) continue;
+      const source = state.modules.get(rollup.module);
+      const read = rollup.subform ? undefined : sharedRows?.get(field.apiName);
+      if (read && read.source === source) {
+        fields[field.apiName] = rollupValue(field, read.children, record.fields, times);
+        continue;
+      }
       const known = fieldsByName(rollupSource(rollup, bundleFor(rollup.module).metadata.fields));
       const { criteria } = rollup;
       const children: RecordData["fields"][] = [];
@@ -2435,6 +2445,7 @@ export function createFixtureRecordService(
         const child = resolveRead(rollup.module, row, now, masked, false);
         if (!criteria || matches(child, criteria, runtime, known)) children.push(child.fields);
       }
+      sharedRows?.set(field.apiName, { source, children });
       fields[field.apiName] = rollupValue(field, children, record.fields, times);
     }
     return fields;
@@ -2965,7 +2976,7 @@ export function createFixtureRecordService(
         checked,
       );
       const events = listener
-        ? withMovedTasks(observed(result)).map((write) => ({
+        ? withWorkedOut(before.modules, withMovedTasks(observed(result))).map((write) => ({
             ...writeEvent(write),
             ...(isQuiet(writeOptions) ? { quiet: true as const } : {}),
           }))
@@ -3042,6 +3053,68 @@ export function createFixtureRecordService(
         .filter(({ record }) => !known.has(record.id))
         .map((moved) => ({ module: "Tasks", kind: "edit" as const, ...moved })),
     ];
+  };
+  /** Whether reading a record of the module works values out that are not stored. */
+  const worksOut = (module: string, { metadata: { fields }, readRecord }: EffectiveBundle) =>
+    readRecord !== undefined ||
+    formulasOf(fields, module).length > 0 ||
+    rollupsOf(fields).length > 0 ||
+    calculatedRowsOf(fields).length > 0;
+  /**
+   * Both sides of every edit with the values that are worked out while reading: by the same
+   * definitions and at the same moment, so that only what the write changed differs. The record
+   * from `before` the write is read among the records of that time, but with the moment of this
+   * write: a formula counts from the last save, and time that passed is no change. Modules that
+   * work nothing out cost nothing.
+   */
+  const withWorkedOut = (
+    before: RecordState["modules"],
+    writes: readonly ObservedWrite[],
+  ): readonly ObservedWrite[] => {
+    const now = clock();
+    const bundles = new Map<string, EffectiveBundle>();
+    const after = state.modules;
+    const readAmong = (modules: RecordState["modules"], module: string, record: RecordData) => {
+      state.modules = modules;
+      try {
+        return resolveRead(module, record, now, false).fields;
+      } finally {
+        state.modules = after;
+      }
+    };
+    return writes.map((write) => {
+      const { module, kind, record, previous } = write;
+      if (kind !== "edit" || !previous) return write;
+      const bundle = bundles.get(module) ?? bundleFor(module);
+      bundles.set(module, bundle);
+      const old = { ...currencyBefore(bundle), ...previous.fields };
+      if (!worksOut(module, bundle)) return { ...write, previous: { ...previous, fields: old } };
+      sharedRows = new Map();
+      try {
+        const stored = after.get(module)?.records.get(record.id) ?? record;
+        const moments = (fields: RecordData["fields"]) =>
+          Object.fromEntries(
+            ["Modified_Time", LAST_ACTIVITY_TIME].flatMap((name) =>
+              Object.hasOwn(previous.fields, name) ? [[name, fields[name] ?? null]] : [],
+            ),
+          );
+        const then = { ...previous, fields: { ...previous.fields, ...moments(stored.fields) } };
+        // The server's own marks stay for `writeEvent`, which reads them.
+        const was = {
+          ...old,
+          ...readAmong(before, module, then),
+          ...moments(previous.fields),
+        };
+        const is = { ...record.fields, ...readAmong(after, module, stored) };
+        return {
+          ...write,
+          record: { ...record, fields: is },
+          previous: { ...previous, fields: was },
+        };
+      } finally {
+        sharedRows = undefined;
+      }
+    });
   };
   const writeEvent = ({
     module,

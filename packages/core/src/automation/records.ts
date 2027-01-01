@@ -97,7 +97,7 @@ export function changedFields(
         ({ apiName, readOnly, dataType }) =>
           !BOOKKEEPING.has(apiName) &&
           dataType !== "subform" &&
-          // Values worked out while reading are not part of the stored record before the write.
+          // A value nobody enters says nothing of a change when the event has none from before.
           (apiName in before || !readOnly) &&
           !sameFieldValue(before[apiName], after[apiName]),
       )
