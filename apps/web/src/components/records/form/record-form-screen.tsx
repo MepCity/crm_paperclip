@@ -564,6 +564,7 @@ function LoadedRecordForm({
     }
     return parents;
   }, [canvasDefinition, fields, rules]);
+  const subformField = fields.find(hasProductLines);
   const errorFields = useMemo(
     () =>
       new Set(
@@ -572,12 +573,16 @@ function LoadedRecordForm({
           const control =
             rules.prefix?.prefix === root
               ? rules.prefix.field
-              : (addressRulesList(rules).find(({ longitude }) => longitude === root)?.latitude ??
-                root);
+              : // The totals stand under the lines.
+                subformField &&
+                  [...LINE_ITEM_HEADER_FIELDS, ...LINE_ITEM_EXTRA_FIELDS].includes(root)
+                ? subformField.apiName
+                : (addressRulesList(rules).find(({ longitude }) => longitude === root)?.latitude ??
+                  root);
           return canvasAddressParts.get(control) ?? control;
         }),
       ),
-    [errors, rules, canvasAddressParts],
+    [errors, rules, canvasAddressParts, subformField],
   );
   const [recovered, setRecovered] = useState<ReadonlySet<string>>(() => new Set());
   useEffect(() => {
@@ -788,13 +793,25 @@ function LoadedRecordForm({
     return map;
   }, [rules]);
 
-  const subformField = fields.find(hasProductLines);
   function headerPayload(current: Record<string, FieldValue | undefined>) {
     return {
       Discount: current.Discount ?? 0,
       Adjustment: current.Adjustment ?? 0,
     } as Record<string, FieldValue>;
   }
+  /** What was changed while it was on view. Another view that leaves it out saves it as well. */
+  const changedOnView = useRef(new Set<string>());
+  if (editing) {
+    const onView = fields.filter(({ apiName }) => availableOnDesign(apiName));
+    for (const name of Object.keys(formPayload(onView, values, baseline)))
+      changedOnView.current.add(name);
+    const totals = (of: typeof values) =>
+      JSON.stringify({ ...pickLineItemExtras(of), ...headerPayload(of) });
+    if (subformField && onView.includes(subformField) && totals(values) !== totals(baseline))
+      changedOnView.current.add(subformField.apiName);
+  }
+  const isWritten = (name: string) =>
+    !editing || availableOnDesign(name) || changedOnView.current.has(name);
   function changeMany(writes: Record<string, unknown>) {
     setValues((previous) => ({ ...previous, ...(writes as Record<string, FieldValue>) }));
     setErrors((previous) => {
@@ -1108,7 +1125,7 @@ function LoadedRecordForm({
     if (!editing || !orgSlug || !hasSeries(config.module)) return [];
     const changed = Object.keys(
       formPayload(
-        fields.filter((field) => !isHidden(field.apiName) && availableOnDesign(field.apiName)),
+        fields.filter((field) => !isHidden(field.apiName) && isWritten(field.apiName)),
         values,
         baseline,
       ),
@@ -1307,11 +1324,7 @@ function LoadedRecordForm({
     offered: ReadonlySet<string>,
     shown: LinesPreview["changes"],
   ): Promise<Pick<LinesPreview, "changes" | "suggestions"> | null> {
-    if (
-      !subformField ||
-      !recordService?.previewLines ||
-      (editing && !availableOnDesign(subformField.apiName))
-    )
+    if (!subformField || !recordService?.previewLines || !isWritten(subformField.apiName))
       return null;
     const answer = await recordService
       .previewLines(config.module, linesDocument(given, true))
@@ -1336,7 +1349,7 @@ function LoadedRecordForm({
             (one) =>
               (withLines || one !== subformField) &&
               !isHidden(one.apiName) &&
-              (!editing || availableOnDesign(one.apiName)),
+              isWritten(one.apiName),
           ),
           given,
           editing ? baseline : undefined,
@@ -1414,13 +1427,11 @@ function LoadedRecordForm({
         return;
       }
       const payload = formPayload(
-        fields.filter(
-          (field) => !isHidden(field.apiName) && (!editing || availableOnDesign(field.apiName)),
-        ),
+        fields.filter((field) => !isHidden(field.apiName) && isWritten(field.apiName)),
         given,
         editing ? baseline : undefined,
       );
-      const writesLines = subformField && (!editing || availableOnDesign(subformField.apiName));
+      const writesLines = subformField && isWritten(subformField.apiName);
       const input = writesLines
         ? { ...payload, ...pickLineItemExtras(given), ...headerPayload(given) }
         : payload;

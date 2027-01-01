@@ -10,6 +10,7 @@ import { RecordFormScreen } from "@/components/records/form/record-form-screen";
 import { createClientRecordService } from "@/lib/api/client/client-record-service";
 import { ApiProvider } from "@/lib/api/client/provider";
 import { accountsScreenDefinition } from "@/modules/accounts/definition";
+import { quotesScreenDefinition } from "@/modules/quotes/definition";
 import { render } from "@/test/render";
 
 afterEach(() => {
@@ -285,3 +286,131 @@ test("the footer switches between the standard view and the design, and keeps wh
   expect(screen.getByRole("tab", { name: "Details" })).toBeDefined();
   expect(navigate).not.toHaveBeenCalled();
 }, 30_000);
+
+const quoteDesign = build(emptyDefinition({ kind: "form", listStyle: null }).page, [
+  field("Subject"),
+]);
+
+/** An edit form with a design that leaves most fields out, and what its save sends. */
+async function editing(module: "Accounts" | "Quotes", definition: typeof design) {
+  const ctx = {
+    ...{ orgId: crypto.randomUUID(), orgSlug: "canvas-test", orgName: "Canvas Test" },
+    ...{ userId: "member", role: "admin" as const },
+  };
+  const fixture = createFixtureRecordService(ctx, { listMemberIds: async () => [ctx.userId] });
+  const account = await fixture.create("Accounts", { Account_Name: "Source", Phone: "111" });
+  const product = await fixture.create("Products", { Product_Name: "Part", Unit_Price: 100 });
+  const source =
+    module === "Accounts"
+      ? account
+      : await fixture.create("Quotes", {
+          Subject: "Offer",
+          Account_Name: { module: "Accounts", id: account.id },
+          Quoted_Items: [
+            { Product_Name: { module: "Products", id: product.id }, Quantity: 1, List_Price: 100 },
+          ],
+        });
+  const service = createClientRecordService(fixture, {
+    listUsers: async () => [{ userId: ctx.userId, name: "Member", email: "member@example.test" }],
+  });
+  const metadata = await service.getModule(module);
+  // Required lines would always be shown.
+  vi.spyOn(service, "getModule").mockResolvedValue({
+    ...metadata,
+    fields: metadata.fields.map((item) =>
+      item.apiName === "Quoted_Items" ? { ...item, required: false } : item,
+    ),
+  });
+  const update = vi.spyOn(service, "update");
+  const view = (designed: boolean) => (
+    <ApiProvider orgSlug={ctx.orgSlug} service={service}>
+      <RecordFormScreen
+        canvasDefinition={designed ? definition : undefined}
+        currentUserId={ctx.userId}
+        recordId={source.id}
+        config={{
+          module,
+          rules: (module === "Accounts" ? accountsScreenDefinition : quotesScreenDefinition).form
+            .rules,
+          navigate: vi.fn(),
+          paths: { detail: (id) => id, create: "create", cancel: "list" },
+        }}
+      />
+    </ApiProvider>
+  );
+  const { rerender } = render(view(false));
+  const type = (name: string, value: string) =>
+    fireEvent.change(screen.getByRole("textbox", { name }), { target: { value } });
+  await screen.findByRole("textbox", { name: module === "Accounts" ? "Account Name" : "Subject" });
+  return {
+    update,
+    type,
+    show: (designed: boolean) => rerender(view(designed)),
+    save: () => fireEvent.click(screen.getByRole("button", { name: "Save" })),
+    sent: async () => {
+      await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
+      return update.mock.calls[0]?.[2];
+    },
+  };
+}
+
+test("an edit saves what was typed in the view that is not open any more", async () => {
+  const form = await editing("Accounts", design);
+  form.type("Website", "https://example.test");
+  form.show(true);
+  expect(screen.queryByRole("textbox", { name: "Website" })).toBeNull();
+  form.type("Account Name", "Renamed");
+  form.save();
+  expect(await form.sent()).toEqual({
+    Account_Name: "Renamed",
+    Website: "https://example.test",
+  });
+});
+
+test("an edit saves what was typed on the design after switching to the standard view", async () => {
+  const form = await editing("Accounts", design);
+  form.show(true);
+  form.type("Phone", "222");
+  form.show(false);
+  form.save();
+  expect(await form.sent()).toEqual({ Phone: "222" });
+});
+
+test("a value typed and taken back is not sent from the other view", async () => {
+  const form = await editing("Accounts", design);
+  form.type("Website", "https://example.test");
+  form.type("Website", "");
+  form.show(true);
+  form.type("Account Name", "Renamed");
+  form.save();
+  expect(await form.sent()).toEqual({ Account_Name: "Renamed" });
+});
+
+test("a fault in a field the design leaves out is shown below it", async () => {
+  const form = await editing("Accounts", design);
+  form.type("Website", "not an address");
+  form.show(true);
+  form.save();
+  const website = await screen.findByRole("textbox", { name: "Website" });
+  expect(website.closest("[data-record-form-section]")?.textContent).toContain("Additional fields");
+  expect(form.update).not.toHaveBeenCalled();
+  form.type("Website", "https://example.test");
+  form.save();
+  expect(await form.sent()).toEqual({ Website: "https://example.test" });
+});
+
+test("the totals of product lines are saved and checked from a design without the lines", async () => {
+  const form = await editing("Quotes", quoteDesign);
+  const adjustment = () => screen.getByLabelText<HTMLInputElement>(/^Adjustment/);
+  fireEvent.change(adjustment(), { target: { value: "abc" } });
+  fireEvent.blur(adjustment());
+  form.show(true);
+  expect(screen.queryByLabelText(/^Adjustment/)).toBeNull();
+  form.save();
+  await waitFor(() => expect(adjustment()).toBeDefined());
+  expect(form.update).not.toHaveBeenCalled();
+  fireEvent.change(adjustment(), { target: { value: "5" } });
+  fireEvent.blur(adjustment());
+  form.save();
+  expect(await form.sent()).toMatchObject({ Adjustment: 5 });
+});

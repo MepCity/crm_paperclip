@@ -100,7 +100,8 @@ Form designs are saved as drafts. Activation checks the editable required fields
 layout before a profile can use the design. Each profile can have a form and a detail
 design for the same layout. The desktop create, edit and clone pages place the existing
 form controls on the Canvas. Fields later required by metadata or validation appear below
-the design when needed.
+the design when needed. An edit leaves fields outside the design as they are, except what was changed
+in the standard view before switching: that is saved and checked as well.
 
 Print views are module-wide. Open the usual record or list print preview and choose
 Standard or an active design. A record preview prints one record. A list preview uses up
