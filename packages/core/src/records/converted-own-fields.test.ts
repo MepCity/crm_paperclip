@@ -229,6 +229,30 @@ it("leaves out a value that a validation rule of the new document refuses", asyn
   await expect(converted(ctx, { Code: "good" })).rejects.toMatchObject({ reason: "rule" });
 });
 
+it("hides the parts of an address with it", async () => {
+  const ctx = context();
+  await both(ctx, {
+    ...{ ...fieldBase, apiName: "Site", label: "Site", dataType: "address", massUpdate: false },
+    views: { ...fieldBase.views, quickCreate: false },
+  } as NewField);
+  const { id } = await document(ctx, "Quotes", { Site_City: "Ankara" });
+  const convert = async (...modules: string[]) => {
+    const service = createFixtureRecordService(ctx, {
+      fieldRestrictions: async () => ({
+        masked: undefined,
+        hidden: modules.map((module) => ({ module, field: "Site", profileId: "p" })),
+      }),
+    });
+    const order = await service.convertDocument("Quotes", id, "Sales_Orders");
+    const { fields } = await service.get("Sales_Orders", order);
+    await service.delete("Sales_Orders", [order]);
+    return fields.Site_City ?? null;
+  };
+  expect(await convert()).toBe("Ankara");
+  expect(await convert("Quotes")).toBeNull();
+  expect(await convert("Quotes", "Sales_Orders")).toBe("Ankara");
+});
+
 it("does not ask for an own field that is required and empty", async () => {
   const ctx = context();
   await addTestFields(ctx, "Quotes", [text("Code")]);

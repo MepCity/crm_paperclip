@@ -5918,7 +5918,15 @@ export function createFixtureRecordService(
     const acc = await accessFor();
     if (acc && !acc.can(target, "create")) throw new ForbiddenError(undefined, "permission_denied");
     await assertRecordLevel(source, [id], "read");
-    const restrictions = await copyRestrictions();
+    const { masked, hidden } = await copyRestrictions();
+    const restrictions = {
+      masked,
+      // Who may not see an address sees none of its parts.
+      hidden: hidden.flatMap((row) => [
+        row,
+        ...addressFields(row.module, row.field).map((field) => ({ ...row, field })),
+      ]),
+    };
     let rows: readonly unknown[] = [];
     const refused = new Set<string>();
     let copied: ReadonlySet<string> = new Set();
