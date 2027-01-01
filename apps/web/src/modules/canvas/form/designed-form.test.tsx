@@ -6,6 +6,7 @@ import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
+import type { FormRules } from "@/components/records/form/form-model";
 import { RecordFormScreen } from "@/components/records/form/record-form-screen";
 import { createClientRecordService } from "@/lib/api/client/client-record-service";
 import { ApiProvider } from "@/lib/api/client/provider";
@@ -292,7 +293,11 @@ const quoteDesign = build(emptyDefinition({ kind: "form", listStyle: null }).pag
 ]);
 
 /** An edit form with a design that leaves most fields out, and what its save sends. */
-async function editing(module: "Accounts" | "Quotes", definition: typeof design) {
+async function editing(
+  module: "Accounts" | "Quotes",
+  definition: typeof design,
+  more: Partial<FormRules> = {},
+) {
   const ctx = {
     ...{ orgId: crypto.randomUUID(), orgSlug: "canvas-test", orgName: "Canvas Test" },
     ...{ userId: "member", role: "admin" as const },
@@ -306,6 +311,7 @@ async function editing(module: "Accounts" | "Quotes", definition: typeof design)
       : await fixture.create("Quotes", {
           Subject: "Offer",
           Account_Name: { module: "Accounts", id: account.id },
+          Adjustment: 3,
           Quoted_Items: [
             { Product_Name: { module: "Products", id: product.id }, Quantity: 1, List_Price: 100 },
           ],
@@ -330,8 +336,11 @@ async function editing(module: "Accounts" | "Quotes", definition: typeof design)
         recordId={source.id}
         config={{
           module,
-          rules: (module === "Accounts" ? accountsScreenDefinition : quotesScreenDefinition).form
-            .rules,
+          rules: {
+            ...(module === "Accounts" ? accountsScreenDefinition : quotesScreenDefinition).form
+              .rules,
+            ...more,
+          },
           navigate: vi.fn(),
           paths: { detail: (id) => id, create: "create", cancel: "list" },
         }}
@@ -384,6 +393,40 @@ test("a value typed and taken back is not sent from the other view", async () =>
   form.type("Account Name", "Renamed");
   form.save();
   expect(await form.sent()).toEqual({ Account_Name: "Renamed" });
+});
+
+test("what was put back is not saved when another view fills it on its own", async () => {
+  const definition = build(emptyDefinition({ kind: "form", listStyle: null }).page, [
+    field("Subject"),
+    field("Account_Name"),
+  ]);
+  const fills = vi.fn(() => ({ Description: "Filled", Adjustment: 9 }));
+  const form = await editing("Quotes", definition, {
+    inputs: {
+      Account_Name: ({ value, onChange }) => (
+        <button type="button" onClick={() => onChange(value ?? null)}>
+          Pick again
+        </button>
+      ),
+    },
+    lookupFills: { Account_Name: fills },
+    replacingFills: ["Account_Name"],
+  });
+  const adjustment = screen.getByLabelText<HTMLInputElement>(/^Adjustment/);
+  for (const [text, total] of [
+    ["1", "5"],
+    ["", "3"],
+  ] as const) {
+    form.type("Description", text);
+    fireEvent.change(adjustment, { target: { value: total } });
+    fireEvent.blur(adjustment);
+  }
+  form.show(true);
+  fireEvent.click(screen.getByRole("button", { name: "Pick again" }));
+  await waitFor(() => expect(fills).toHaveBeenCalled());
+  form.type("Subject", "Renamed");
+  form.save();
+  expect(await form.sent()).toEqual({ Subject: "Renamed" });
 });
 
 test("a fault in a field the design leaves out is shown below it", async () => {

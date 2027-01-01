@@ -799,16 +799,26 @@ function LoadedRecordForm({
       Adjustment: current.Adjustment ?? 0,
     } as Record<string, FieldValue>;
   }
-  /** What was changed while it was on view. Another view that leaves it out saves it as well. */
+  const sameHeaderTax = (given: typeof values) =>
+    sameWriteValue(
+      { apiName: "Header_Tax", dataType: "multiselectpicklist" },
+      given.Header_Tax,
+      baseline.Header_Tax,
+    );
+  /** What differs since it was last on view. Another view that leaves it out saves it as well. */
   const changedOnView = useRef(new Set<string>());
   if (editing) {
     const onView = fields.filter(({ apiName }) => availableOnDesign(apiName));
-    for (const name of Object.keys(formPayload(onView, values, baseline)))
-      changedOnView.current.add(name);
-    const totals = (of: typeof values) =>
-      JSON.stringify({ ...pickLineItemExtras(of), ...headerPayload(of) });
-    if (subformField && onView.includes(subformField) && totals(values) !== totals(baseline))
-      changedOnView.current.add(subformField.apiName);
+    const changed = new Set(Object.keys(formPayload(onView, values, baseline)));
+    const sameTotals =
+      sameDiscount(values, baseline) &&
+      (values.Adjustment ?? 0) === (baseline.Adjustment ?? 0) &&
+      sameHeaderTax(values);
+    if (subformField && !sameTotals) changed.add(subformField.apiName);
+    // What was put back counts no more; what is not on view keeps its place.
+    for (const { apiName } of onView)
+      if (changed.has(apiName)) changedOnView.current.add(apiName);
+      else changedOnView.current.delete(apiName);
   }
   const isWritten = (name: string) =>
     !editing || availableOnDesign(name) || changedOnView.current.has(name);
@@ -1444,14 +1454,7 @@ function LoadedRecordForm({
           documentEdit.Discount_Percentage = given.Discount_Percentage ?? null;
         }
         if (given.Adjustment === baseline.Adjustment) delete documentEdit.Adjustment;
-        if (
-          sameWriteValue(
-            { apiName: "Header_Tax", dataType: "multiselectpicklist" },
-            given.Header_Tax,
-            baseline.Header_Tax,
-          )
-        )
-          delete documentEdit.Header_Tax;
+        if (sameHeaderTax(given)) delete documentEdit.Header_Tax;
       }
       const saved = editing
         ? await conflict.save(
