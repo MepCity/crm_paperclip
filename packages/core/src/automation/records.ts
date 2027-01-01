@@ -19,7 +19,9 @@ import type {
   RecordWriteOptions,
 } from "../records/contract";
 import { fileNames, isFileField } from "../records/files";
+import { subformRows } from "../records/subform";
 import type { TagService } from "../records/tags";
+import { holdsRows, rowKey } from "../records/write-conflict";
 import type { RecordWriteObserver } from "../records/write-observer";
 import type { OrgContext } from "../tenancy/types";
 
@@ -85,6 +87,19 @@ export const holdsValue = (held: unknown, wanted: unknown): boolean =>
 export const wouldChange = (record: RecordData, values: RecordInput): boolean =>
   Object.entries(values).some(([name, value]) => !holdsValue(record.fields[name], value));
 
+/**
+ * Whether the rows say the same of what people enter in them, in whatever order. What the rows
+ * work out does not count, nor the ids they are given: only a fixed row is known by its own.
+ */
+const sameRows = (field: FieldDefinition, a: unknown, b: unknown): boolean => {
+  if (sameFieldValue(a, b)) return true;
+  const keys = (value: unknown) =>
+    subformRows(value)
+      .map((row) => `${field.subform?.type === "fixed" ? row.id : ""} ${rowKey(field, row)}`)
+      .sort();
+  return sameFieldValue(keys(a), keys(b));
+};
+
 /** The fields a write changed; empty when somebody saved without changing anything. */
 export function changedFields(
   definitions: readonly FieldDefinition[],
@@ -94,12 +109,13 @@ export function changedFields(
   return new Set(
     definitions
       .filter(
-        ({ apiName, readOnly, dataType }) =>
-          !BOOKKEEPING.has(apiName) &&
-          dataType !== "subform" &&
+        (field) =>
+          !BOOKKEEPING.has(field.apiName) &&
           // A value nobody enters says nothing of a change when the event has none from before.
-          (apiName in before || !readOnly) &&
-          !sameFieldValue(before[apiName], after[apiName]),
+          (field.apiName in before || !field.readOnly) &&
+          (holdsRows(field) || field.dataType === "subform"
+            ? !field.readOnly && !sameRows(field, before[field.apiName], after[field.apiName])
+            : !sameFieldValue(before[field.apiName], after[field.apiName])),
       )
       .map((field) => field.apiName),
   );

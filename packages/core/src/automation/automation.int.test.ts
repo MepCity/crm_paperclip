@@ -354,6 +354,78 @@ describe("workflow rules", () => {
     expect(await counts()).toEqual([6, 4]);
   });
 
+  it("starts once for a change inside the rows of a field, and for no other save", async () => {
+    const { ctx, rules, records, engine, at, due } = await setup();
+    const of = async (module: string, values: RecordInput) => ({
+      module,
+      id: (await records().create(module, values)).id,
+    });
+    const line = {
+      Product_Name: await of("Products", { Product_Name: "Boiler", Unit_Price: 100 }),
+      ...{ Quantity: 1, List_Price: 100, Description: "First" },
+    };
+    const order = {
+      Subject: "Order",
+      Account_Name: await of("Accounts", { Account_Name: "Acme" }),
+      Ordered_Items: [line],
+    };
+    const { id } = await of("Sales_Orders", order);
+    const save = (values: Partial<WorkflowRuleInput>) =>
+      rules.saveWorkflow(ctx, rule({ module: "Sales_Orders", ...values }));
+    const saved = [
+      await save({ name: "Any", trigger: edited, branches: only(set("Carrier", "FedEX")) }),
+      await save({
+        name: "Lines",
+        trigger: {
+          ...{ kind: "field", match: "any", repeat: true },
+          fields: [{ field: "Ordered_Items" }],
+        },
+      }),
+      await save({
+        name: "Later",
+        trigger: edited,
+        branches: [
+          {
+            ...{ criteria: null, actions: [] },
+            scheduled: [
+              {
+                ...{ id: "later", amount: 2, unit: "hours", from: "trigger", direction: "after" },
+                actions: [set("Description", "later")],
+              },
+            ],
+          },
+        ],
+      }),
+    ];
+    const counts = async () =>
+      Promise.all(saved.map(async (one) => (await rules.runs(ctx, one.id)).length));
+    const write = (values: RecordInput) => records().update("Sales_Orders", id, values);
+
+    await write({ Ordered_Items: [line] });
+    await write(order);
+    expect(await counts()).toEqual([0, 0, 0]);
+    await write({ Ordered_Items: [{ ...line, Description: "Second" }] });
+    // "Any" and "Lines" also change the record, which the others see once in the same chain.
+    const after = await counts();
+    expect(after[1]).toBe(1);
+    expect((await records().get("Sales_Orders", id)).fields).toMatchObject({
+      Carrier: "FedEX",
+      Description: "set by rule",
+    });
+    // Now the actions find their own values in place, so each rule starts once per save.
+    await write({ Ordered_Items: [{ ...line, Description: "Third" }] });
+    const again = await counts();
+    expect(again.map((count, index) => count - (after[index] ?? 0))).toEqual([1, 1, 1]);
+    await write({ Ordered_Items: [{ ...line, Description: "Third" }] });
+    expect(await counts()).toEqual(again);
+    expect((await engine.upcoming(ctx.orgId, "Sales_Orders", id)).length).toBeGreaterThan(0);
+    at("2026-12-22T11:00:00.000Z");
+    await due();
+    await due();
+    expect(await engine.upcoming(ctx.orgId, "Sales_Orders", id)).toEqual([]);
+    expect((await counts())[1]).toBe(again[1]);
+  });
+
   it("alerts only the assignee of a checked workflow task, excluding the acting user", async () => {
     const { ctx, rules, lead } = await setup();
     vi.stubEnv("GMAIL_TEST_ORIGIN", "http://127.0.0.1:8810");
