@@ -176,28 +176,6 @@ describe("conversion of documents", () => {
   });
 });
 
-describe("demand of products", () => {
-  it("rises with a created order only, and not again when it is edited", async () => {
-    const service = make();
-    const Product_Name = await product(service);
-    const order = (Status: string) =>
-      service.create("Sales_Orders", {
-        Subject: "S",
-        Account_Name: account,
-        Status,
-        Ordered_Items: [
-          { Product_Name, Quantity: 2, List_Price: 1 },
-          { Product_Name, Quantity: 3, List_Price: 1 },
-        ],
-      });
-    const created = await order("Created");
-    expect(await demand(service, Product_Name.id)).toBe(5);
-    await order("Approved");
-    await service.update("Sales_Orders", created.id, { Subject: "S2" });
-    expect(await demand(service, Product_Name.id)).toBe(5);
-  });
-});
-
 describe("taxes of an organisation", () => {
   it("apply to new documents and leave stored ones as they are", async () => {
     const service = await makeTaxed();

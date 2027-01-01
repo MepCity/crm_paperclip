@@ -340,7 +340,7 @@ along, and restoring it brings back:
 | Mass delete | One entry in the bin per chosen record. A related record two of them share goes with the first; a chosen record that another one takes along has no entry of its own. |
 | One write | The whole tree is one commit of the record store (ADR 0020), so a crash leaves all of it or none. A related record that arrives between the check and the write stops the delete with "the data changed". |
 | Rules | Each deleted record starts the delete rules and webhooks of its own module once, as for activities before. |
-| Stock | Deleting an order never changed stock (ADR 0022 §6); neither does deleting it with its account. |
+| Stock | An open order that is deleted, also with its account or by the undo of an import, no longer counts in *Quantity in Demand* of its products, and counts again when it is restored (ADR 0022 §6). |
 | History | `record_deleted` and `record_restored` per record, all under one operation. |
 | Restore | The entry brings back exactly the records of its deletion, with links, tags and files. A record deleted earlier keeps its own entry and waits while its parent is in the bin; once the parent is gone for good it can return without it. A link to a deleted record never blocks a restore. A subform row that holds nothing but such a link stays with its record while the link cannot be read, also when somebody saves the other rows. |
 

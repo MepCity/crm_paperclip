@@ -388,6 +388,7 @@ import {
   restoreRestrictedRefs,
 } from "./restricted-refs";
 import { fieldsByName, MAX_STAGED_SCANS, pointsAt, rollupsOf, rowsByParent } from "./rollups";
+import { settleDemand } from "./sales-orders/stock";
 import { schemaRecordService } from "./schema-service";
 import { validateSchemaRecord } from "./schema-validation";
 import {
@@ -4313,11 +4314,16 @@ export function createFixtureRecordService(
         after: state.modules,
         writable: (module: string) => moduleStore(module).records,
       };
-      if (operation.mechanism !== "rollback")
-        movedTasks = settleSchedule(schedule, {
-          Modified_By: ctx.userId,
-          Modified_Time: clock().toISOString(),
-        });
+      const stamp = { Modified_By: ctx.userId, Modified_Time: clock().toISOString() };
+      if (operation.mechanism !== "rollback") movedTasks = settleSchedule(schedule, stamp);
+      // Before the history too, which tells of the new demand of a product.
+      settleDemand({
+        before: previous,
+        after: state.modules,
+        store: moduleStore,
+        fork: (rows) => state.fork(rows),
+        stamp,
+      });
       // Before the history, which tells the territories a record came to or left.
       territories.settle({
         before: previous,

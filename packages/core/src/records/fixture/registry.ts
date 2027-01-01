@@ -102,7 +102,6 @@ import { generateFixtureQuotes, fullName as quotesFullName } from "./quotes/seed
 import { quotesViews } from "./quotes/views";
 import { salesOrdersMetadata } from "./sales-orders/metadata";
 import { generateFixtureSalesOrders, fullName as salesOrdersFullName } from "./sales-orders/seed";
-import { orderDemand } from "./sales-orders/stock";
 import { salesOrdersViews } from "./sales-orders/views";
 import { generateFixtureLeads, fullName as leadsFullName } from "./seed";
 import { servicesMetadata, servicesViews } from "./services/metadata";
@@ -240,15 +239,12 @@ const moduleBundles: Readonly<Record<string, FixtureModuleBundle>> = {
     fullName: quotesFullName,
     generateSeed: generateFixtureQuotes,
   }),
-  Sales_Orders: {
-    ...documentBundle("Sales_Orders", "Ordered_Items", "SO_Number", 395000000000000000n, {
-      metadata: salesOrdersMetadata,
-      views: salesOrdersViews,
-      fullName: salesOrdersFullName,
-      generateSeed: generateFixtureSalesOrders,
-    }),
-    afterWrite: orderDemand,
-  },
+  Sales_Orders: documentBundle("Sales_Orders", "Ordered_Items", "SO_Number", 395000000000000000n, {
+    metadata: salesOrdersMetadata,
+    views: salesOrdersViews,
+    fullName: salesOrdersFullName,
+    generateSeed: generateFixtureSalesOrders,
+  }),
   // The number of a purchase order is typed by the user.
   Purchase_Orders: {
     ...documentBundle("Purchase_Orders", "Purchase_Items", null, 415000000000000000n, {

@@ -203,10 +203,10 @@ describe("dependent files", () => {
     });
     const run = await start(
       "Sales_Orders",
-      ["Key", "Subject", "Quote_Name"],
+      ["Key", "Subject", "Quote_Name", "Status"],
       [
-        ["X", "First", quote.id],
-        ["Y", "Second", quote.id],
+        ["X", "First", quote.id, "Created"],
+        ["Y", "Second", quote.id, "Approved"],
       ],
       [
         {
@@ -224,12 +224,16 @@ describe("dependent files", () => {
     expect((await bySubject("Sales_Orders", "First"))?.fields.Quote_Name).toMatchObject({
       id: quote.id,
     });
+    const demand = async () => (await records.get("Products", part.id)).fields.Qty_in_Demand;
+    expect(await demand()).toBe(2);
     await transfer.undoImport(ctx, result.id);
+    expect(await demand()).toBe(0);
     const { entries } = await records.recycleBin.list({ module: "Sales_Orders" });
     expect(entries).toHaveLength(2);
     await records.recycleBin.restore(entries.map(({ id }) => id));
     for (const subject of ["First", "Second"])
       expect(await bySubject("Sales_Orders", subject)).toBeDefined();
+    expect(await demand()).toBe(2);
   });
 
   it("supports update by matched record ID and both mode without replacing unlisted lines", async () => {

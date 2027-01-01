@@ -65,8 +65,19 @@ marked *assumption* below was not seen.
    - Order of calculation: line discount, line tax, subtotal, document discount, document tax,
      adjustment. That tax follows the discount is an *assumption*, because both rates of the
      reference are 0 %; the totals block lists them in that order on orders.
-6. **Stock.** Only one effect was seen: a new sales order with status Created raises *Quantity in
-   Demand* of its products. Nothing else changes a stock field.
+6. **Stock.** *Quantity in Demand* of a product is the sum of its quantities in the live sales
+   orders with status Created or Approved. Measured on 2 January 2027 with one order: created with 2
+   gives 2, quantity 7 gives 7, Cancelled 0, Approved 7, Delivered 0, Created and then deleted 0,
+   restored 7. *Quantity in Stock* never moved. An *assumption*: an order that begins as Approved
+   counts too, one without a status or with a status that the organization added does not.
+   - Every commit that changes what open orders ask for sets the sum anew for the products
+     concerned, in the same atomic write and through an index of the open orders, whichever way the
+     orders changed. Adding differences would be cheaper still, but would keep any wrong number.
+   - People can type the field and an import can fill it, as in the reference. Such a value stays
+     until an order next changes the demand of that product; what the reference does then was not
+     measured. Migration 0384 corrected the stored numbers of products that an order names.
+   - The product gets a new Modified Time and an entry in its timeline. Automation is not started
+     by it.
 
 7. **Failed lookups.** When the chosen record or the tax rates cannot be read, the form says so. A
    total that needs an unknown rate stays empty instead of showing an amount without tax.
@@ -81,7 +92,7 @@ marked *assumption* below was not seen.
 
 ## Open
 
-- Stock when an order is edited, deleted, delivered or cancelled, and for purchase orders.
+- Stock for purchase orders and invoices, and when an order becomes an invoice: unchanged here.
 - The vendor list action that makes purchase orders for products below the reorder level.
 - A purchase order opens with a billing address in the reference, probably the company's. The
   company settings hold no address yet, so the form starts empty.
