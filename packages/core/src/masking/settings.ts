@@ -13,6 +13,7 @@ import {
   ValidationError,
 } from "../errors";
 import { registrationSettingsIn } from "../partners/registration-store";
+import type { FieldDefinition } from "../records/contract";
 import { conversionCopies } from "../records/fixture";
 import { fieldUses } from "../records/fixture/field-uses";
 import { bundleOf, moduleNamesOf } from "../records/fixture/made/store";
@@ -89,6 +90,14 @@ export async function maskableModules(ctx: OrgContext): Promise<MaskableModule[]
       : undefined;
     return { label: field?.label ?? name, custom: Boolean(field?.custom) };
   };
+  /** Conversions copy the fields an organization added, so those are told apart here. */
+  const fieldsOf = (module: string): FieldDefinition[] => {
+    if (!port.hasModule(module)) return [];
+    const own = new Set(bundleOf(module)?.metadata.fields.map(({ apiName }) => apiName));
+    return port
+      .readEffectiveSync(ctx.orgId, module)
+      .fields.map((field) => ({ ...field, custom: !own.has(field.apiName) }));
+  };
   const found: MaskableModule[] = [];
   const { mapping } = await withOrg(ctx, (tx) => registrationSettingsIn(tx, ctx.orgId));
   const approved = Object.entries(mapping).flatMap(([module, pairs]) =>
@@ -117,7 +126,7 @@ export async function maskableModules(ctx: OrgContext): Promise<MaskableModule[]
       fields,
       copies: await Promise.all(
         [
-          ...conversionCopies(module, effective.conversionMapping),
+          ...conversionCopies(module, fieldsOf, effective.conversionMapping),
           ...(module === DEAL_REGISTRATIONS ? approved : []),
         ]
           .filter(({ from }) => names.has(from))

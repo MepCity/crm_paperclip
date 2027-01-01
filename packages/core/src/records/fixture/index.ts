@@ -115,6 +115,7 @@ import type {
 import {
   FUNCTION_RECORD_PAGE_SIZE,
   isCalculated,
+  isSystemGiven,
   lookupTargetModules,
   MAX_SELECTED_RECORDS,
   RECORD_PAGE_SIZES,
@@ -627,9 +628,43 @@ export interface FieldCopy {
   module: string;
   to: string;
 }
+/** A field of the organization's own whose entered value can stand in another record as it is. */
+const isCopiedOwnField = (field: FieldDefinition) =>
+  field.custom === true &&
+  !("id" in field && isSystemFieldId(String(field.id))) &&
+  !field.readOnly &&
+  !field.unique &&
+  !isSystemGiven(field) &&
+  // The parts of an address are fields of their own.
+  field.dataType !== "address" &&
+  !isSubform(field) &&
+  !isFileField(field) &&
+  !isImageField(field);
+/** What a link can name; two links of different reach are not the same field. */
+const linkedModules = ({ lookup }: FieldDefinition) =>
+  [...(lookup?.modules ?? (lookup ? [lookup.module] : []))].sort().join();
+/** Fields of the target that the organization gave the source too: same name, same kind of value. */
+const sharedOwnFields = (
+  source: readonly FieldDefinition[],
+  target: readonly FieldDefinition[],
+): FieldDefinition[] => {
+  const own = new Map(source.filter(isCopiedOwnField).map((field) => [field.apiName, field]));
+  return target.filter((field) => {
+    const from = own.get(field.apiName);
+    return (
+      from !== undefined &&
+      isCopiedOwnField(field) &&
+      from.dataType === field.dataType &&
+      linkedModules(from) === linkedModules(field)
+    );
+  });
+};
+
 /** Where the values of a record of `module` are copied when it is converted. */
 export function conversionCopies(
   module: string,
+  /** The active fields of a module, as the organization has them. */
+  fieldsOf: (module: string) => readonly FieldDefinition[],
   /** What the organization changed about the conversion of leads. */
   mapping?: EffectiveModuleDefinition["conversionMapping"],
 ): FieldCopy[] {
@@ -645,6 +680,9 @@ export function conversionCopies(
       [
         ...COPIED_DOCUMENT_FIELDS.map((name) => [name, name] as const),
         ...Object.entries(fields),
+        ...sharedOwnFields(fieldsOf(module), fieldsOf(target)).map(
+          ({ apiName }) => [apiName, apiName] as const,
+        ),
       ].map(([from, to]) => ({ from, module: target, to })),
   );
 }
@@ -5273,7 +5311,11 @@ export function createFixtureRecordService(
   const withoutShownMasks = (input: ConvertLeadInput): ConvertLeadInput => {
     const leadMasks = reader?.shownMasks("Leads");
     if (!reader) return input;
-    const copies = conversionCopies("Leads", bundleFor("Leads").conversionMapping);
+    const copies = conversionCopies(
+      "Leads",
+      (module) => bundleFor(module).metadata.fields,
+      bundleFor("Leads").conversionMapping,
+    );
     const cleaned = <T extends ConvertLeadInput["account"] | ConvertLeadInput["deal"]>(
       module: string,
       target: T,
@@ -5668,6 +5710,48 @@ export function createFixtureRecordService(
     return [];
   };
   /**
+   * Adds the values of the organization's own fields that both documents have. What the new
+   * document does not accept, such as an option only the source offers, stays empty there.
+   */
+  const copyOwnValues = (
+    source: ConvertibleModule,
+    target: ConversionTarget,
+    fields: RecordData["fields"],
+    input: Record<string, FieldValue>,
+  ) => {
+    const { metadata } = bundleFor(target);
+    const live = liveLinks(source, fields);
+    const hidden = reader?.hiddenFields(source);
+    const hiddenThere = reader?.hiddenFields(target);
+    const copied = new Set<string>();
+    for (const field of sharedOwnFields(bundleFor(source).metadata.fields, metadata.fields)) {
+      const name = field.apiName;
+      // Whoever may not read the value must not find it in the new document.
+      if (hidden?.has(name) && !hiddenThere?.has(name)) continue;
+      const stored = live[name];
+      const value =
+        Array.isArray(stored) && field.picklist
+          ? stored.filter((item) => field.picklist?.some((option) => option.storedValue === item))
+          : stored;
+      if (value == null) continue;
+      try {
+        validateInput({ [name]: value }, true, [field], new Set());
+      } catch (error) {
+        if (!(error instanceof ValidationError)) throw error;
+        continue;
+      }
+      input[name] = copy(value);
+      copied.add(name);
+    }
+    // Nobody chose these values here, so one that does not fit its parent field is left out.
+    settleDependencies(
+      (metadata.fieldDependencies ?? []).filter(({ child }) => copied.has(child)),
+      input,
+      undefined,
+      {},
+    );
+  };
+  /**
    * One atomic write that returns the new id; the source is not changed (ADR 0022 §3). Whether the
    * source was converted before is checked inside the write, so two at once give one document.
    */
@@ -5704,6 +5788,7 @@ export function createFixtureRecordService(
           ...Object.entries(conversion.fields),
         ])
           if (fields[from] != null) input[to] = copy(fields[from]);
+        copyOwnValues(source, target, fields, input);
         input.Header_Tax_Rates = headerTaxRates(fields).map((tax) => ({ ...tax }));
         input.Status = "Created";
         if (conversion.link)
