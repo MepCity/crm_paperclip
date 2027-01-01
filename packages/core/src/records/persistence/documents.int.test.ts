@@ -167,7 +167,7 @@ describe("a document that comes back from the recycle bin", () => {
       const second = await convert();
       await expect(restore(ctx, first)).rejects.toMatchObject(refused(field as string));
       expect(await live(ctx, module as string)).toEqual([second]);
-      // Both wait in the bin: one may come back, two may not.
+      // Both wait in the bin, deleted one by one: one may come back, two may not.
       await stored(ctx).delete(module as string, [second]);
       await expect(restore(ctx, first, second)).rejects.toMatchObject(refused(field as string));
       expect(await live(ctx, module as string)).toEqual([]);
@@ -193,6 +193,32 @@ describe("a document that comes back from the recycle bin", () => {
     await stored(ctx).delete("Sales_Orders", [second]);
     await restore(ctx, buyer.id);
     expect(await live(ctx, "Sales_Orders")).toEqual([first]);
+  });
+
+  it("comes back with the other one it was deleted with, unless a third is in use", async () => {
+    const { ctx } = await createTestOrganization();
+    const { id } = await quote(ctx);
+    const buyer = await stored(ctx).create("Accounts", { Account_Name: "Other buyer" });
+    const Account_Name = { module: "Accounts", id: buyer.id };
+    const first = await stored(ctx).convertDocument("Quotes", id, "Sales_Orders");
+    await stored(ctx).update("Sales_Orders", first, { Account_Name } as RecordInput);
+    const { Subject, Ordered_Items } = (await stored(ctx).get("Sales_Orders", first)).fields;
+    const second = await stored(ctx).create("Sales_Orders", {
+      ...{ Subject, Ordered_Items, Account_Name, Status: "Created" },
+      Quote_Name: { module: "Quotes", id },
+    } as RecordInput);
+    const both = [first, second.id].sort();
+    await stored(ctx).delete("Accounts", [buyer.id]);
+    expect(await live(ctx, "Sales_Orders")).toEqual([]);
+    const third = await stored(ctx).convertDocument("Quotes", id, "Sales_Orders");
+    await expect(restore(ctx, buyer.id)).rejects.toMatchObject(refused("Quote_Name"));
+    expect(await live(ctx, "Sales_Orders")).toEqual([third]);
+    // The same when the third one comes back from a deletion of its own.
+    await stored(ctx).delete("Sales_Orders", [third]);
+    await expect(restore(ctx, buyer.id, third)).rejects.toMatchObject(refused("Quote_Name"));
+    expect(await live(ctx, "Sales_Orders")).toEqual([]);
+    await restore(ctx, buyer.id);
+    expect(await live(ctx, "Sales_Orders")).toEqual(both);
   });
 
   it("does not mind links made by hand between live documents or documents without a source", async () => {

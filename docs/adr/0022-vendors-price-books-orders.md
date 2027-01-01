@@ -26,7 +26,8 @@ marked *assumption* below was not seen.
      live document points back (`Sales_Orders.Quote_Name`, `Invoices.Sales_Order`); two requests at
      the same time make one document, the other gets a conflict. Deleting the new document allows
      the conversion again. A deleted document comes back from the recycle bin, alone or with its
-     parent, only if it is then the only live one of its source.
+     parent, only if it is then the only live one of its source;
+     documents that were deleted together come back together.
    - A quote that became an order offers no conversion any more, as observed. An invoice has no
      link to a quote, so quote to invoice stays repeatable until an order exists.
    - The user needs to read the source and create the target. The convert tool of a profile is about

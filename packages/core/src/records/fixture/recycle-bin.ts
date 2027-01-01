@@ -372,6 +372,7 @@ export function fixtureRecycleBinService(deps: Dependencies): RecycleBinService 
       const sets = [...restoredIds].map(([module, ids]) => ({ module, ids }));
       await deps.restoring(operation, sets, () => {
         const restored: { module: string; record: RecordData }[] = [];
+        const entryOf = new Map<RecordData, string>();
         for (const manifest of current) {
           for (const ref of manifest.graph) {
             if (deps.awaitsApproval(ref.id)) throw new RecordLockedForApprovalError();
@@ -383,6 +384,7 @@ export function fixtureRecycleBinService(deps: Dependencies): RecycleBinService 
               });
             store.records.set(ref.id, record);
             restored.push({ module: ref.module, record });
+            entryOf.set(record, manifest.entry.id);
           }
         }
         // Stage every selected root first so dependent selected parents are available.
@@ -419,18 +421,19 @@ export function fixtureRecycleBinService(deps: Dependencies): RecycleBinService 
             }
           }
           // The rule of a conversion: a document has one live document made from it. Only what comes
-          // back is asked, so links made by hand between live documents stop nobody here.
+          // back is asked, so links made by hand between live documents stop nobody here, and those
+          // that were deleted together were live together before.
           for (const { field } of deps.sourceLinks?.filter((link) => link.module === module) ??
             []) {
-            const sources = new Map<string, number>();
+            /** By source: the deletions its documents come back from; undefined for a live one. */
+            const origins = new Map<string, Set<string | undefined>>();
             for (const record of store.records.values()) {
               const source = attachmentParent(record.fields[field])?.id;
-              if (source) sources.set(source, (sources.get(source) ?? 0) + 1);
+              if (!source) continue;
+              const known = origins.get(source) ?? new Set();
+              origins.set(source, known.add(entryOf.get(record)));
             }
-            const again = restored.some((row) => {
-              const source = attachmentParent(row.record.fields[field])?.id;
-              return row.module === module && source && (sources.get(source) ?? 0) > 1;
-            });
+            const again = [...origins.values()].some((from) => from.size > 1);
             if (again)
               throw new ValidationError({
                 [seen(module, field)]: [
