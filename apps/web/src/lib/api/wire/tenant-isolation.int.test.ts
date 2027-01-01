@@ -14,6 +14,7 @@ import {
   fixtureCustomizationPort,
   fixtureMetadataBaselines,
 } from "@crm/core/records/fixture/metadata-projection";
+import { canMergeRecords } from "@crm/core/records/merge-modules";
 import { addTestMember, createTestOrganization, installTestApps } from "@crm/core/testing";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import * as recordsAdapter from "@/lib/records";
@@ -282,7 +283,10 @@ describe.each(screens.map(({ apiName }) => ({ module: apiName })))(
         [operations.merge, { masterId: local.id, duplicateIds: [foreign.id], values: {} }],
         [operations.merge, { masterId: foreign.id, duplicateIds: [local.id], values: {} }],
       ] as const) {
-        await notFound(await call(op, actorA, module, { body }));
+        const response = await call(op, actorA, module, { body });
+        // A module without merging refuses every merge, whatever the IDs are.
+        if (op === operations.merge && !canMergeRecords(module)) expect(response.status).toBe(403);
+        else await notFound(response);
         expect(await serviceB.get(module, foreign.id)).toEqual(foreign);
         expect(await serviceA.get(module, local.id)).toEqual(local);
       }
