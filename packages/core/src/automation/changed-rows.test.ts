@@ -190,6 +190,27 @@ it("reads a row with a column named like a part of a link as a row", async () =>
   );
 });
 
+it("does not count a link to a deleted record that an edit left alone", async () => {
+  const { ctx, records, edit } = await setup();
+  const lookup = { lookup: { module: "Products" } };
+  await addTestFields(ctx, "Leads", [
+    list("Lines", {
+      ...{ type: "standard", maxRows: 5, reorder: true },
+      columns: [column("Text", "text"), column("Product", "lookup", lookup)],
+    }),
+    { ...fieldBase, apiName: "Best", label: "Best", dataType: "lookup", ...lookup } as NewField,
+  ]);
+  const { id } = await records.create("Products", { Product_Name: "Gone" });
+  const Product = { module: "Products", id };
+  const lead = await records.create("Leads", {
+    ...{ Last_Name: "Old", Company: "Acme", Best: Product },
+    Lines: [{ Text: "A", Product }] as unknown as FieldValue,
+  });
+  await records.delete("Products", [id]);
+  expect(await edit("Leads", lead.id, { Company: "Acme" })).toEqual([]);
+  expect(await edit("Leads", lead.id, { Company: "Other" })).toEqual(["Company"]);
+});
+
 it("leaves rows nobody enters in the record out", () => {
   const team = {
     ...{ ...fieldBase, apiName: "Deal_Team", label: "Deal Team", dataType: "subform" },

@@ -3141,7 +3141,16 @@ export function createFixtureRecordService(
       const bundle = bundles.get(module) ?? bundleFor(module);
       bundles.set(module, bundle);
       const old = { ...currencyBefore(bundle), ...previous.fields };
-      if (!worksOut(module, bundle)) return { ...write, previous: { ...previous, fields: old } };
+      // A link to a deleted record is read as none, on both sides.
+      const linked = (fields: RecordData["fields"]) =>
+        resolveRecordReferences({ id: record.id, fields }, bundle.metadata.fields, referenceModules)
+          .fields;
+      if (!worksOut(module, bundle))
+        return {
+          ...write,
+          record: { ...record, fields: linked(record.fields) },
+          previous: { ...previous, fields: linked(old) },
+        };
       sharedRows = new Map();
       try {
         const stored = after.get(module)?.records.get(record.id) ?? record;
