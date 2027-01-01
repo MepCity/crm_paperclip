@@ -206,6 +206,7 @@
     "relatedNotDeletable": "This record has related records that you are not allowed to delete.",
     "seriesNotAllowed": "Nothing was done to this series: at least one of its records is locked, or you may not change or delete it.",
     "cascadeLimit": "{count} related records would be deleted too. One delete can take {limit} along; delete some of them first.",
+    "sourceConvertedAgain": "Only one document made from the same record can be in use. After this restore there would be more than one.",
     "restoreParentFirst": "Restore the parent record first.",
     "leadConverted": "This lead is converted and can no longer be changed.",
     "approvalSubmitPending": "The change is saved but stays locked until its approval request can be submitted.",

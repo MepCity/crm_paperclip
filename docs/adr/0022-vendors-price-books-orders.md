@@ -25,7 +25,8 @@ marked *assumption* below was not seen.
    - The check, the new document and the stock effect are one atomic write. "Once" means that no
      live document points back (`Sales_Orders.Quote_Name`, `Invoices.Sales_Order`); two requests at
      the same time make one document, the other gets a conflict. Deleting the new document allows
-     the conversion again.
+     the conversion again. A deleted document comes back from the recycle bin, alone or with its
+     parent, only if it is then the only live one of its source.
    - A quote that became an order offers no conversion any more, as observed. An invoice has no
      link to a quote, so quote to invoice stays repeatable until an order exists.
    - The user needs to read the source and create the target. The convert tool of a profile is about
@@ -75,7 +76,6 @@ marked *assumption* below was not seen.
 ## Open
 
 - Stock when an order is edited, deleted, delivered or cancelled, and for purchase orders.
-- Restoring a deleted order after its quote was converted again leaves two orders of one quote.
 - The vendor list action that makes purchase orders for products below the reorder level.
 - A purchase order opens with a billing address in the reference, probably the company's. The
   company settings hold no address yet, so the form starts empty.

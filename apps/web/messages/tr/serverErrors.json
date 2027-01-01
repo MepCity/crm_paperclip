@@ -206,6 +206,7 @@
     "relatedNotDeletable": "Bu kaydın silme yetkiniz olmayan ilişkili kayıtları var.",
     "seriesNotAllowed": "Seride hiçbir şey yapılmadı: kayıtlarından en az biri kilitli ya da onu değiştirme veya silme yetkiniz yok.",
     "cascadeLimit": "{count} ilişkili kayıt da silinecek. Bir silme işlemi en fazla {limit} ilişkili kayıt alabilir; önce bunların bir kısmını silin.",
+    "sourceConvertedAgain": "Aynı kayıttan oluşturulmuş yalnızca bir belge kullanımda olabilir. Geri yükleme yapılırsa birden fazla olur.",
     "restoreParentFirst": "Önce üst kaydı geri yükleyin.",
     "leadConverted": "Bu müşteri adayı dönüştürüldü ve artık değiştirilemez.",
     "approvalSubmitPending": "Değişiklik kaydedildi ancak onay isteği gönderilene kadar kilitli kalır.",

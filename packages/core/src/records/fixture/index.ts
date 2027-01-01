@@ -4641,6 +4641,7 @@ export function createFixtureRecordService(
   };
   const recycleBin = fixtureRecycleBinService({
     ...recycleDependencies,
+    sourceLinks: Object.values(CONVERTED_BY),
     userNames: options?.userNames,
     partialName,
     atomic,

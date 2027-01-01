@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { closeDb, createDb, type Database } from "@crm/db";
 import { createRecordStoreRepository, type RecordStoreRepository } from "@crm/db/record-store";
 import { createTenantDatabase } from "@crm/db/tenancy";
-import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   addTestFields,
   fieldBase,
@@ -14,7 +14,7 @@ import { NO_MASKING } from "../../masking/model";
 import type { OrgContext } from "../../tenancy/types";
 import { createTestOrganization } from "../../testing";
 import type { RecordInput } from "../contract";
-import { createFixtureRecordService } from "../fixture";
+import { createFixtureRecordService, createFixtureRecycleBinService } from "../fixture";
 import { forgetRecordStoresForTests } from "../fixture/open-store";
 import { createRecordPersistence, installRecordPersistence } from "./index";
 
@@ -129,4 +129,85 @@ it("keeps two converted orders and their invoices apart", async () => {
     expect((await stored(ctx).get("Invoices", invoice)).fields.Sales_Order).toMatchObject({
       id: order,
     });
+});
+
+describe("a document that comes back from the recycle bin", () => {
+  const bin = (ctx: OrgContext) => {
+    forgetRecordStoresForTests();
+    return createFixtureRecycleBinService(ctx);
+  };
+  const entriesOf = async (ctx: OrgContext, ...records: string[]) => {
+    const { entries } = await bin(ctx).list({ perPage: 100 });
+    return records.map((id) => entries.find(({ recordId }) => recordId === id)?.id ?? id);
+  };
+  const restore = async (ctx: OrgContext, ...records: string[]) =>
+    bin(ctx).restore(await entriesOf(ctx, ...records));
+  const refused = (field: string) => ({
+    code: "validation",
+    fieldErrorTexts: { [field]: [{ key: "sourceConvertedAgain" }] },
+  });
+  const live = async (ctx: OrgContext, module: string) =>
+    (await stored(ctx).readAll(module, { fields: ["id"] })).map(({ id }) => id).sort();
+
+  it.each(["order", "invoice"] as const)(
+    "is refused while its source has another %s",
+    async (made) => {
+      const { ctx } = await createTestOrganization();
+      const { id } = await quote(ctx);
+      const order = () => stored(ctx).convertDocument("Quotes", id, "Sales_Orders");
+      const source = made === "order" ? id : await order();
+      const [module, field] =
+        made === "order" ? ["Sales_Orders", "Quote_Name"] : ["Invoices", "Sales_Order"];
+      const convert = () =>
+        made === "order"
+          ? order()
+          : stored(ctx).convertDocument("Sales_Orders", source, "Invoices");
+      const first = await convert();
+      await stored(ctx).delete(module as string, [first]);
+      const second = await convert();
+      await expect(restore(ctx, first)).rejects.toMatchObject(refused(field as string));
+      expect(await live(ctx, module as string)).toEqual([second]);
+      // Both wait in the bin: one may come back, two may not.
+      await stored(ctx).delete(module as string, [second]);
+      await expect(restore(ctx, first, second)).rejects.toMatchObject(refused(field as string));
+      expect(await live(ctx, module as string)).toEqual([]);
+      await restore(ctx, first);
+      expect(await live(ctx, module as string)).toEqual([first]);
+    },
+  );
+
+  it("stops what would come back with it, and leaves everything in the bin", async () => {
+    const { ctx } = await createTestOrganization();
+    const { id } = await quote(ctx);
+    const first = await stored(ctx).convertDocument("Quotes", id, "Sales_Orders");
+    const buyer = await stored(ctx).create("Accounts", { Account_Name: "Other buyer" });
+    const Account_Name = { module: "Accounts", id: buyer.id };
+    await stored(ctx).update("Sales_Orders", first, { Account_Name } as RecordInput);
+    await stored(ctx).delete("Accounts", [buyer.id]);
+    expect(await live(ctx, "Sales_Orders")).toEqual([]);
+    const second = await stored(ctx).convertDocument("Quotes", id, "Sales_Orders");
+    await expect(restore(ctx, buyer.id)).rejects.toMatchObject(refused("Quote_Name"));
+    await expect(stored(ctx).get("Accounts", buyer.id)).rejects.toMatchObject({
+      code: "not_found",
+    });
+    await stored(ctx).delete("Sales_Orders", [second]);
+    await restore(ctx, buyer.id);
+    expect(await live(ctx, "Sales_Orders")).toEqual([first]);
+  });
+
+  it("does not mind links made by hand between live documents or documents without a source", async () => {
+    const { ctx } = await createTestOrganization();
+    const { id } = await quote(ctx);
+    const order = await stored(ctx).convertDocument("Quotes", id, "Sales_Orders");
+    const { fields } = await stored(ctx).get("Sales_Orders", order);
+    const { Subject, Account_Name, Ordered_Items } = fields;
+    const own = { Subject, Account_Name, Ordered_Items, Status: "Created" } as RecordInput;
+    const other = await stored(ctx).create("Sales_Orders", own);
+    const Quote_Name = { module: "Quotes", id };
+    await stored(ctx).update("Sales_Orders", other.id, { Quote_Name } as RecordInput);
+    const free = await stored(ctx).create("Sales_Orders", own);
+    await stored(ctx).delete("Sales_Orders", [free.id]);
+    await restore(ctx, free.id);
+    expect(await live(ctx, "Sales_Orders")).toEqual([order, other.id, free.id].sort());
+  });
 });
