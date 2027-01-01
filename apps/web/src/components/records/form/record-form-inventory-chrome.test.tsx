@@ -1,5 +1,6 @@
 import { screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
 import { render } from "@/test/render";
 import {
   RecordFormClientScriptTab,
@@ -20,8 +21,10 @@ describe("record form inventory chrome", () => {
     expect(screen.getByRole("button", { name: "Create a custom form page" })).toBeTruthy();
   });
 
-  it("renders the Edit Page Layout button", () => {
-    render(<RecordFormEditPageLayoutLink />);
-    expect(screen.getByRole("button", { name: "Edit Page Layout" })).toBeTruthy();
+  it("renders the Edit Page Layout button", async () => {
+    const press = vi.fn();
+    render(<RecordFormEditPageLayoutLink onPress={press} />);
+    await userEvent.click(screen.getByRole("button", { name: "Edit Page Layout" }));
+    expect(press).toHaveBeenCalledOnce();
   });
 });

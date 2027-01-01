@@ -10,6 +10,7 @@ import {
   moduleRecordClonePath,
   moduleRecordEditPath,
 } from "./support/crm-paths";
+import { expectFormSetupControls } from "./support/form-setup";
 import { createOrganization } from "./support/org";
 import { expect, test } from "./support/test";
 
@@ -398,22 +399,9 @@ async function firstAccountId(page: Page, orgSlug: string): Promise<string> {
   return id;
 }
 
-test("laterModule controls do not navigate or open dialogs", async ({ page }) => {
+test("the form's setup controls open the settings of deals", async ({ page }) => {
   await openCreate(page);
-  const url = page.url();
-  // DF-01, DF-26, DF-27 and DF-28 (M11) stay inert in place.
-  for (const name of [
-    "Edit Page Layout",
-    "Client Script",
-    "Standard View",
-    "Create a custom form page",
-  ]) {
-    const control = page.getByRole("button", { name, exact: true });
-    await expect(control).toBeVisible();
-    await control.click({ force: true });
-  }
-  await expect(page).toHaveURL(url);
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expectFormSetupControls(page, "Deals");
 });
 
 test("Amount information opens below the field and supports Escape and outside dismissal", async ({

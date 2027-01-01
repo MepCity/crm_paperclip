@@ -2,18 +2,16 @@
 
 import { isAutomationModule } from "@crm/core/automation/model";
 import type { ModuleApiName } from "@crm/core/records";
-import { isMadeModule } from "@crm/core/records/made-modules";
 import { isShareableModule } from "@crm/core/records/record-shares";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useState } from "react";
 import type { RecordMenuGroup } from "@/components/records/detail/record-header";
 import { ShareRecordDialog } from "@/components/records/sharing/share-dialog";
 import { useUiTranslations } from "@/i18n/client-provider";
-import { configuresModule, usePermissions } from "@/lib/access";
 import { rememberSettingsReturn, type SettingsReturn } from "@/lib/settings-return";
-import { isAllowedSettingsModule } from "@/modules/settings-modules/fields-model";
 import { BusinessCardDialog } from "./business-card-dialog";
 import { ReviewHistoryDialog } from "./review-history-dialog";
+import { useModuleSetup } from "./use-module-setup";
 
 type Entry = RecordMenuGroup["items"][number];
 
@@ -46,16 +44,10 @@ export function useRecordSetup(
 ): RecordSetup {
   const t = useUiTranslations();
   const router = useRouter();
-  const permissions = usePermissions();
   const [open, setOpen] = useState<"card" | "review" | "share" | null>(null);
-  const settings = `/crm/${encodeURIComponent(orgSlug)}/settings`;
+  const setup = useModuleSetup(orgSlug, module);
+  const { settings, customizes, customizesAll } = setup;
   const ofModule = encodeURIComponent(module);
-  const hasSettings = isMadeModule(module) || isAllowedSettingsModule(module);
-  const customizes = configuresModule(permissions, module) && hasSettings;
-  // Designs and kiosks belong to whoever customizes the organization, also in a team module.
-  const customizesAll = (permissions?.admin.moduleCustomization ?? true) && hasSettings;
-  // Browser code runs for everybody, so only administrators may write it.
-  const scripts = permissions ? permissions.profile.kind === "administrator" : true;
 
   const openSettings: RecordSetup["openSettings"] = (path, page) => {
     rememberSettingsReturn(orgSlug, { name: page.name, href: page.href });
@@ -64,14 +56,15 @@ export function useRecordSetup(
   return {
     openSettings,
     customize: {
-      layouts: customizes ? `${settings}/modules/${ofModule}/layouts?edit=1` : null,
+      layouts: setup.layouts,
       buttons: customizes ? `${settings}/modules/${ofModule}/buttons` : null,
       newButton: customizes ? `${settings}/modules/${ofModule}/buttons/create?place=details` : null,
-      newDesign: customizesAll ? `${settings}/canvas/new?kind=detail&module=${ofModule}` : null,
+      newDesign: setup.newDesign("detail"),
     },
     connect(groups, page) {
       const to = (path: string) => () => openSettings(`${settings}/${path}`, page);
       const noRight = t("recordTools.page.noRight");
+      const newScript = setup.newScript("detail");
       const targets: Record<string, { may: boolean; run?: () => void; reason?: string }> = {
         "customize-business-card": { may: customizes, run: () => setOpen("card") },
         "add-related-list": {
@@ -94,8 +87,8 @@ export function useRecordSetup(
           run: to(`modules/${ofModule}/buttons/create?place=details`),
         },
         "create-client-script": {
-          may: scripts && isAutomationModule(module),
-          run: to(`client-script?create=1&module=${ofModule}&page=detail`),
+          may: newScript !== null,
+          run: () => openSettings(newScript ?? "", page),
         },
       };
       const connected = (entry: Entry): Entry => {

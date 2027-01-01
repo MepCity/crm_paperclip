@@ -149,6 +149,44 @@ describe("connected workflows", () => {
     expect(await connected.list(ctx)).toMatchObject([{ groups: 2, active: true }]);
   });
 
+  it("starts once for a change inside the product lines, and not for the same lines", async () => {
+    const { ctx, connected, publish, records } = await setup();
+    const of = async (module: string, values: RecordInput) => ({
+      module,
+      id: (await records.create(module, values)).id,
+    });
+    const line = {
+      Product_Name: await of("Products", { Product_Name: "Boiler", Unit_Price: 100 }),
+      ...{ Quantity: 1, List_Price: 100, Description: "First" },
+    };
+    const saved = await publish(
+      flow([
+        "Quotes",
+        [
+          trigger({
+            on: "edit",
+            actions: [
+              {
+                ...{ kind: "update_records", module: "Quotes", target: "all", criteria: null },
+                values: [{ field: "Carrier", from: { kind: "value", value: "FedEX" } }],
+              },
+            ],
+          }),
+        ],
+      ]),
+      "Quotes",
+    );
+    const { id } = await of("Quotes", {
+      ...{ Subject: "Quote", Quoted_Items: [line] },
+      Account_Name: await of("Accounts", { Account_Name: "Acme" }),
+    });
+    const before = (await connected.runs(ctx, saved.id)).length;
+    await records.update("Quotes", id, { Quoted_Items: [line] });
+    expect(await connected.runs(ctx, saved.id)).toHaveLength(before);
+    await records.update("Quotes", id, { Quoted_Items: [{ ...line, Description: "Second" }] });
+    expect(await connected.runs(ctx, saved.id)).toHaveLength(before + 1);
+  });
+
   it("makes nothing in a module whose app was removed", async () => {
     const { ctx, connected, publish, deal } = await setup();
     await installTestApps(ctx, "projects");

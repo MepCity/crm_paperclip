@@ -10,6 +10,7 @@ import {
   moduleRecordClonePath,
   moduleRecordEditPath,
 } from "./support/crm-paths";
+import { expectFormSetupControls } from "./support/form-setup";
 import { waitForMotion } from "./support/geometry";
 import { createOrganization } from "./support/org";
 import { expect, test } from "./support/test";
@@ -315,13 +316,16 @@ test("clone saves a new record from the source", async ({ page }) => {
   await expectRecordRoute(page, org.slug);
 });
 
+test("the form's setup controls open the settings of accounts", async ({ page }) => {
+  await openCreate(page);
+  await expectFormSetupControls(page, "Accounts");
+});
+
 test("laterModule controls do not navigate or open dialogs", async ({ page }) => {
   await openCreate(page);
   const url = page.url();
-  // AF-01 and AF-47 (M11), AF-05 (M6) and the footer pair (M11) stay inert.
-  for (const name of ["Edit Page Layout", "Client Script", "Account Image", "Standard View"]) {
-    await page.getByRole("button", { name, exact: true }).click({ force: true });
-  }
+  // AF-05 (M6) stays inert.
+  await page.getByRole("button", { name: "Account Image", exact: true }).click({ force: true });
   await expect(page).toHaveURL(url);
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
@@ -405,11 +409,8 @@ test("title strip row and Account Image placeholder match the reference", async 
   }
 });
 
-test("form footer view controls draw below the fold and stay inert (AF-45, AF-46)", async ({
-  page,
-}) => {
+test("form footer view controls draw below the fold (AF-45, AF-46)", async ({ page }) => {
   await openCreate(page);
-  const url = page.url();
   const footer = page.locator("[data-record-form-inventory-footer]");
   await footer.scrollIntoViewIfNeeded();
   await expect(footer).toBeVisible();
@@ -418,8 +419,4 @@ test("form footer view controls draw below the fold and stay inert (AF-45, AF-46
   const custom = footer.getByRole("button", { name: "Create a custom form page", exact: true });
   await expect(standard).toBeVisible();
   await expect(custom).toBeVisible();
-  for (const control of [standard, custom]) await control.click({ force: true });
-  await expect(page).toHaveURL(url);
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "Create Account" })).toBeVisible();
 });

@@ -5,15 +5,17 @@ import { Icons } from "@/components/ui/icon";
 import { useUiTranslations } from "@/i18n/client-provider";
 import "@/components/parts.css";
 
-/** Contacts form inventory chrome (F-55–F-57, M11): visible, inert until customization ships. */
-export function RecordFormClientScriptTab() {
+/** Writes browser code for this form; without `onPress` the reader has no right to. */
+export function RecordFormClientScriptTab({ onPress }: { onPress?: () => void }) {
   const t = useUiTranslations();
   return (
     <Button
       type="button"
       variant="ghost"
       size="md"
-      laterModule="M11"
+      onPress={onPress}
+      laterModule={onPress ? undefined : "M11"}
+      unavailableReason={t("recordTools.page.noRight")}
       className="record-form-client-script-tab"
       aria-label={t("setup.items.client-script")}
     >
@@ -23,7 +25,14 @@ export function RecordFormClientScriptTab() {
   );
 }
 
-export function RecordFormInventoryFooter({ pinBottom = false }: { pinBottom?: boolean }) {
+export function RecordFormInventoryFooter({
+  pinBottom = false,
+  onCreatePage,
+}: {
+  pinBottom?: boolean;
+  /** Starts a new form design; absent without the right to customize. */
+  onCreatePage?: () => void;
+}) {
   const t = useUiTranslations();
   return (
     <footer
@@ -44,21 +53,28 @@ export function RecordFormInventoryFooter({ pinBottom = false }: { pinBottom?: b
         {t("records.chrome.standardView")}
         <Icons.chevronDown className="record-form-standard-view__icon" aria-hidden />
       </Button>
-      <Button type="button" variant="ghost" size="md" laterModule="M11">
+      <Button
+        type="button"
+        variant="ghost"
+        size="md"
+        onPress={onCreatePage}
+        laterModule={onCreatePage ? undefined : "M11"}
+        unavailableReason={t("recordTools.page.noRight")}
+      >
         {t("records.chrome.customForm")}
       </Button>
     </footer>
   );
 }
 
-export function RecordFormEditPageLayoutLink() {
+export function RecordFormEditPageLayoutLink({ onPress }: { onPress: () => void }) {
   const t = useUiTranslations();
   return (
     <Button
       type="button"
       variant="ghost"
       size="md"
-      laterModule="M11"
+      onPress={onPress}
       className="record-form-edit-page-layout"
     >
       {t("records.actions.editPageLayout")}

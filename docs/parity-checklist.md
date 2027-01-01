@@ -209,12 +209,12 @@ Unavailable storage does not prevent record navigation. No tokens are changed.
 
 | Inventory | Implementation | Verification |
 | --- | --- | --- |
-| F-01–F-04, F-57 | Shared form strip; Edit Page Layout and Client Script tab (M11, inert) | Contacts form e2e; inventory chrome component tests via screen |
+| F-01–F-04, F-57 | Shared form strip; Edit Page Layout and Client Script tab (opens the settings of the module) | Contacts form e2e; inventory chrome component tests via screen |
 | F-05 | Contact Image (M6, inert): silhouette inside the control; title and portrait stay separate | `record-form-screen-contacts-layout.test.tsx`; contacts form e2e |
 | F-06–F-32, F-17.1–F-17.8 | Metadata Standard layout; owner picker, salutation prefix, lookups, date, Twitter `@`, picklists | Module definition and shared form tests; contacts form e2e |
 | F-33–F-34.8 | Mailing and Other address groups; Copy Address; Clear All per group | Dual-address rendering; contacts form e2e |
 | F-54 | Description Information textarea | Shared form section |
-| F-55–F-56 | Form footer view controls (M11, inert) | Inventory footer on Contacts form |
+| F-55–F-56 | Form footer view controls (the custom page opens a new form design; Standard View is M11, inert) | Inventory footer on Contacts form |
 
 Connected To is omitted on create (metadata-enabled but not shown in reference captures). Validation, save destinations, Save and New, unsaved cancel and clone follow interim Leads rules. Account Name (M3) lookup uses the Choose Account record picker (MEP-343, interim rule shared with Accounts); Vendor Name (P2) lookup remains inert; Reporting To uses the Contacts record picker.
 
@@ -319,8 +319,7 @@ landed after the MEP-355 walk and were verified in their own QA.
 
 - **Later-module controls:** drawn in place and do nothing when clicked (board
   decision, MEP-292): tags, email, call icon, campaign, note / attachment /
-  activity cards, Share (M11), Print Preview (M6), Contact Image (M6), Edit Page
-  Layout, Client Script, Vendor lookup.
+  activity cards, Share (M11), Print Preview (M6), Contact Image (M6), Vendor lookup.
 - **Activity badges:** Open / Closed Activities counts and the list activity badge
   appear when activity data arrives in M5.
 - **Deals rows in search:** layer group titles show record ids instead of deal
@@ -391,7 +390,7 @@ detail were walked in MEP-384 (L-43 / D-03 / D-39 cross-check).
 
 | Inventory | Implementation | Verification |
 | --- | --- | --- |
-| AF-01–AF-04, AF-47 | Shared form strip with `Create Account`; Edit Page Layout beside the title and Client Script tab (M11, inert, MEP-394) | `e2e/accounts-form.spec.ts`; inventory chrome tests |
+| AF-01–AF-04, AF-47 | Shared form strip with `Create Account`; Edit Page Layout beside the title and Client Script tab (they open the settings of the module, MEP-394) | `e2e/accounts-form.spec.ts`; inventory chrome tests |
 | AF-05 | Account Image building placeholder above the title (M6, inert; silhouette separate from label, MEP-394) | `profileImageLaterModule` + `profileImageIcon` on the Accounts definition; accounts form e2e |
 | AF-06–AF-24 | Spec eight-row Account Information grid; owner picker, Parent Account lookup, four picklists, currency prefix and passive information icon, numeric and bigint entries; Account Number loads and saves on edit (MEP-389) | Module definition, shared form tests; accounts form e2e |
 | AF-11.1–AF-11.18 | Observed record-picker chrome on the Parent Account dialog | `select-record-dialog.test.tsx`; accounts form e2e |
@@ -399,7 +398,7 @@ detail were walked in MEP-384 (L-43 / D-03 / D-39 cross-check).
 | AF-25–AF-43 | Billing and Shipping address groups; Copy Address; Clear All per group | Dual-address rendering; accounts form e2e |
 | AF-30.1, AF-35.1–AF-35.8 | State list with only `-None-` while Country is unset; country panel search and options | Shared composite input tests |
 | AF-44 | Description Information textarea | Shared form section |
-| AF-45–AF-46 | Form footer view controls (M11, inert) | Inventory footer on the Accounts form. **AF-45 – AF-46: e2e "form footer view controls draw below the fold and stay inert"** |
+| AF-45–AF-46 | Form footer view controls (the custom page opens a new form design; Standard View is M11, inert) | Inventory footer on the Accounts form. **AF-45 – AF-46: e2e "form footer view controls draw below the fold" and "the form's setup controls open the settings of accounts"** |
 
 Connected To is omitted on create (metadata-enabled but absent from the reference form captures).
 Registering Accounts retires the transitional inert state of Account Name references: the Contacts
@@ -557,7 +556,7 @@ Next Action summary (DD-69) omitted until Activities (M5). Related-card interior
 
 | Inventory | Implementation | Verification |
 | --- | --- | --- |
-| DF-01 | Edit Page Layout beside the form title (M11, inert) | shared form chrome, `e2e/deals-form.spec.ts` |
+| DF-01 | Edit Page Layout beside the form title (opens the settings of the module) | shared form chrome, `e2e/deals-form.spec.ts` |
 | DF-02–DF-04 | Cancel, Save and New, Save in the title strip's right group | `e2e/deals-form.spec.ts` |
 | DF-05, DF-06 | Deal Owner field on the session owner, with the Select User dialog behind its lookup icon | `e2e/deals-form.spec.ts`, `select-user-dialog.spec.ts` |
 | DF-07 | Deal Name input with its required marker | `e2e/deals-form.spec.ts` |
@@ -571,8 +570,8 @@ Next Action summary (DD-69) omitted until Activities (M5). Related-card interior
 | DF-21, DF-21.1, DF-21.2 | Expected Revenue read-only with its own currency prefix and lock; never computed in the form | `e2e/deals-form.spec.ts` |
 | DF-23, DF-24 | Campaign Source entry and lookup icon drawn in place, inert (M7 `laterModule`) | `e2e/deals-form.spec.ts`, `field-input.test.tsx` |
 | DF-25, DF-29 | Description multiline editor with its lower-right resize grip | `e2e/deals-form.spec.ts` |
-| DF-26, DF-27 | Form footer: Create Form Views label with Standard View and Create a custom form page (M11, inert) | `e2e/deals-form.spec.ts` |
-| DF-28 | Client Script tab on the page's right edge (M11, inert) | `e2e/deals-form.spec.ts` |
+| DF-26, DF-27 | Form footer: Create Form Views label with Standard View and Create a custom form page (the custom page opens a new form design; Standard View is M11, inert) | `e2e/deals-form.spec.ts` |
+| DF-28 | Client Script tab on the page's right edge (opens the settings of the module) | `e2e/deals-form.spec.ts` |
 | — | Create-route query-parameter prefill (Stage, Account_Name, Contact_Name and any other create-visible field) | `create-prefill-params.test.ts`, `e2e/deals-form.spec.ts` |
 | — | Edit on a lost stage paints Reason For Loss under Stage; other stages and create leave it out | `deals-form-rules.test.ts`, `form-model.test.ts`, `e2e/deals-form.spec.ts` |
 | — | Deals registered in the module registry: nav rail, Create Records row, module search result and all six routes | `registry.test.ts`, `shell.test.tsx`, `create-records.test.tsx`, `global-search.test.tsx`, `e2e/shell.spec.ts` |
@@ -583,7 +582,7 @@ the Accounts form; the whole Edit Deal form; the Choose Contact picker's
 configuration; Probability's 0–100 range; a stage prefilled through a query
 parameter refilling Probability.
 
-Known gaps: DF-01, DF-26, DF-27 and DF-28 belong to customization (M11) and
+Known gaps: DF-26 belongs to customization (M11) and
 DF-23 and DF-24 to Campaigns (M7) — drawn in place, inert. The Amount information
 icon is drawn without a handler because the capture never opened it. Expected
 Revenue stays empty after a save: the write service produces no value for it, and
@@ -1111,7 +1110,7 @@ form keeps that footer at the bottom edge of the form viewport.
 
 | Inventory | Implementation | Verification |
 | --- | --- | --- |
-| CF-01 | Edit Page Layout beside the form title (M11, inert) | `campaigns-form.spec.ts` |
+| CF-01 | Edit Page Layout beside the form title (opens the settings of the module) | `campaigns-form.spec.ts` |
 | CF-02–CF-04 | Cancel, Save and New, Save in the title strip's right group | `campaigns-form.spec.ts` |
 | CF-05, CF-06 | Campaign Owner field on the session owner and in initial focus, with the Select User dialog behind its lookup icon | `campaigns-form.spec.ts` |
 | CF-07 | Campaign Name input with its required marker | `campaigns-form.spec.ts` |
@@ -1125,8 +1124,8 @@ form keeps that footer at the bottom edge of the form viewport.
 | CF-17, CF-17.1, CF-18 | Budgeted Cost with home-currency prefix and information icon | `campaigns-form.spec.ts`, `campaigns-form-rules.test.ts` |
 | CF-19 | Expected Response integer entry | `campaigns-form.spec.ts` |
 | CF-20, CF-21 | Description multiline editor with its lower-right resize grip | `campaigns-form.spec.ts` |
-| CF-22, CF-23 | Form footer: Create Form Views label with Standard View and Create a custom form page (M11, inert) | `campaigns-form.spec.ts` |
-| CF-24 | Client Script tab on the page's right edge (M11, inert) | `campaigns-form.spec.ts` |
+| CF-22, CF-23 | Form footer: Create Form Views label with Standard View and Create a custom form page (the custom page opens a new form design; Standard View is M11, inert) | `campaigns-form.spec.ts` |
+| CF-24 | Client Script tab on the page's right edge (opens the settings of the module) | `campaigns-form.spec.ts` |
 | — | Parent Campaign omitted from the form layout | `campaigns-form.spec.ts`, `campaigns-form-rules.test.ts` |
 
 Provisional rules (behaviour not observed in reference):
@@ -1135,7 +1134,7 @@ Provisional rules (behaviour not observed in reference):
 - No ordering constraint between Start Date and End Date.
 - Currency and integer field validation follows shared field behaviour.
 
-Later-module controls: CF-01, CF-22, CF-23, CF-24 (M11 `laterModule`).
+Later-module controls: CF-22 (M11 `laterModule`).
 
 ### Campaigns record detail
 
@@ -1339,7 +1338,7 @@ Implemented; QA pending (MEP-896).
 
 | Inventory | Implementation | Verification |
 | --- | --- | --- |
-| SF-01 | Edit Page Layout beside the form title (M11, inert) | `solutions-form.spec.ts` |
+| SF-01 | Edit Page Layout beside the form title (opens the settings of the module) | `solutions-form.spec.ts` |
 | SF-02–SF-04 | Cancel, Save and New, Save in the title strip's right group | `solutions-form.spec.ts` |
 | SF-05, SF-06 | Solution Number locked input with lock icon badge; empty on create, populated and preserved on edit | `solutions-form.spec.ts`, `solutions-form-rules.test.ts`, `field-input.test.tsx` |
 | SF-07 | Solution Title input with its required marker | `solutions-form.spec.ts`, `solutions-form-rules.test.ts` |
@@ -1348,8 +1347,8 @@ Implemented; QA pending (MEP-896).
 | SF-11, SF-12 | Product Name lookup input and button (P2 `laterModule`, inert) | `solutions-form.spec.ts`, `solutions-form-rules.test.ts` |
 | SF-13, SF-15 | Question multiline input with required marker and resize grip | `solutions-form.spec.ts`, `solutions-form-rules.test.ts` |
 | SF-14, SF-16 | Answer multiline input with required marker and resize grip | `solutions-form.spec.ts`, `solutions-form-rules.test.ts` |
-| SF-17, SF-18 | Form footer: Create Form Views label with Standard View and Create a custom form page (M11, inert) | `solutions-form.spec.ts` |
-| SF-19 | Client Script tab on the page's right edge (M11, inert) | `solutions-form.spec.ts` |
+| SF-17, SF-18 | Form footer: Create Form Views label with Standard View and Create a custom form page (the custom page opens a new form design; Standard View is M11, inert) | `solutions-form.spec.ts` |
+| SF-19 | Client Script tab on the page's right edge (opens the settings of the module) | `solutions-form.spec.ts` |
 | — | Published checkbox, Comments, No. of comments, Tag, Connected To, and system audit fields omitted from form layout; Add Comment is on the edit form only | `solutions-form.spec.ts`, `solutions-form-rules.test.ts` |
 
 Provisional rules (behaviour not observed in reference):
@@ -1357,7 +1356,7 @@ Provisional rules (behaviour not observed in reference):
 - Required field error copy and post-save navigation follow Accounts behaviour.
 - Solution Number is generated by fixture service autonumber and stays read-only across create and edit.
 
-Later-module controls: SF-01, SF-17, SF-18, SF-19 (M11 `laterModule`); SF-11, SF-12 (P2 `laterModule`).
+Later-module controls: SF-17 (M11 `laterModule`); SF-11, SF-12 (P2 `laterModule`).
 
 QA 2/2: SF-01–SF-19 and SF-08.1–SF-08.3 passed the functional walk, including
 required-field errors, locked Solution Number, Status options, Save, Save and
@@ -1385,12 +1384,12 @@ picklist and lookup captures. Edit reuses Create by provisional rule.
 
 | Inventory | Closing QA result | Verification |
 | --- | --- | --- |
-| KF-01–KF-04 | Passed: heading actions; Save, Save and New and Cancel work; M11 Edit Page Layout is inert | Browser walkthrough; `cases-form.spec.ts` |
+| KF-01–KF-04 | Passed: heading actions; Save, Save and New and Cancel work; Edit Page Layout opens the layouts of cases | Browser walkthrough; `cases-form.spec.ts` |
 | KF-05–KF-08 | Passed: Case Number blank and locked on Create, filled and locked on Edit; P2 Product controls inert and picker omitted | Browser walkthrough; `cases-form.spec.ts` |
 | KF-09–KF-19 | Passed: fields in captured left/right order; Contact, Account and Deal lookups available | Browser walkthrough; `cases-form.spec.ts` |
 | KF-20–KF-22 and choices | Passed: Status, Origin and Priority choices in captured order except provisional leading `-None-` in Status | Browser walkthrough; `cases-form.spec.ts` |
 | KF-23–KF-28, KF-31, KF-33–KF-34 | Passed: required Subject error, Case Origin error, multiline fields and Solution text field | Browser walkthrough; `cases-form.spec.ts` |
-| KF-29–KF-30, KF-32 | Passed as inert M11 controls; lower footer and Client Script tab visible | Browser walkthrough; `cases-form.spec.ts` |
+| KF-29–KF-30, KF-32 | Passed: lower footer and Client Script tab visible; the custom page and the script open their settings, Standard View is inert (M11) | Browser walkthrough; `cases-form.spec.ts` |
 
 Email remains optional when Case Origin is Email by provisional rule. The
 Create form's two-column layout and lower section visually match the captures
