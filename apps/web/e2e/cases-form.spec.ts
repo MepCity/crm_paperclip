@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import { CASES_FORM_INFORMATION_COLUMNS } from "../src/modules/cases/cases-form-rules";
 import { signUpNewUser } from "./support/auth";
 import { moduleCreatePath, moduleListDefaultPath, moduleRecordEditPath } from "./support/crm-paths";
+import { expectFormSetupControls } from "./support/form-setup";
 import { createOrganization } from "./support/org";
 import { expect, test } from "./support/test";
 
@@ -140,9 +141,10 @@ test("edit shows the locked Case Number and saves", async ({ page }) => {
   await expect(page).toHaveURL(new RegExp(`/tab/Cases/${id}$`), { timeout: 60_000 });
 });
 
-test("footer is right aligned and laterModule controls stay inert", async ({ page }) => {
+test("footer is right aligned and the setup controls open the settings of cases", async ({
+  page,
+}) => {
   await openCreate(page);
-  const url = page.url();
   const card = page.locator("[data-record-form-card]");
   const footer = page.locator("[data-record-form-inventory-footer]");
   await footer.scrollIntoViewIfNeeded();
@@ -154,16 +156,5 @@ test("footer is right aligned and laterModule controls stay inert", async ({ pag
   }
   expect(footerLabelBounds.x).toBeGreaterThan(cardBounds.x + cardBounds.width / 2);
   expect(footerBounds.x + footerBounds.width).toBeLessThanOrEqual(cardBounds.x + cardBounds.width);
-  for (const name of [
-    "Edit Page Layout",
-    "Client Script",
-    "Standard View",
-    "Create a custom form page",
-  ]) {
-    const control = page.getByRole("button", { name, exact: true });
-    await expect(control).toBeVisible();
-    await control.click({ force: true });
-  }
-  await expect(page).toHaveURL(url);
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expectFormSetupControls(page, "Cases");
 });

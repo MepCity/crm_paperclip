@@ -10,6 +10,7 @@ import {
   moduleRecordClonePath,
   moduleRecordEditPath,
 } from "./support/crm-paths";
+import { expectFormSetupControls } from "./support/form-setup";
 import { waitForMotion } from "./support/geometry";
 import { createOrganization } from "./support/org";
 import { expect, test } from "./support/test";
@@ -221,11 +222,14 @@ test("clone saves a new record from the source", async ({ page }) => {
   await expect(page.locator("[data-record-header]")).toContainText("Clone Saved");
 });
 
+test("the form's setup controls open the settings of contacts", async ({ page }) => {
+  await openCreate(page);
+  await expectFormSetupControls(page, "Contacts");
+});
+
 test("laterModule controls do not navigate or open dialogs", async ({ page }) => {
   const { org } = await openCreate(page);
   const url = page.url();
-  await page.getByRole("button", { name: "Edit Page Layout", exact: true }).click({ force: true });
-  await expect(page).toHaveURL(url);
   // The Vendor Name lookup opens its window over the form and leaves the form where it was.
   await page.getByRole("button", { name: "Open Vendor Name lookup", exact: true }).click();
   const dialog = page.getByRole("dialog");

@@ -18,6 +18,7 @@ import type { WizardButton } from "@crm/core/wizards/model";
 import dynamic from "next/dynamic";
 import { type ComponentType, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useRecordConflict } from "@/components/records/conflict/use-record-conflict";
+import { useModuleSetup } from "@/components/records/detail/setup/use-module-setup";
 import { useValidationTexts } from "@/components/records/form/use-validation-texts";
 import { useRecordLock } from "@/components/records/locking/record-lock";
 import { RecordNotFoundMessage } from "@/components/shell/not-found-message";
@@ -51,6 +52,7 @@ import {
 import { useDependentFields } from "@/lib/records/dependent-fields";
 import { activeCurrencies, recordCurrencySymbol } from "@/lib/records/record-format";
 import { recordLayoutState, ruleMessages } from "@/lib/records/record-rules";
+import { rememberSettingsReturn } from "@/lib/settings-return";
 import { useRecordApproval } from "@/modules/approvals/record-approval-notice";
 import { useRecordBlueprint } from "@/modules/blueprints/record-blueprint";
 import { type FormCanvasField, formPlacement } from "@/modules/canvas/form/placement";
@@ -348,6 +350,7 @@ function LoadedRecordForm({
   );
   const mode: FormMode = intent === "edit" ? "edit" : "create";
   const orgSlug = useOptionalOrgSlug();
+  const setup = useModuleSetup(orgSlug ?? "", config.module);
   const editedId = intent === "edit" ? sourceRecord?.id : undefined;
   const blueprint = useRecordBlueprint(orgSlug, config.module, editedId);
   // Buttons in wizards are a place of their own, which this CRM does not offer.
@@ -1055,14 +1058,32 @@ function LoadedRecordForm({
     void leaveGuard.release().then(() => config.navigate(path));
   }
 
-  function requestCancel(path = config.paths.cancel) {
+  /** Goes to another page, after the question when there are changes to lose. */
+  function requestLeave(leave: () => void) {
     if (!isDirty()) {
-      leaveTo(path);
+      leave();
       return;
     }
     leaving.current = false;
-    setLeaveRequest({ leave: () => leaveTo(path), stay: () => {} });
+    setLeaveRequest({ leave, stay: () => {} });
   }
+  const requestCancel = (path = config.paths.cancel) => requestLeave(() => leaveTo(path));
+
+  /** Opens a settings page that leads back to this form; undefined when there is none to open. */
+  const toSettings = (path: string | null) =>
+    orgSlug && path
+      ? () => {
+          if (saving) return;
+          requestLeave(() => {
+            rememberSettingsReturn(orgSlug, {
+              name: title,
+              href: `${window.location.pathname}${window.location.search}`,
+            });
+            leaveTo(path);
+          });
+        }
+      : undefined;
+  const editLayout = toSettings(setup.layouts);
 
   async function refreshFields() {
     if (refreshingSchema) return;
@@ -1896,7 +1917,7 @@ function LoadedRecordForm({
   return (
     <div ref={rootRef}>
       {config.inventoryChrome && config.variant !== "activity" ? (
-        <RecordFormClientScriptTab />
+        <RecordFormClientScriptTab onPress={toSettings(setup.newScript(intent))} />
       ) : null}
       <RecordFormShell
         variant={config.variant}
@@ -1927,7 +1948,9 @@ function LoadedRecordForm({
         }
         titleAccessory={
           <>
-            {config.inventoryChrome ? <RecordFormEditPageLayoutLink /> : null}
+            {config.inventoryChrome && editLayout ? (
+              <RecordFormEditPageLayoutLink onPress={editLayout} />
+            ) : null}
             <WizardChoice
               use={config.wizards}
               disabled={saving}
@@ -2263,7 +2286,10 @@ function LoadedRecordForm({
           );
         })}
         {config.inventoryChrome && config.variant !== "activity" && !wizard ? (
-          <RecordFormInventoryFooter pinBottom={config.inventoryFooterPinned} />
+          <RecordFormInventoryFooter
+            pinBottom={config.inventoryFooterPinned}
+            onCreatePage={toSettings(setup.newDesign("form"))}
+          />
         ) : null}
       </RecordFormShell>
       {conflict.dialog}

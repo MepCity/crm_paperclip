@@ -1,3 +1,4 @@
+import type { ClientPermissions } from "@crm/core/access";
 import { CustomizationService } from "@crm/core/customization";
 import { addTestFields, fieldBase } from "@crm/core/customization/test-fields";
 import {
@@ -15,6 +16,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { LanguageProvider } from "@/i18n/client-provider";
+import { PermissionsProvider } from "@/lib/access";
 import { createClientRecordService } from "@/lib/api/client/client-record-service";
 import { ApiProvider } from "@/lib/api/client/provider";
 import { errorLocalizer } from "@/lib/api/error-language";
@@ -47,6 +49,7 @@ function harness(
     /** The metadata picklists are empty for country/state until the database adapter lands. */
     picklists?: Readonly<Record<string, readonly string[]>>;
   } = {},
+  permissions: ClientPermissions | null = null,
 ) {
   const ctx = {
     orgId: `form-screen-${++counter}`,
@@ -94,14 +97,16 @@ function harness(
   if (record) vi.spyOn(service, "get").mockResolvedValue(record);
   const mode = formMode ?? (record ? "edit" : "create");
   render(
-    <ApiProvider orgSlug={ctx.orgSlug} service={service}>
-      <RecordFormScreen
-        config={config}
-        currentUserId={ctx.userId}
-        recordId={mode === "edit" ? record?.id : undefined}
-        cloneSourceId={mode === "clone" ? record?.id : undefined}
-      />
-    </ApiProvider>,
+    <PermissionsProvider permissions={permissions}>
+      <ApiProvider orgSlug={ctx.orgSlug} service={service}>
+        <RecordFormScreen
+          config={config}
+          currentUserId={ctx.userId}
+          recordId={mode === "edit" ? record?.id : undefined}
+          cloneSourceId={mode === "clone" ? record?.id : undefined}
+        />
+      </ApiProvider>
+    </PermissionsProvider>,
   );
   return { service, fixture, navigate };
 }
@@ -977,6 +982,48 @@ test("default variant retains inventory chrome and the enclosing card", async ()
   expect(screen.getByRole("form", { name: "Create Lead" }).parentElement?.className).toBe(
     "record-form-card",
   );
+});
+
+test.each([
+  ["Edit Page Layout", "modules/Leads/layouts?edit=1"],
+  ["Client Script", "client-script?create=1&module=Leads&page=create"],
+  ["Create a custom form page", "canvas/new?kind=form&module=Leads"],
+])("%s opens its settings page, which leads back to the form", async (name, path) => {
+  const { navigate } = harness(undefined, { inventoryChrome: true });
+  await ready();
+  await userEvent.click(screen.getByRole("button", { name }));
+  await waitFor(() => expect(navigate).toHaveBeenCalledWith(`/crm/form-screen/settings/${path}`));
+});
+
+test("a settings page opens over unsaved changes only after the question", async () => {
+  const { navigate } = harness(undefined, { inventoryChrome: true });
+  await ready();
+  const user = userEvent.setup();
+  await user.type(screen.getByRole("textbox", { name: "Last Name" }), "Ada");
+  await user.click(screen.getByRole("button", { name: "Edit Page Layout" }));
+  await user.click(await screen.findByRole("button", { name: "Stay Here" }));
+  expect(navigate).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button", { name: "Edit Page Layout" }));
+  await user.click(await screen.findByRole("button", { name: "Yes, Leave Page" }));
+  await waitFor(() =>
+    expect(navigate).toHaveBeenCalledWith("/crm/form-screen/settings/modules/Leads/layouts?edit=1"),
+  );
+});
+
+test("the setup controls follow the rights of the profile", async () => {
+  const { navigate } = harness(undefined, { inventoryChrome: true }, {
+    profile: { kind: "standard" },
+    admin: { moduleCustomization: false },
+    modules: {},
+  } as unknown as ClientPermissions);
+  await ready();
+  expect(screen.queryByRole("button", { name: "Edit Page Layout" })).toBeNull();
+  for (const name of ["Client Script", "Create a custom form page"]) {
+    const control = screen.getByRole("button", { name });
+    expect(control.dataset.laterModule).toBe("M11");
+    await userEvent.click(control);
+  }
+  expect(navigate).not.toHaveBeenCalled();
 });
 
 test("changing the label-side Who type clears the value and retargets the lookup", async () => {

@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import { SOLUTIONS_FORM_INFORMATION_COLUMNS } from "../src/modules/solutions/solutions-form-rules";
 import { signUpNewUser } from "./support/auth";
 import { moduleCreatePath, moduleListDefaultPath, moduleRecordEditPath } from "./support/crm-paths";
+import { expectFormSetupControls } from "./support/form-setup";
 import { resizeNavigationRailToMaximum } from "./support/navigation-rail";
 import { createOrganization } from "./support/org";
 import { expect, test } from "./support/test";
@@ -260,33 +261,10 @@ test("edit loads saved record values and updates on Save (Solution_Number visibl
   await expectRecordRoute(page, org.slug);
 });
 
-test("laterModule controls do not navigate or open dialogs (SF-01, SF-17, SF-18, SF-19)", async ({
-  page,
-}) => {
+test("the form's setup controls open the settings of solutions", async ({ page }) => {
   await openCreate(page);
-  const url = page.url();
-
-  // SF-01 Edit Page Layout (M11)
-  await page.getByRole("button", { name: "Edit Page Layout", exact: true }).click({ force: true });
-  await expect(page).toHaveURL(url);
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-
-  // SF-19 Client Script (M11)
-  await page.getByRole("button", { name: "Client Script", exact: true }).click({ force: true });
-  await expect(page).toHaveURL(url);
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-
-  // SF-17 / SF-18 Footer controls (M11)
-  const footer = page.locator("[data-record-form-inventory-footer]");
-  await footer.scrollIntoViewIfNeeded();
-  await expect(footer).toBeVisible();
-  await expect(footer.getByText("Create Form Views :")).toBeVisible();
-  const standard = footer.getByRole("button", { name: "Standard View", exact: true });
-  const custom = footer.getByRole("button", { name: "Create a custom form page", exact: true });
-  await standard.click({ force: true });
-  await custom.click({ force: true });
-  await expect(page).toHaveURL(url);
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByText("Create Form Views :")).toBeVisible();
+  await expectFormSetupControls(page, "Solutions");
 });
 
 test("create form layout matches the measured reference geometry at 1470×835", async ({ page }) => {
