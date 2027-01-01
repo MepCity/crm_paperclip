@@ -188,6 +188,7 @@ export function describeTransferStoreContract(
       await store.addImport(org, job, at(60));
       await store.prepareImport(org, { ...job, status: "completed", undoable: true }, ["a", "b"]);
       await store.completeImport(org, job.id);
+      expect(await store.createdIds(org, job.id)).toEqual(["a", "b"]);
       expect(await store.claimUndo(org, job.id, at(1), at(61))).toEqual(["a", "b"]);
       expect(await store.claimUndo(org, job.id, at(2), at(62))).toBeNull();
       expect((await store.import(org, job.id, query(2)))?.job.undoable).toBe(false);
@@ -203,6 +204,7 @@ export function describeTransferStoreContract(
       });
       await store.completeImport(org, job.id);
       expect(await store.claimUndo(org, job.id, at(200), at(260))).toBeNull();
+      expect(await store.createdIds(org, job.id)).toBeNull();
     });
 
     it("lists the newest first, for one person or for all, and drops what is over", async () => {

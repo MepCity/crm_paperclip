@@ -135,8 +135,9 @@ export function ImportHistoryScreen({ tab }: { tab?: ImportTab }) {
       importHref={(module) => moduleImportPath(orgSlug, module)}
       canUndo={(job: ImportJob) => job.status !== "undone"}
       loadRefused={(job) => client.refusedRows(job.id)}
-      onUndo={async (job) => {
-        await client.undoImport(job.id);
+      loadUndo={(job) => client.previewUndo(job.id)}
+      onUndo={async (job, confirmed) => {
+        await client.undoImport(job.id, confirmed);
         await queryClient.invalidateQueries({ queryKey: apiKeys.imports(orgSlug) });
         await queryClient.invalidateQueries({ queryKey: apiKeys.root(orgSlug) });
       }}

@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { childRecordLevel, levelAllows, maxLevel } from "../../access/evaluate";
 import type { TeamChildAction } from "../../access/team-model";
 import type { AccessLevel, AccessSnapshot } from "../../access/types";
@@ -1023,6 +1023,7 @@ export type FixtureRecordService = RecordService &
       | "decideRegistration"
       | "conversionTargets"
       | "previewDelete"
+      | "previewImportUndo"
       | "priceBooksOf"
       | "previewLines"
       | "guidedFlows"
@@ -1143,6 +1144,7 @@ const FIXTURE_SERVICE_SHAPE = {
   massUpdate: "call",
   changeOwner: "call",
   previewDelete: "call",
+  previewImportUndo: "call",
   canImportLock: "call",
   canImportHistory: "call",
   writeImportedHistory: "call",
@@ -3170,10 +3172,13 @@ export function createFixtureRecordService(
    * whole delete before anything changes (MEP-1518). Notes, files and other rows of a record
    * follow the record itself.
    */
-  const assertCascadeDeletable = async (trees: readonly (readonly CascadeRow[])[]) => {
+  const assertCascadeDeletable = async (
+    trees: readonly (readonly CascadeRow[])[],
+    oneByOne = false,
+  ) => {
     const related = rowsByModule(trees.map((tree) => tree.slice(1)));
-    let total = 0;
-    for (const rows of related.values()) total += rows.length;
+    const sizes = trees.map((tree) => tree.length - 1);
+    const total = sizes.reduce((sum, size) => (oneByOne ? Math.max(sum, size) : sum + size), 0);
     if (total > CASCADE_LIMIT)
       throw new ValidationError(
         {
@@ -3229,11 +3234,27 @@ export function createFixtureRecordService(
     ids: readonly string[],
     trees: readonly (readonly CascadeRow[])[],
     importJobId?: string,
+    /** Each record is deleted on its own, so the limit holds for each. */
+    oneByOne = false,
   ) => {
     for (const id of ids)
       assertWritable(module, recordFor(module, id), "delete", undefined, importJobId);
     await assertUnlocked(module, ids, "delete");
-    await assertCascadeDeletable(trees);
+    await assertCascadeDeletable(trees, oneByOne);
+  };
+  /** Why a delete would be refused, in the words of the refusal. */
+  const refusalOf = async (check: () => Promise<void>): Promise<ErrorText | undefined> => {
+    try {
+      await check();
+      return undefined;
+    } catch (error) {
+      if (!isAppError(error)) throw error;
+      const [reason] = error instanceof ValidationError ? (error.fieldErrorTexts?.ids ?? []) : [];
+      return (
+        reason ??
+        errorText(error.messageKey ?? "forbidden", error.message, { ...error.messageValues })
+      );
+    }
   };
   /** The profile's own gate, which a route asks for the action it was called for. */
   const assertCan = async (module: string, action: "create" | "delete") => {
@@ -7806,6 +7827,54 @@ export function createFixtureRecordService(
         if (manifests) state.deletions = manifests;
       });
     },
+    async previewImportUndo(module, job, ids) {
+      assertWebformCanRead();
+      moduleExists(module);
+      const history = isPicklistHistoryModule(module);
+      if (history) await historyImportAccess(module);
+      const acc = await accessFor();
+      const store = moduleStore(module);
+      const own = new Set(ids);
+      const roots = [...own].flatMap((id) => {
+        const row = store.records.get(id) ?? (history ? store.deletedRecords?.get(id) : undefined);
+        const counts =
+          row && (history ? row.fields.$historyImport === job : acc?.visible(module, row.fields));
+        return row && (counts ?? true) ? [row] : [];
+      });
+      // One pass for all: each record is in one tree, those of the import are nobody's company.
+      const trees = (
+        history ? [] : cascadeTrees(state.modules, module, roots, picklistRelations)
+      ).map(([root, ...rows]) => [
+        root as CascadeRow,
+        ...rows.filter((row) => row.module !== module || !own.has(row.record.id)),
+      ]);
+      const related: { module: string; count: number }[] = [];
+      const set = roots.map(({ id }) => `${module}:${id}`);
+      let hidden = false;
+      for (const [name, rows] of rowsByModule(trees.map((tree) => tree.slice(1)))) {
+        // The stage and field histories are written by the service and belong to their record.
+        if (isPicklistHistoryModule(name)) continue;
+        set.push(...rows.map(({ id }) => `${name}:${id}`));
+        const count = rows.filter(({ fields }) => !acc || acc.visible(name, fields)).length;
+        if (count) related.push({ module: name, count });
+        if (count < rows.length) hidden = true;
+      }
+      const refusal = history
+        ? undefined
+        : await refusalOf(async () => {
+            const targets = roots.map(({ id }) => id);
+            await assertRecordLevel(module, targets, "delete");
+            await assertDeletable(module, targets, trees, job, true);
+          });
+      return {
+        ...{ imported: roots.length, related },
+        ...(hidden ? { hidden } : {}),
+        ...(refusal ? { refusal } : {}),
+        fingerprint: createHash("sha256")
+          .update(JSON.stringify([job, set.sort()]))
+          .digest("hex"),
+      };
+    },
     async previewDelete(module, ids) {
       assertWebformCanRead();
       moduleExists(module);
@@ -7820,16 +7889,7 @@ export function createFixtureRecordService(
       );
       const related = rowsByModule(trees.map((tree) => tree.slice(1)));
       const acc = await accessFor();
-      let refusal: ErrorText | undefined;
-      try {
-        await assertDeletable(module, targets, trees);
-      } catch (error) {
-        if (!isAppError(error)) throw error;
-        const [reason] = error instanceof ValidationError ? (error.fieldErrorTexts?.ids ?? []) : [];
-        refusal =
-          reason ??
-          errorText(error.messageKey ?? "forbidden", error.message, { ...error.messageValues });
-      }
+      const refusal = await refusalOf(() => assertDeletable(module, targets, trees));
       return {
         related: [...related]
           .filter(([name]) => cascadeName(name) !== null)

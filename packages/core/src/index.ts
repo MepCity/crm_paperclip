@@ -137,6 +137,7 @@ export type {
   ImportPreview,
   ImportRowResult,
   ImportSettings,
+  ImportUndoEffect,
   RefusedRows,
   RowOutcome,
   TransferAction,

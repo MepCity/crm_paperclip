@@ -1,6 +1,7 @@
 import type { FormatOptions } from "../format";
 import type {
   FieldDefinition,
+  ImportUndoEffect,
   PicklistOption,
   RecordInput,
   RecordService,
@@ -231,6 +232,8 @@ export interface ExportJob {
   file: ExportFileState;
   fileName: string;
 }
+export type { ImportUndoEffect };
+
 export interface TransferService {
   previewImport(
     ctx: OrgContext,
@@ -255,7 +258,13 @@ export interface TransferService {
   getImport(ctx: OrgContext, id: string): Promise<ImportJob>;
   /** The skipped and failed rows with their values, for whoever sees the import. */
   refusedRows(ctx: OrgContext, id: string): Promise<RefusedRows>;
-  undoImport(ctx: OrgContext, id: string): Promise<ImportJob>;
+  /** What an undo would delete now, records that were not in the file included. */
+  previewUndo(ctx: OrgContext, id: string): Promise<ImportUndoEffect>;
+  /**
+   * `confirmed` is the fingerprint of the effect the person agreed to. Without it only records of
+   * the import may go; with it exactly that set. Otherwise nothing is deleted (`undo_unconfirmed`).
+   */
+  undoImport(ctx: OrgContext, id: string, confirmed?: string): Promise<ImportJob>;
   runExport(ctx: OrgContext, request: ExportRequest): Promise<ExportJob>;
   listExports(ctx: OrgContext): Promise<ExportJob[]>;
   downloadExport(

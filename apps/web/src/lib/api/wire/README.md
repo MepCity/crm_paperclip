@@ -276,7 +276,8 @@ not imitated. Operations live in `wire/transfer.ts` (`transferOperations`).
 | Sample CSV | `GET /crm/v2.2/{module}/actions/import_sample` | CSV download |
 | Import history | `GET /crm/v9/settings/imports` | list of `ImportJob` |
 | Import detail | `GET /crm/v9/settings/imports/{importId}` | `ImportJob` |
-| Undo import | `POST /crm/v9/settings/imports/{importId}/actions/undo` | `ImportJob` |
+| What an undo would delete | `GET /crm/v9/settings/imports/{importId}/actions/undo` | `ImportUndoEffect` |
+| Undo import; `confirmed` is the `fingerprint` of the effect, needed when other records go too | `POST /crm/v9/settings/imports/{importId}/actions/undo` | `ImportJob` |
 | Export history | `GET /crm/v9/settings/exports` | list of `ExportJob` |
 | Export download | `GET /crm/v9/settings/exports/{exportId}/download` | CSV download |
 

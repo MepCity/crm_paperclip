@@ -42,6 +42,7 @@ export type ErrorCode =
   | "export_too_large"
   | "field_not_allowed"
   | "not_undoable"
+  | "undo_unconfirmed"
   | "mail_not_connected"
   | "sender_choice_disabled"
   | "default_sender_unavailable"

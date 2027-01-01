@@ -36,6 +36,7 @@ function service(over: Record<string, unknown> = {}) {
     sampleCsv: vi.fn(async () => ({ fileName: "s.csv", body: "a,b" })),
     listImports: vi.fn(async () => ["i"]),
     getImport: vi.fn(async () => "imp"),
+    previewUndo: vi.fn(async () => "effect"),
     undoImport: vi.fn(async () => "undone"),
     refusedRows: vi.fn(async () => ({ headers: ["Ad"], rows: [] })),
     sampleXlsx: vi.fn(async () => ({ fileName: "s.xlsx", body: Uint8Array.of(80, 75) })),
@@ -181,6 +182,16 @@ describe("module and id params", () => {
     expect(svc.getImport).toHaveBeenCalledWith(ctx, "7");
     await transferOperations.undoImport.run(svc, input({ params: { importId: "7" } }));
     expect(svc.undoImport).toHaveBeenCalledWith(ctx, "7");
+    const params = { importId: "7" };
+    expect(await transferOperations.previewUndo.run(svc, input({ params }))).toBe("effect");
+    const undo = (confirmed: unknown) =>
+      transferOperations.undoImport.run(
+        svc,
+        input({ params, body: JSON.stringify({ confirmed }) }),
+      );
+    await undo("abc");
+    expect(svc.undoImport).toHaveBeenLastCalledWith(ctx, "7", "abc");
+    expect(await fieldErrors(() => undo(7))).toEqual({ confirmed: ["Invalid value."] });
   });
 });
 

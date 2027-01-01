@@ -997,7 +997,7 @@ layout is not asked for while every module has one, and follow-up tasks of an as
 do not exist (decision 9); there is no criteria builder: scope is a custom view.
 Interim rules: Retry in Export History reopens the export dialog with the same module, view or
 selection and fields; an export starts from that page as well, after choosing a module; Undo is offered for every job that
-is not already undone and the server re-checks the delete permission; selection export is
+is not already undone and the server re-checks the delete permission; its confirmation counts the other records that would go with the imported ones; selection export is
 disabled above 500 rows with the limit written in the menu label.
 
 ### Module 6 real-data fixes (CSV exports of the reference CRM)

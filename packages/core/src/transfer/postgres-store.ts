@@ -223,6 +223,14 @@ export function createPostgresTransferStore(): TransferStore {
             (SELECT jsonb_array_elements_text(${JSON.stringify(modules)}::jsonb))`),
       );
     },
+    async createdIds(org, id) {
+      const { rows } = await db(org, (tx) =>
+        tx.execute(sql`
+          SELECT created_ids FROM transfer_imports
+          WHERE organization_id = ${org.orgId} AND id = ${id} AND settled AND undoable`),
+      );
+      return rows[0] ? (rows[0].created_ids as string[]) : null;
+    },
     async claimUndo(org, id, now, until) {
       const { rows } = await db(org, (tx) =>
         tx.execute(sql`

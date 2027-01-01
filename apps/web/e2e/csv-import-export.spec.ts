@@ -5,7 +5,7 @@ import { moduleListDefaultPath } from "./support/crm-paths";
 import { waitForEntryMotion } from "./support/geometry";
 import { money } from "./support/line-items";
 import { createOrganization } from "./support/org";
-import { expect, test } from "./support/test";
+import { expect, ignoreFailedResponses, test } from "./support/test";
 
 const origin = (page: Page) => new URL(page.url()).origin;
 
@@ -82,7 +82,7 @@ test.describe("CSV import and export", () => {
     await expect(rail).toHaveClass(/shell-rail-expanded/);
   });
 
-  test("Leads: import with a failed row, history, undo", async ({ page }) => {
+  test("Leads: import with a failed row, history, undo", async ({ page, pageErrors }) => {
     await signUpNewUser(page);
     const org = await createOrganization(page);
     await openImport(page, org.slug, "Leads");
@@ -103,15 +103,30 @@ test.describe("CSV import and export", () => {
     await expect(page).toHaveURL(/\/tab\/Leads\/list/);
     await expect(page.getByRole("link", { name: "ImportOne" })).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole("link", { name: "ImportTwo" })).toBeVisible();
+    const href = await page.getByRole("link", { name: "ImportOne" }).getAttribute("href");
+    const lead = /\/tab\/Leads\/(\d+)/.exec(href ?? "")?.[1] ?? "";
+    expect(lead).not.toBe("");
 
     await page.goto(`/crm/${org.slug}/settings/import-history?tab=history`);
     const row = page.getByRole("row", { name: /import\.csv/ });
     await expect(row).toBeVisible();
+    // A task that was not in the file goes with its lead, so the dialog has to name it.
+    const addTask = (Subject: string) =>
+      createRecord(page, "Tasks", org.slug, {
+        Subject,
+        Who_Id: { id: lead, module: "Leads" },
+      } as never);
+    await addTask("Call back");
     await row.getByRole("button", { name: "Undo Import" }).click();
-    await page
-      .getByRole("alertdialog")
-      .getByRole("button", { name: "Undo Import", exact: true })
-      .click();
+    const dialog = page.getByRole("alertdialog");
+    await expect(dialog.getByText(/delete the 2 records added/)).toBeVisible();
+    await expect(dialog.getByText(/Recycle Bin with them: Tasks \(1\)/)).toBeVisible();
+    await addTask("Call again");
+    await dialog.getByRole("button", { name: "Undo Import", exact: true }).click();
+    await expect(dialog.getByRole("alert")).toContainText("have changed");
+    ignoreFailedResponses(pageErrors, [409]);
+    await expect(dialog.getByText(/Recycle Bin with them: Tasks \(2\)/)).toBeVisible();
+    await dialog.getByRole("button", { name: "Undo Import", exact: true }).click();
     await expect(page.getByRole("row", { name: /import\.csv/ }).getByText("Undone")).toBeVisible({
       timeout: 15_000,
     });

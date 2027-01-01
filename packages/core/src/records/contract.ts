@@ -790,6 +790,19 @@ export interface DeletePreview {
   refusal?: ErrorText;
 }
 
+/** What undoing an import would delete now. */
+export interface ImportUndoEffect {
+  /** Records of the import that are still there and would be deleted. */
+  imported: number;
+  /** Other records that go with them, by module, each once; only those the reader may see. */
+  related: readonly { module: ModuleApiName; count: number }[];
+  /** There are more of them, which the reader may not see. */
+  hidden?: true;
+  refusal?: ErrorText;
+  /** Names exactly this set of records: the undo takes it back as the confirmation. */
+  fingerprint: string;
+}
+
 /**
  * update, massUpdate, changeOwner and delete reject Locked__s === true with
  * RecordLockedError. Batch operations validate all targets before writing;
@@ -954,6 +967,12 @@ export interface RecordService {
     fields: RecordInput,
   ): Promise<RecordId>;
   undoImportedHistory?(module: string, job: string, ids: readonly RecordId[]): Promise<void>;
+  /** Changes nothing; `ids` are the records the import made, those that are gone included. */
+  previewImportUndo?(
+    module: ModuleApiName,
+    job: string,
+    ids: readonly RecordId[],
+  ): Promise<ImportUndoEffect>;
   /**
    * Deletes the records with their related records (delete-cascade.ts) in one atomic write: all
    * of them go to the Recycle Bin or none.

@@ -1349,7 +1349,10 @@ describe("imported system fields", () => {
     expect((await contactByEmail(s.records, "parent@example.test")).Last_Activity_Time).toBe(
       "2026-06-20T09:00:00.000Z",
     );
-    expect((await s.service.undoImport(s.ctx, second.id)).status).toBe("undone");
+    // The imported tasks belong to the contact of another import, so they have to be confirmed.
+    const { related, fingerprint } = await s.service.previewUndo(s.ctx, second.id);
+    expect(related).toEqual([{ module: "Tasks", count: 2 }]);
+    expect((await s.service.undoImport(s.ctx, second.id, fingerprint)).status).toBe("undone");
     expect(await contactByEmail(s.records, "parent@example.test")).toEqual({});
   });
 

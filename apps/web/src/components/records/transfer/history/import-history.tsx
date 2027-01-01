@@ -43,6 +43,7 @@ export function ImportHistory({
   tab: first = "import",
   jobs,
   loading,
+  loadUndo,
   onUndo,
   canUndo,
   moduleLabel,
@@ -202,10 +203,10 @@ export function ImportHistory({
       ) : null}
       {undoing ? (
         <UndoImportDialog
-          count={undoing.counts.created}
+          load={() => loadUndo(undoing)}
           isOpen
           onOpenChange={(o) => !o && setUndoId(null)}
-          onConfirm={() => onUndo(undoing)}
+          onConfirm={(confirmed) => onUndo(undoing, confirmed)}
         />
       ) : null}
     </div>

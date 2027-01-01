@@ -6,6 +6,7 @@ import type {
   ImportJob,
   ImportPreview,
   ImportSettings,
+  ImportUndoEffect,
   RefusedRows,
   TransferModule,
 } from "@crm/core";
@@ -34,7 +35,9 @@ export interface TransferClient {
   getImport(id: string): Promise<ImportJob>;
   /** The skipped and failed rows with their values. */
   refusedRows(id: string): Promise<RefusedRows>;
-  undoImport(id: string): Promise<ImportJob>;
+  previewUndo(id: string): Promise<ImportUndoEffect>;
+  /** `confirmed`: the fingerprint of the effect that was shown. */
+  undoImport(id: string, confirmed: string): Promise<ImportJob>;
   runExport(request: ExportRequest): Promise<ExportJob>;
   listExports(): Promise<ExportJob[]>;
   /** Same-origin URL for an anchor download; the session cookie authorizes it. */
@@ -121,8 +124,14 @@ export function createHttpTransferClient(
     async refusedRows(id) {
       return (await call(path("refusedRows", { importId: id }))) as RefusedRows;
     },
-    async undoImport(id) {
-      return (await call(path("undoImport", { importId: id }), { method: "POST" })) as ImportJob;
+    async previewUndo(id) {
+      return (await call(path("previewUndo", { importId: id }))) as ImportUndoEffect;
+    },
+    async undoImport(id, confirmed) {
+      return (await call(path("undoImport", { importId: id }), {
+        method: "POST",
+        body: { confirmed },
+      })) as ImportJob;
     },
     async runExport(request) {
       const { module, ...body } = request;

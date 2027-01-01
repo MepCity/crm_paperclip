@@ -1,4 +1,10 @@
-import type { ExportJob, ImportJob, RefusedRows, TransferModule } from "@crm/core";
+import type {
+  ExportJob,
+  ImportJob,
+  ImportUndoEffect,
+  RefusedRows,
+  TransferModule,
+} from "@crm/core";
 import type { MessageKey } from "@/i18n/catalogs";
 
 export type {
@@ -18,7 +24,9 @@ export interface ImportHistoryProps {
   canImport?(module: TransferModule): boolean;
   jobs: ImportJob[];
   loading?: boolean;
-  onUndo(job: ImportJob): Promise<void>;
+  /** What the undo of an import would delete now. */
+  loadUndo(job: ImportJob): Promise<ImportUndoEffect>;
+  onUndo(job: ImportJob, confirmed: string): Promise<void>;
   canUndo(job: ImportJob): boolean;
   /** The skipped and failed rows as they stood in the file. */
   loadRefused?(job: ImportJob): Promise<RefusedRows>;

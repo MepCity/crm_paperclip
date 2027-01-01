@@ -7,21 +7,29 @@ import { useUiTranslations } from "@/i18n/client-provider";
 import { useMetadataDisplayAdapter } from "@/i18n/metadata-adapter";
 import { useDeletePreview } from "@/lib/api/client/hooks";
 
+/** The names of related records in a confirmation. */
+export function useRelatedRecords() {
+  const adapter = useMetadataDisplayAdapter();
+  // Notes and attachments are lists of a record rather than modules with a name of their own.
+  const label = (name: string) =>
+    name === "Notes" || name === "Attachments"
+      ? adapter.getRelatedListTitle(name.toLowerCase(), name)
+      : adapter.getModulePlural(name);
+  const counted = (related: readonly { module: string; count: number }[]) =>
+    related.map((row) => `${label(row.module)} (${row.count})`).join(", ");
+  return { label, counted };
+}
+
 /**
  * Under the question of a delete confirmation: which related records go with a record of this
  * module, how many of them these records have, and what would refuse the delete.
  */
 export function DeleteNote({ module, ids }: { module: string; ids: readonly RecordId[] }) {
   const t = useUiTranslations();
-  const adapter = useMetadataDisplayAdapter();
+  const { label, counted } = useRelatedRecords();
   const modules = deletedWith(module);
   const preview = useDeletePreview(module, modules.length ? ids : []).data;
   if (!modules.length) return null;
-  // Notes and attachments are lists of a record rather than modules with a name of their own.
-  const label = (name: string) =>
-    name === "Notes" || name === "Attachments"
-      ? adapter.getRelatedListTitle(name.toLowerCase(), name)
-      : adapter.getModulePlural(name);
   const { related = [], refusal } = preview ?? {};
   return (
     <div className="mb-(--size-confirm-dialog-message-actions-gap) text-md font-normal text-confirm-dialog-body">
@@ -29,9 +37,7 @@ export function DeleteNote({ module, ids }: { module: string; ids: readonly Reco
       {preview && !refusal ? (
         <p className="mt-2">
           {related.length
-            ? t("records.detail.deleteCounts", {
-                records: related.map((row) => `${label(row.module)} (${row.count})`).join(", "),
-              })
+            ? t("records.detail.deleteCounts", { records: counted(related) })
             : t("records.detail.deleteCountsNone")}
         </p>
       ) : null}
