@@ -92,7 +92,7 @@ it("stay in production when a sandbox is made", async () => {
   const inside: OrgContext = await requireOrgContext(headers, sandbox.slug);
   expect(await held(inside.orgId)).toEqual(NOTHING);
   expect((await serverAudiences(inside)).get(SERVER) ?? null).toBeNull();
-  expect(await workflowMailLimits(inside)).toEqual(["sandbox"]);
+  expect(await workflowMailLimits(inside, "Leads")).toEqual(["sandbox"]);
   // The token of production opens no sandbox, and the other way round.
   expect((await ask("getModules", {}, sandbox.slug)).status).toBe(401);
   const token = await connectClient(inside, SERVER, BOTH);

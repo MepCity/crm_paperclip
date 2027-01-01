@@ -73,6 +73,8 @@ const full = (rule: StoredWorkflowRule) => ({
 const EMAIL_NOTES: Record<Awaited<ReturnType<typeof workflowMailLimits>>[number], string> = {
   sandbox:
     "This is a sandbox: e-mails of rules are written to the log of the rule and not sent. Tell the person.",
+  mail_not_permitted:
+    "A rule's e-mail is sent in the name of the person whose change starts the rule, and this person's profile may not send e-mail from this module: theirs are written to the log of the rule and not sent. An administrator changes the profile. Tell the person.",
   closed:
     "E-mail is switched off: e-mails of rules are written to the log of the rule and not sent. An administrator switches it on under Settings > Channels > Email > Organization Emails. Tell the person.",
   test: "Only the allowed test address can be written to: a rule's e-mail to anybody else is written to the log of the rule and not sent. Tell the person.",
@@ -81,9 +83,9 @@ const EMAIL_NOTES: Record<Awaited<ReturnType<typeof workflowMailLimits>>[number]
   default_sender_unavailable:
     "The organization's default sender is not available: e-mails of rules are written to the log of the rule and not sent. An administrator has to check it. Tell the person.",
 };
-/** What the person has to know about the e-mails of rules as sending is set now. */
-export const emailNotes = async ({ ctx }: ToolContext) =>
-  (await workflowMailLimits(ctx)).map((limit) => EMAIL_NOTES[limit]);
+/** What the person has to know about the e-mails of the module's rules as sending is set now. */
+export const emailNotes = async ({ ctx }: ToolContext, module: string) =>
+  (await workflowMailLimits(ctx, module)).map((limit) => EMAIL_NOTES[limit]);
 export const WEBHOOK_NOTE =
   "Sending of webhooks is switched off: calls are written to the log and not sent. An administrator switches it on under Workflow Rules.";
 
@@ -100,7 +102,7 @@ async function notes(tools: ToolContext, rule: StoredWorkflowRule, choices: Edit
     rule.active
       ? "The rule is active: it works from now on."
       : "The rule is not active and does nothing until updateWorkflowRuleById sets active to true.",
-    ...(kinds.has("email") ? await emailNotes(tools) : []),
+    ...(kinds.has("email") ? await emailNotes(tools, rule.module) : []),
     ...(kinds.has("webhook") && !(await getAutomationRules().webhooksEnabled(tools.ctx))
       ? [WEBHOOK_NOTE]
       : []),

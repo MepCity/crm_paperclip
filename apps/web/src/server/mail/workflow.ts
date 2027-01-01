@@ -27,15 +27,18 @@ async function missingSender(
 
 /**
  * What keeps the e-mails of workflow rules from leaving now, or from reaching everybody: for a
- * change that this member makes, by the checks that `sendWorkflowMail` makes for each one.
+ * change that this member makes in the module, by the checks that `sendWorkflowMail` makes for
+ * each one.
  */
-export async function workflowMailLimits({ orgId, userId }: OrgContext) {
+export async function workflowMailLimits(ctx: OrgContext, module: string) {
+  const { orgId, userId } = ctx;
   if (await isSandbox(orgId)) return ["sandbox"] as const;
+  const barred = (await maySendMail(ctx, module)) ? [] : (["mail_not_permitted"] as const);
   const { state } = await mailSendingNow(orgId);
-  if (state === "closed") return ["closed"] as const;
+  if (state === "closed") return [...barred, "closed"] as const;
   const { repository } = await mailStates.open({ orgId });
   const unsent = await missingSender(repository, orgId, userId);
-  return [...(state === "test" ? (["test"] as const) : []), ...(unsent ? [unsent] : [])];
+  return [...barred, ...(state === "test" ? (["test"] as const) : []), ...(unsent ? [unsent] : [])];
 }
 
 /** A workflow uses the sender configured for the triggering member and the rule's existing recipient expansion. */

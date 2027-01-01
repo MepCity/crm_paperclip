@@ -252,6 +252,49 @@ describe("the automation server", () => {
     vi.unstubAllEnvs();
   });
 
+  it("says when the person may not send e-mail from the module of the rule", async () => {
+    const administrator = (await listProfiles(ctx)).find((row) => row.kind === "administrator");
+    const sourceProfileId = administrator?.id as string;
+    const { id, permissions } = await cloneProfile(ctx, { sourceProfileId, name: "No e-mail" });
+    await updateProfile(ctx, {
+      profileId: id,
+      permissions: {
+        ...permissions,
+        email: {
+          ...permissions.email,
+          send: permissions.email.send.filter((name) => name !== "Accounts"),
+        },
+      },
+    });
+    const member = (await addAccessTestMember(ctx, { profile: id })).ctx;
+    const token = await connectClient(member, SERVER, BOTH);
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("MAIL_TEST_RECIPIENT", "");
+    await changeMailSending(ctx, {
+      ...{ action: "sending", mode: "open" },
+      revision: (await mailSendingSettings(ctx)).revision,
+    });
+    await mailState.repository.createMailbox({
+      ...{ organizationId: ctx.orgId, id: `box-${member.userId}`, ownerUserId: member.userId },
+      ...{ provider: "google", status: "connected", credentialRef: null },
+      ...{ address: "other@example.test", lastSyncAt: null, lastError: null },
+    });
+    const mail = { to: [{ kind: "record_owner" }], subject: "S", body: "B" };
+    const branches = [{ actions: [{ kind: "email", ...mail }] }];
+    for (const [module, expected] of [
+      ["Accounts", [expect.stringContaining("may not send e-mail from this module")]],
+      ["Deals", []],
+    ] as const) {
+      const input = { module, name: `From ${module}`, ...mail };
+      const saved = await call("postEmailNotifications", input, token);
+      expect(saved.notes ?? []).toEqual(expected);
+      const changes = { module, name: `From ${module}`, active: false, branches };
+      const inRule = await call("postWorkflowRule", rule(changes), token);
+      expect(inRule.notes.slice(1)).toEqual(expected);
+    }
+    vi.unstubAllEnvs();
+  });
+
   it("explains in words what a rule is refused for", async () => {
     const refused = async (changes: object) =>
       (await call("postWorkflowRule", rule({ name: "Wrong", ...changes }))).refused as string;

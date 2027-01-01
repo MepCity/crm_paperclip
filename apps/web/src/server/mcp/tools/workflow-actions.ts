@@ -229,8 +229,8 @@ const headOf = (
   description: description ?? stored.description,
 });
 
-const withNotes = async <T extends object>(answer: T, tools: ToolContext) => {
-  const notes = await emailNotes(tools);
+const withNotes = async <T extends object>(answer: T, tools: ToolContext, module: string) => {
+  const notes = await emailNotes(tools, module);
   return { ...answer, ...(notes.length ? { notes } : {}) };
 };
 
@@ -244,7 +244,11 @@ export const postEmailNotifications = defineTool({
   module: ({ module }) => module,
   async run(tools, { to, subject, body, template_id, ...head }) {
     const action = storedAction.email({ to, subject, body, template_id });
-    return withNotes({ added: true, ...shown(await save(tools, head, action)) }, tools);
+    return withNotes(
+      { added: true, ...shown(await save(tools, head, action)) },
+      tools,
+      head.module,
+    );
   },
 });
 
@@ -274,7 +278,7 @@ export const updateEmailNotification = defineTool({
       template_id: input.template_id ?? (own ? undefined : action.templateId),
     });
     const saved = await save(tools, headOf(stored, input), next, { ...input, action });
-    return withNotes({ changed: true, ...shown(saved) }, tools);
+    return withNotes({ changed: true, ...shown(saved) }, tools, stored.module);
   },
 });
 
