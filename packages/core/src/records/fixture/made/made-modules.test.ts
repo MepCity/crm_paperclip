@@ -11,7 +11,12 @@ import {
 } from "../../../blueprints/testing";
 import type { CustomizationCommand } from "../../../customization/commands";
 import { CustomizationService } from "../../../customization/service";
-import { fieldBase, fieldOptions } from "../../../customization/test-fields";
+import {
+  addTestFields,
+  fieldBase,
+  fieldOptions,
+  type NewField,
+} from "../../../customization/test-fields";
 import { RecordLockedError } from "../../../errors";
 import type { OrgContext } from "../../../tenancy/types";
 import { MAX_MODULE_NAME } from "../../made-modules";
@@ -115,6 +120,47 @@ describe("names of a made module", () => {
 });
 
 describe("records of a made module", () => {
+  it.each(["standard", "made"])("come back as they were stored in a %s module", async (kind) => {
+    const ctx = context();
+    const made = kind === "made" && (await service(ctx).create(named("Project", "Projects")));
+    const module = made ? made.apiName : "Leads";
+    const own = (apiName: string, more: object) =>
+      ({ ...fieldBase, apiName, label: apiName, ...more }) as NewField;
+    await addTestFields(ctx, module, [
+      own("Empty", { dataType: "text", maxLength: 20 }),
+      own("Long", { dataType: "text", maxLength: 20 }),
+    ]);
+    const records = createFixtureRecordService(ctx);
+    const { id } = await records.create(module, {
+      ...(made ? { Name: "Bridge" } : { Last_Name: "Bridge", Company: "Example" }),
+      Long: "a long value",
+    });
+    const before = await records.get(module, id);
+    await records.delete(module, [id]);
+    const { fields, revision } = await records.getModuleProjection(module);
+    const fieldId = fields.find(({ apiName }) => apiName === "Empty")?.id ?? "";
+    const properties = { required: true };
+    const command = { type: "field.patch", fieldId, properties } as CustomizationCommand;
+    await new CustomizationService(ctx, fixtureCustomizationPort(), true).execute(
+      module,
+      { expectedRevision: revision, command },
+      [command.type],
+    );
+    // The settings refuse a shorter limit while such a value is stored, but older data may have it.
+    const stored = loadedStore(ctx.orgId)?.modules.get(module)?.deletedRecords?.get(id);
+    Object.assign(stored?.fields ?? {}, { Long: "longer than the limit" });
+    const { entries } = await records.recycleBin.list({});
+    await records.recycleBin.restore(entries.map((entry) => entry.id));
+    expect((await records.get(module, id)).fields).toEqual({
+      ...before.fields,
+      Long: "longer than the limit",
+    });
+    // What is entered from now on follows the settings.
+    await expect(records.update(module, id, { Empty: null })).rejects.toMatchObject({
+      code: "validation",
+    });
+  });
+
   it("creates, changes, finds, deletes and restores", async () => {
     const ctx = context();
     const { apiName } = await service(ctx).create(named("Project", "Projects"));

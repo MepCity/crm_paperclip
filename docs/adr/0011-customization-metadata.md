@@ -208,9 +208,9 @@ purge. Retained values are unavailable to ordinary record APIs, filters, search
 and exports. Restrict any future recovery access to an explicit authorized
 service. Restore only the same identity after compatibility/dependency checks;
 never reuse a retired API name for another field. Values are retained indefinitely
-(board decision 2). Records in the recycle bin are checked on restore against current
-metadata; restore fails atomically with actionable conflicts instead of silently
-coercing data. Do not rewrite historical record events or audit labels.
+(board decision 2). A record comes back from the recycle bin with the values it was stored
+with, also where a field became required later; nothing is coerced. Restore still fails
+atomically with actionable conflicts, such as a unique value that is in use. Do not rewrite historical record events or audit labels.
 
 Dependency checks include supported layouts/views, conversion mappings, merge
 criteria, search/header/status fields, import mappings, related-list projections

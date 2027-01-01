@@ -4257,7 +4257,8 @@ export function createFixtureRecordService(
         if (!constrained.length) continue;
         for (const id of changedKeys(prior?.records, current.records) ?? current.records.keys()) {
           const record = current.records.get(id);
-          const before = prior?.records.get(id);
+          // A restored record brings its values along and changes none of them.
+          const before = prior?.records.get(id) ?? prior?.deletedRecords?.get(id);
           if (!record || before === record) continue;
           // Only what this commit changed: a hook must not fail on an older value beside it.
           validateSchemaRecord(
@@ -4782,24 +4783,7 @@ export function createFixtureRecordService(
         throw new ValidationError({
           Locked__s: [errorText("recordIsLocked", "The record is locked.")],
         });
-      // Restore honours the same per-record optional fields as create/update (e.g. planned calls).
-      const writableFields = relaxRequired(bundle, record.fields).filter(
-        (field) =>
-          !field.readOnly && !bundle.managedFields.has(field.apiName) && field.apiName !== "Tag",
-      );
-      const stored = currentRows(writableFields, record.fields, isLive);
-      const restoreInput = Object.fromEntries(
-        writableFields.map((field) => [field.apiName, stored[field.apiName] ?? null]),
-      );
-      const optional = bundle.optionalFields?.(record.fields) ?? [];
-      validateInput(
-        restoreInput,
-        false,
-        writableFields.map((field) =>
-          optional.includes(field.apiName) ? { ...field, required: false } : field,
-        ),
-        new Set(),
-      );
+      // The values come back as they were stored: nobody enters them now, so they are not checked.
       // A record returns even when one it only links to is gone; a row of a record cannot.
       const history = bundle.metadata.picklistHistory;
       if (history) {
