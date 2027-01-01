@@ -229,6 +229,33 @@ it("leaves out a value that a validation rule of the new document refuses", asyn
   await expect(converted(ctx, { Code: "good" })).rejects.toMatchObject({ reason: "rule" });
 });
 
+it("leaves out only what the broken rules read, also through formulas", async () => {
+  const ctx = context();
+  const amount = (apiName: string, more: object = {}) =>
+    ({ ...fieldBase, apiName, label: apiName, dataType: "currency", ...more }) as NewField;
+  const formula = (apiName: string, expression: string) =>
+    amount(apiName, {
+      ...{ readOnly: true, massUpdate: false },
+      formula: { expression, blank: "empty" },
+    });
+  await both(ctx, text("Code"), text("Plain"), text("Other"), amount("Cost"));
+  await addTestFields(ctx, "Sales_Orders", [
+    formula("Double", `\${Cost} * 2`),
+    formula("Twice", `\${Double} * 2`),
+  ]);
+  const values = { Code: "good", Plain: "keep", Other: "o", Cost: 1 };
+  // The message stands at a value that is fine, which another rule reads that is not broken.
+  await saveRule(ctx, "Plain", { field: "Code", comparator: "equal", value: "bad" });
+  await saveRule(ctx, "Plain", { field: "Other", comparator: "equal", value: "bad" });
+  expect(await converted(ctx, { ...values, Code: "bad" })).toMatchObject({ ...values, Code: null });
+  await saveRule(ctx, "Subject", { field: "Twice", comparator: "greater_than", value: 200 });
+  expect(await converted(ctx, { ...values, Cost: 60 })).toMatchObject({ ...values, Cost: null });
+  expect(await converted(ctx, { ...values, Cost: 60, Code: "bad" })).toMatchObject({
+    ...values,
+    ...{ Cost: null, Code: null },
+  });
+});
+
 it("hides the parts of an address with it", async () => {
   const ctx = context();
   await both(ctx, {

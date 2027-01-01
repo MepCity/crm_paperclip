@@ -239,7 +239,7 @@ import {
   territoryFieldOf,
 } from "../territories";
 import { DEFAULT_WEEK_START } from "../thresholds";
-import { brokenRules, isEmptyValue, ruleFields } from "../validation-rules";
+import { brokenRules, criteriaFields, isEmptyValue, ruleFields } from "../validation-rules";
 import { writtenValues } from "../write-conflict";
 import type {
   RecordMoves,
@@ -2126,6 +2126,8 @@ export function createFixtureRecordService(
     !isCadenceActor &&
     !isJourneyActor &&
     !["automation", "recurrence", "journey", "cadence"].includes(options?.source ?? "");
+  /** The fields whose values broke the rules of a refusal. It stays here and reaches no client. */
+  const readByRules = new WeakMap<ValidationError, ReadonlySet<string>>();
   /**
    * Refuses a write that breaks a validation rule. Called inside the write, with the values the
    * module's own rules have computed, so a refusal takes the whole write back.
@@ -2145,7 +2147,13 @@ export function createFixtureRecordService(
     const errors: Record<string, ErrorText[]> = {};
     for (const { field, message } of broken)
       errors[field] = [...(errors[field] ?? []), ruleMessage(message)];
-    throw new ValidationError(errors, ruleMessage(broken[0]?.message ?? ""), "rule");
+    const error = new ValidationError(errors, ruleMessage(broken[0]?.message ?? ""), "rule");
+    const reads = new Set(broken.flatMap(({ criteria }) => criteriaFields(criteria)));
+    // Each formula comes after the ones it uses, so one pass from the end reaches all of them.
+    for (const { field, formula } of [...formulasOf(fields, module)].reverse())
+      if (reads.has(field.apiName)) for (const name of formula.uses) reads.add(name);
+    readByRules.set(error, reads);
+    throw error;
   };
   /**
    * Holds choices that follow another field to what that field allows, before the module's own
@@ -5877,8 +5885,8 @@ export function createFixtureRecordService(
     return copied;
   };
   /**
-   * The copied values a refusal of the new document is about: those it names, or those that the
-   * rule or the dependency behind it reads.
+   * The copied values that caused a refusal of the new document: those that the broken rules read,
+   * or the named ones and those that the named ones depend on.
    */
   const blamed = (
     target: ConversionTarget,
@@ -5887,15 +5895,12 @@ export function createFixtureRecordService(
   ): readonly string[] => {
     if (!(error instanceof ValidationError)) return [];
     const named = Object.keys(error.fieldErrors);
-    const direct = named.filter((name) => copied.has(name));
-    if (direct.length) return direct;
-    const { validationRules = [], fieldDependencies = [] } = bundleFor(target).metadata;
-    return [
-      ...(error.reason === "rule"
-        ? validationRules.filter(({ field }) => named.includes(field)).flatMap(ruleFields)
-        : []),
+    const { fieldDependencies = [] } = bundleFor(target).metadata;
+    const causes = readByRules.get(error) ?? [
+      ...named,
       ...fieldDependencies.flatMap(({ parent, child }) => (named.includes(child) ? [parent] : [])),
-    ].filter((name) => copied.has(name));
+    ];
+    return [...causes].filter((name) => copied.has(name));
   };
   /**
    * One atomic write that returns the new id; the source is not changed (ADR 0022 §3). Whether the

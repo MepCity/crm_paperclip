@@ -40,7 +40,7 @@ marked *assumption* below was not seen.
      hidden there, what is masked needs a mask there that covers as much. The settings of all
      profiles decide, so it does not matter who converts. Such a value never stops the conversion:
      a link to a deleted record, a choice that does not fit the other values of the new document
-     and a value that a validation rule refuses are left out.
+     and the values that a broken validation rule reads, also through formulas, are left out.
 4. **Price books.** A book is Flat or Differential and has ranges of whole quantities that follow
    each other without gap or overlap. Flat prices the whole quantity with one range; Differential
    prices every slice with its own range and the line shows the average. Outside the ranges the list
