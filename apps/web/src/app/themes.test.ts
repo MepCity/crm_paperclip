@@ -155,7 +155,10 @@ const TEXTS: readonly (readonly [string, readonly string[]])[] = [
     ],
   ],
   ["--color-primary", ["--color-surface", "--color-bg"]],
-  ["--color-primary-hover", ["--color-surface-selected", "--color-list-row-hover-activities"]],
+  [
+    "--color-primary-hover",
+    ["--color-bg", "--color-surface-selected", "--color-list-row-hover-activities"],
+  ],
   [
     "--color-primary-text",
     ["--color-primary", "--color-primary-gradient-start", "--color-primary-gradient-end"],
