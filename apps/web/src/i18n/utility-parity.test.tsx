@@ -140,6 +140,7 @@ test("import history has tabs and an empty panel instead of an empty history tab
   tr(
     <ImportHistory
       jobs={[]}
+      loadUndo={async () => ({ imported: 0, related: [], fingerprint: "none" })}
       onUndo={async () => {}}
       canUndo={() => false}
       moduleLabel={(m) => m}

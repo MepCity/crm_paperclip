@@ -4,6 +4,9 @@ import { NotFoundError, ValidationError } from "../../errors";
 import type { OrgContext } from "../../tenancy/types";
 import { createFixtureRecordService } from "./index";
 
+// Merges of every module are still stored from before only some of them could be merged.
+vi.mock("../merge-modules", () => ({ canMergeRecords: () => true }));
+
 const hooks = vi.hoisted(() => ({
   applyRules: vi.fn(),
   afterWrite: vi.fn(),

@@ -188,6 +188,9 @@ const withoutBlanks = (settings: ImportSettings): ImportSettings => {
       : {}),
   };
 };
+const notUndoable = () =>
+  new AppError("not_undoable", errorText("importNotUndoable", "This import cannot be undone."));
+
 /**
  * Runs imports and exports within the request that asks for them. Their history, results and
  * files are kept by `deps.store` and `deps.files` and outlive the process.
@@ -819,26 +822,52 @@ export function createTransferService(deps: TransferDependencies): TransferServi
         );
       return refused;
     },
-    async undoImport(ctx, id) {
+    async previewUndo(ctx, id) {
+      await actor(ctx);
+      const job = await importOf(ctx, id, await queryOf(ctx));
+      if (!job.undoable) throw notUndoable();
+      await deps.authorize(ctx, job.module, "delete");
+      const createdIds = await store.createdIds(ctx, id);
+      const effect =
+        createdIds && (await deps.records(ctx).previewImportUndo?.(job.module, id, createdIds));
+      if (!effect) throw notUndoable();
+      return effect;
+    },
+    async undoImport(ctx, id, confirmed) {
       await actor(ctx);
       const query = await queryOf(ctx);
       const job = await importOf(ctx, id, query);
-      const refused = () =>
-        new AppError(
-          "not_undoable",
-          errorText("importNotUndoable", "This import cannot be undone."),
-        );
-      if (!job.undoable) throw refused();
+      if (!job.undoable) throw notUndoable();
       await deps.authorize(ctx, job.module, "delete");
       // One undo at a time. A process that dies here leaves the claim to run out.
       const createdIds = await store.claimUndo(ctx, id, clock(), lease());
-      if (!createdIds) throw refused();
+      if (!createdIds) throw notUndoable();
       const records = deps.records(ctx);
       const undo = async () => {
         // The writes of others came first, and the right may have been taken away meanwhile.
         await deps.authorize(ctx, job.module, "delete");
+        // Counted here, where no other write comes in between until all of it is deleted.
+        const effect = await records.previewImportUndo?.(job.module, id, createdIds);
+        if (!effect) throw notUndoable();
+        if (
+          confirmed === undefined
+            ? effect.related.length || effect.hidden
+            : confirmed !== effect.fingerprint
+        )
+          throw new AppError(
+            "undo_unconfirmed",
+            confirmed === undefined
+              ? errorText(
+                  "undoTakesOthers",
+                  "Undoing this import would also delete records that were not in the file. Nothing was deleted. Look at what goes with them and confirm it.",
+                )
+              : errorText(
+                  "undoChanged",
+                  "The records to be deleted have changed since they were counted. Nothing was deleted. Check the new numbers and confirm again.",
+                ),
+          );
         if (isPicklistHistoryModule(job.module)) {
-          if (!records.undoImportedHistory) throw refused();
+          if (!records.undoImportedHistory) throw notUndoable();
           await records.undoImportedHistory(job.module, id, createdIds);
           return;
         }

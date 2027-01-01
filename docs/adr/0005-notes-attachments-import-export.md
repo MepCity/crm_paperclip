@@ -290,7 +290,13 @@ public result rows contain only skipped/error outcomes, never raw cell values. T
 were not taken are kept apart from them (last amendment below).
 Undo deletes only IDs created by that import through `RecordService`, rechecks
 delete permission, skips already absent records and never reverses updates.
-A completed undo cannot run twice. UI confirmation belongs to the HTTP/UI slice.
+A completed undo cannot run twice.
+
+Related records go with the deleted ones as in any delete, also those that were not in the file.
+`previewUndo` counts them by module, each once and without the import's own records; of those the
+reader may not see it only says that there are some. Its fingerprint stands for exactly that set.
+The undo counts again inside its own write and deletes nothing unless the fingerprint still fits.
+Without one it is refused as soon as another record would go too (`undo_unconfirmed`).
 
 Import requires create permission for Add, update permission for Update and both
 for Both. Undo requires delete permission; export requires read permission at

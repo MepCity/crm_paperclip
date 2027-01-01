@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { childRecordLevel, levelAllows, maxLevel } from "../../access/evaluate";
 import type { TeamChildAction } from "../../access/team-model";
 import type { AccessLevel, AccessSnapshot } from "../../access/types";
@@ -115,6 +115,7 @@ import type {
 import {
   FUNCTION_RECORD_PAGE_SIZE,
   isCalculated,
+  isSystemGiven,
   lookupTargetModules,
   MAX_SELECTED_RECORDS,
   RECORD_PAGE_SIZES,
@@ -146,6 +147,7 @@ import { isJsonArray, isJsonObject } from "../json";
 import { missingFields, requirementFields } from "../layout-rules";
 import type { LineItemTotals } from "../line-items";
 import { LOCK_FIELD, type RecordLockingService } from "../locking";
+import { canMergeRecords } from "../merge-modules";
 import { baselineFieldId, baselineLayoutId } from "../metadata";
 import { isMultiLookup, linkedListOf, linkedRefs, storedLinks } from "../multi-lookup";
 import { emailFilterFields, type OutsideRecordFilters } from "../outside-filters";
@@ -627,9 +629,43 @@ export interface FieldCopy {
   module: string;
   to: string;
 }
+/** A field of the organization's own whose entered value can stand in another record as it is. */
+const isCopiedOwnField = (field: FieldDefinition) =>
+  field.custom === true &&
+  !("id" in field && isSystemFieldId(String(field.id))) &&
+  !field.readOnly &&
+  !field.unique &&
+  !isSystemGiven(field) &&
+  // The parts of an address are fields of their own.
+  field.dataType !== "address" &&
+  !isSubform(field) &&
+  !isFileField(field) &&
+  !isImageField(field);
+/** What a link can name; two links of different reach are not the same field. */
+const linkedModules = ({ lookup }: FieldDefinition) =>
+  [...(lookup?.modules ?? (lookup ? [lookup.module] : []))].sort().join();
+/** Fields of the target that the organization gave the source too: same name, same kind of value. */
+const sharedOwnFields = (
+  source: readonly FieldDefinition[],
+  target: readonly FieldDefinition[],
+): FieldDefinition[] => {
+  const own = new Map(source.filter(isCopiedOwnField).map((field) => [field.apiName, field]));
+  return target.filter((field) => {
+    const from = own.get(field.apiName);
+    return (
+      from !== undefined &&
+      isCopiedOwnField(field) &&
+      from.dataType === field.dataType &&
+      linkedModules(from) === linkedModules(field)
+    );
+  });
+};
+
 /** Where the values of a record of `module` are copied when it is converted. */
 export function conversionCopies(
   module: string,
+  /** The active fields of a module, as the organization has them. */
+  fieldsOf: (module: string) => readonly FieldDefinition[],
   /** What the organization changed about the conversion of leads. */
   mapping?: EffectiveModuleDefinition["conversionMapping"],
 ): FieldCopy[] {
@@ -645,6 +681,9 @@ export function conversionCopies(
       [
         ...COPIED_DOCUMENT_FIELDS.map((name) => [name, name] as const),
         ...Object.entries(fields),
+        ...sharedOwnFields(fieldsOf(module), fieldsOf(target)).map(
+          ({ apiName }) => [apiName, apiName] as const,
+        ),
       ].map(([from, to]) => ({ from, module: target, to })),
   );
 }
@@ -984,6 +1023,7 @@ export type FixtureRecordService = RecordService &
       | "decideRegistration"
       | "conversionTargets"
       | "previewDelete"
+      | "previewImportUndo"
       | "priceBooksOf"
       | "previewLines"
       | "guidedFlows"
@@ -1104,6 +1144,7 @@ const FIXTURE_SERVICE_SHAPE = {
   massUpdate: "call",
   changeOwner: "call",
   previewDelete: "call",
+  previewImportUndo: "call",
   canImportLock: "call",
   canImportHistory: "call",
   writeImportedHistory: "call",
@@ -3204,10 +3245,13 @@ export function createFixtureRecordService(
    * whole delete before anything changes (MEP-1518). Notes, files and other rows of a record
    * follow the record itself.
    */
-  const assertCascadeDeletable = async (trees: readonly (readonly CascadeRow[])[]) => {
+  const assertCascadeDeletable = async (
+    trees: readonly (readonly CascadeRow[])[],
+    oneByOne = false,
+  ) => {
     const related = rowsByModule(trees.map((tree) => tree.slice(1)));
-    let total = 0;
-    for (const rows of related.values()) total += rows.length;
+    const sizes = trees.map((tree) => tree.length - 1);
+    const total = sizes.reduce((sum, size) => (oneByOne ? Math.max(sum, size) : sum + size), 0);
     if (total > CASCADE_LIMIT)
       throw new ValidationError(
         {
@@ -3263,11 +3307,27 @@ export function createFixtureRecordService(
     ids: readonly string[],
     trees: readonly (readonly CascadeRow[])[],
     importJobId?: string,
+    /** Each record is deleted on its own, so the limit holds for each. */
+    oneByOne = false,
   ) => {
     for (const id of ids)
       assertWritable(module, recordFor(module, id), "delete", undefined, importJobId);
     await assertUnlocked(module, ids, "delete");
-    await assertCascadeDeletable(trees);
+    await assertCascadeDeletable(trees, oneByOne);
+  };
+  /** Why a delete would be refused, in the words of the refusal. */
+  const refusalOf = async (check: () => Promise<void>): Promise<ErrorText | undefined> => {
+    try {
+      await check();
+      return undefined;
+    } catch (error) {
+      if (!isAppError(error)) throw error;
+      const [reason] = error instanceof ValidationError ? (error.fieldErrorTexts?.ids ?? []) : [];
+      return (
+        reason ??
+        errorText(error.messageKey ?? "forbidden", error.message, { ...error.messageValues })
+      );
+    }
   };
   /** The profile's own gate, which a route asks for the action it was called for. */
   const assertCan = async (module: string, action: "create" | "delete") => {
@@ -4675,6 +4735,7 @@ export function createFixtureRecordService(
   };
   const recycleBin = fixtureRecycleBinService({
     ...recycleDependencies,
+    sourceLinks: Object.values(CONVERTED_BY),
     userNames: options?.userNames,
     partialName,
     atomic,
@@ -5027,6 +5088,12 @@ export function createFixtureRecordService(
     await prepareUnique(bundleFor(module).metadata.fields, moduleStore(module).records, pause);
     for (const { records } of [...state.modules.values()]) await prepareNaming(records, pause);
   };
+  const assertMergeable = (module: string) => {
+    if (!canMergeRecords(module))
+      throw new ForbiddenError(
+        errorText("mergeUnsupported", "Records of this module cannot be merged."),
+      );
+  };
   const merge = async (module: string, input: MergeInput): Promise<RecordData> => {
     assertWebformCanMutate();
     if (isCadenceActor || isJourneyActor)
@@ -5037,9 +5104,9 @@ export function createFixtureRecordService(
         "permission_denied",
       );
     assertModuleWritable(module);
+    assertMergeable(module);
     await prepareMerge(module);
     const bundle = bundleFor(module);
-    if (bundle.childModule) throw new ForbiddenError("Child modules do not support merge.");
     const ids = [...input.duplicateIds];
     const mergeAccess = await accessFor();
     if (mergeAccess) {
@@ -5346,7 +5413,11 @@ export function createFixtureRecordService(
   const withoutShownMasks = (input: ConvertLeadInput): ConvertLeadInput => {
     const leadMasks = reader?.shownMasks("Leads");
     if (!reader) return input;
-    const copies = conversionCopies("Leads", bundleFor("Leads").conversionMapping);
+    const copies = conversionCopies(
+      "Leads",
+      (module) => bundleFor(module).metadata.fields,
+      bundleFor("Leads").conversionMapping,
+    );
     const cleaned = <T extends ConvertLeadInput["account"] | ConvertLeadInput["deal"]>(
       module: string,
       target: T,
@@ -5741,6 +5812,48 @@ export function createFixtureRecordService(
     return [];
   };
   /**
+   * Adds the values of the organization's own fields that both documents have. What the new
+   * document does not accept, such as an option only the source offers, stays empty there.
+   */
+  const copyOwnValues = (
+    source: ConvertibleModule,
+    target: ConversionTarget,
+    fields: RecordData["fields"],
+    input: Record<string, FieldValue>,
+  ) => {
+    const { metadata } = bundleFor(target);
+    const live = liveLinks(source, fields);
+    const hidden = reader?.hiddenFields(source);
+    const hiddenThere = reader?.hiddenFields(target);
+    const copied = new Set<string>();
+    for (const field of sharedOwnFields(bundleFor(source).metadata.fields, metadata.fields)) {
+      const name = field.apiName;
+      // Whoever may not read the value must not find it in the new document.
+      if (hidden?.has(name) && !hiddenThere?.has(name)) continue;
+      const stored = live[name];
+      const value =
+        Array.isArray(stored) && field.picklist
+          ? stored.filter((item) => field.picklist?.some((option) => option.storedValue === item))
+          : stored;
+      if (value == null) continue;
+      try {
+        validateInput({ [name]: value }, true, [field], new Set());
+      } catch (error) {
+        if (!(error instanceof ValidationError)) throw error;
+        continue;
+      }
+      input[name] = copy(value);
+      copied.add(name);
+    }
+    // Nobody chose these values here, so one that does not fit its parent field is left out.
+    settleDependencies(
+      (metadata.fieldDependencies ?? []).filter(({ child }) => copied.has(child)),
+      input,
+      undefined,
+      {},
+    );
+  };
+  /**
    * One atomic write that returns the new id; the source is not changed (ADR 0022 §3). Whether the
    * source was converted before is checked inside the write, so two at once give one document.
    */
@@ -5777,6 +5890,7 @@ export function createFixtureRecordService(
           ...Object.entries(conversion.fields),
         ])
           if (fields[from] != null) input[to] = copy(fields[from]);
+        copyOwnValues(source, target, fields, input);
         input.Header_Tax_Rates = headerTaxRates(fields).map((tax) => ({ ...tax }));
         input.Status = "Created";
         if (conversion.link)
@@ -6520,6 +6634,7 @@ export function createFixtureRecordService(
       // Without an access source only the administrator membership may deduplicate (fail-closed).
       if (dedupAccess ? !dedupAccess.tool("findAndMerge", module) : ctx.role !== "admin")
         throw new ForbiddenError(undefined, "permission_denied");
+      assertMergeable(module);
       if (state.deduplicating.has(module))
         throw new ConflictError(
           errorText("dedupRunning", "Deduplication is already running for this module."),
@@ -7785,6 +7900,54 @@ export function createFixtureRecordService(
         if (manifests) state.deletions = manifests;
       });
     },
+    async previewImportUndo(module, job, ids) {
+      assertWebformCanRead();
+      moduleExists(module);
+      const history = isPicklistHistoryModule(module);
+      if (history) await historyImportAccess(module);
+      const acc = await accessFor();
+      const store = moduleStore(module);
+      const own = new Set(ids);
+      const roots = [...own].flatMap((id) => {
+        const row = store.records.get(id) ?? (history ? store.deletedRecords?.get(id) : undefined);
+        const counts =
+          row && (history ? row.fields.$historyImport === job : acc?.visible(module, row.fields));
+        return row && (counts ?? true) ? [row] : [];
+      });
+      // One pass for all: each record is in one tree, those of the import are nobody's company.
+      const trees = (
+        history ? [] : cascadeTrees(state.modules, module, roots, picklistRelations)
+      ).map(([root, ...rows]) => [
+        root as CascadeRow,
+        ...rows.filter((row) => row.module !== module || !own.has(row.record.id)),
+      ]);
+      const related: { module: string; count: number }[] = [];
+      const set = roots.map(({ id }) => `${module}:${id}`);
+      let hidden = false;
+      for (const [name, rows] of rowsByModule(trees.map((tree) => tree.slice(1)))) {
+        // The stage and field histories are written by the service and belong to their record.
+        if (isPicklistHistoryModule(name)) continue;
+        set.push(...rows.map(({ id }) => `${name}:${id}`));
+        const count = rows.filter(({ fields }) => !acc || acc.visible(name, fields)).length;
+        if (count) related.push({ module: name, count });
+        if (count < rows.length) hidden = true;
+      }
+      const refusal = history
+        ? undefined
+        : await refusalOf(async () => {
+            const targets = roots.map(({ id }) => id);
+            await assertRecordLevel(module, targets, "delete");
+            await assertDeletable(module, targets, trees, job, true);
+          });
+      return {
+        ...{ imported: roots.length, related },
+        ...(hidden ? { hidden } : {}),
+        ...(refusal ? { refusal } : {}),
+        fingerprint: createHash("sha256")
+          .update(JSON.stringify([job, set.sort()]))
+          .digest("hex"),
+      };
+    },
     async previewDelete(module, ids) {
       assertWebformCanRead();
       moduleExists(module);
@@ -7799,16 +7962,7 @@ export function createFixtureRecordService(
       );
       const related = rowsByModule(trees.map((tree) => tree.slice(1)));
       const acc = await accessFor();
-      let refusal: ErrorText | undefined;
-      try {
-        await assertDeletable(module, targets, trees);
-      } catch (error) {
-        if (!isAppError(error)) throw error;
-        const [reason] = error instanceof ValidationError ? (error.fieldErrorTexts?.ids ?? []) : [];
-        refusal =
-          reason ??
-          errorText(error.messageKey ?? "forbidden", error.message, { ...error.messageValues });
-      }
+      const refusal = await refusalOf(() => assertDeletable(module, targets, trees));
       return {
         related: [...related]
           .filter(([name]) => cascadeName(name) !== null)

@@ -85,7 +85,7 @@ All via `operationRoute(operations.X)` -> `getRecordService(ctx)`; the `[module]
 |---|---|---|
 | `v2.2/[module]/actions/export` POST | export | S + `authorize(read)` = membership |
 | `v2.2/[module]/actions/import`, `import_preview` POST; `import_sample` GET (`?org=`) | import | S + `authorize(create/update)` = membership |
-| `v9/settings/imports` GET; `[importId]` GET; `[importId]/actions/undo` POST | history / undo | S + `authorize(delete)` = membership. History is stored per organization (`transfer_imports`, RLS); own jobs only without `admin.dataManagement` |
+| `v9/settings/imports` GET; `[importId]` GET; `[importId]/actions/undo` GET, POST | history / undo | S + `authorize(delete)` = membership. History is stored per organization (`transfer_imports`, RLS); own jobs only without `admin.dataManagement` |
 | `v9/settings/exports` GET; `[exportId]/download` GET (`?org=`) | export history / file download | S + `authorize(export)` and the fields of the file, checked again at download; own jobs only without `admin.dataManagement` |
 
 ### 2.5 Attachments — 2 handlers (4 methods)

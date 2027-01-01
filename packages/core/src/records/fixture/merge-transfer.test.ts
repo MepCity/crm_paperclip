@@ -6,6 +6,9 @@ import { createFixtureRecordService, createFixtureTagService } from "./index";
 import { mergedGuests, mergedRows } from "./merge-transfer";
 import { loadedStore } from "./open-store";
 
+// Merges of every module are still stored from before only some of them could be merged.
+vi.mock("../merge-modules", () => ({ canMergeRecords: () => true }));
+
 let org = "";
 beforeEach(() => {
   org = randomUUID();

@@ -1,0 +1,194 @@
+import { randomUUID } from "node:crypto";
+import { expect, it } from "vitest";
+import { buildAccessSnapshot, standardPermissions } from "../access";
+import {
+  addTestFields,
+  everyField,
+  fieldBase,
+  fieldOptions,
+  mapTestFields,
+  type NewField,
+  retireTestField,
+} from "../customization/test-fields";
+import type { OrgContext } from "../tenancy/types";
+import type { RecordInput } from "./contract";
+import { conversionCopies, createFixtureRecordService } from "./fixture";
+
+const context = (): OrgContext => ({
+  orgId: randomUUID(),
+  orgSlug: "converted",
+  orgName: "Converted",
+  userId: "test-user",
+  role: "admin",
+});
+const text = (apiName: string, more: object = {}): NewField =>
+  ({ ...fieldBase, apiName, label: apiName, dataType: "text", maxLength: 50, ...more }) as NewField;
+const list = (apiName: string, ...options: string[]): NewField =>
+  ({
+    ...fieldBase,
+    apiName,
+    label: apiName,
+    dataType: "picklist",
+    picklist: fieldOptions(...options),
+  }) as NewField;
+
+async function document(ctx: OrgContext, module: "Quotes" | "Sales_Orders", more: RecordInput) {
+  const service = createFixtureRecordService(ctx);
+  const product = await service.create("Products", { Product_Name: randomUUID(), Unit_Price: 5 });
+  const lines = [
+    { Product_Name: { module: "Products", id: product.id }, Quantity: 1, List_Price: 5 },
+  ];
+  const { id } = await service.create(module, {
+    Subject: "Agreed",
+    Account_Name: { module: "Accounts", id: "500000000000000000" },
+    [module === "Quotes" ? "Quoted_Items" : "Ordered_Items"]: lines,
+    ...more,
+  } as RecordInput);
+  return { id, product: product.id };
+}
+
+it.each([
+  ["Quotes", "Sales_Orders"],
+  ["Quotes", "Invoices"],
+  ["Sales_Orders", "Invoices"],
+] as const)("carries the own fields both have from %s to %s", async (source, target) => {
+  const ctx = context();
+  await addTestFields(ctx, source, [...everyField, text("Only_Here")]);
+  await addTestFields(ctx, target);
+  const service = createFixtureRecordService(ctx);
+  const values = {
+    Memo: "two\nlines",
+    Mail: "a@b.example",
+    Count: 8,
+    Cost: 12.5,
+    Checked: false,
+    Day: "2031-05-17",
+    Choice: "b",
+    Choices: ["x", "z"],
+    Engineer: ctx.userId,
+  };
+  const { id, product } = await document(ctx, source, {
+    ...values,
+    Note: "one of it",
+    Only_Here: "stays",
+  });
+  await service.update(source, id, { Product: { module: "Products", id: product } });
+
+  const made = await service.get(target, await service.convertDocument(source, id, target));
+  expect(made.fields).toMatchObject({
+    ...values,
+    Product: { module: "Products", id: product },
+    // Worked out and numbered anew; a unique value stays with its record.
+    Total: 100,
+    Number: "K-7/26",
+    Note: null,
+  });
+  expect(made.fields).not.toHaveProperty("Only_Here");
+});
+
+it("leaves out what the new document does not accept instead of failing", async () => {
+  const ctx = context();
+  const several = (...options: string[]) => ({
+    ...list("Several", ...options),
+    dataType: "multiselectpicklist" as const,
+    acceptsJsonArray: true,
+  });
+  await addTestFields(ctx, "Quotes", [
+    list("Way", "road", "sea"),
+    several("a", "b"),
+    text("Long"),
+    text("Kind"),
+    text("Gone"),
+    list("Head", "h1", "h2"),
+    list("Child", "c1", "c2"),
+  ]);
+  await addTestFields(ctx, "Sales_Orders", [
+    list("Way", "road"),
+    several("a"),
+    text("Long", { maxLength: 3 }),
+    { ...fieldBase, apiName: "Kind", label: "Kind", dataType: "integer" } as NewField,
+    text("Gone"),
+    list("Head", "h1", "h2"),
+    list("Child", "c1", "c2"),
+  ]);
+  await mapTestFields(ctx, "Sales_Orders", ["Head", "Child"], { h1: ["c1"], h2: ["c2"] });
+  const service = createFixtureRecordService(ctx);
+  const { id } = await document(ctx, "Quotes", {
+    Way: "sea",
+    Several: ["a", "b"],
+    Long: "too long",
+    Kind: "5",
+    Gone: "x",
+    Head: "h1",
+    Child: "c2",
+  });
+  await retireTestField(ctx, "Sales_Orders", "Gone");
+  const order = await service.get(
+    "Sales_Orders",
+    await service.convertDocument("Quotes", id, "Sales_Orders"),
+  );
+  expect(order.fields).toMatchObject({
+    Way: null,
+    Several: ["a"],
+    Long: null,
+    Kind: null,
+    Head: "h1",
+    Child: null,
+  });
+  expect(order.fields.Gone ?? null).toBeNull();
+});
+
+it("does not show in the new document what the person may not read in the source", async () => {
+  const ctx = context();
+  for (const module of ["Quotes", "Sales_Orders"])
+    await addTestFields(ctx, module, [text("Secret"), text("Both_Hidden"), text("Plain")]);
+  const { id } = await document(ctx, "Quotes", {
+    Secret: "s1",
+    Both_Hidden: "s2",
+    Plain: "p",
+  });
+  const userId = "restricted";
+  const snapshot = buildAccessSnapshot({
+    orgId: ctx.orgId,
+    userId,
+    version: 1,
+    profile: { id: "p", kind: "standard", permissions: standardPermissions() },
+    fieldRows: [
+      { module: "Quotes", field: "Secret", access: "hidden" },
+      { module: "Quotes", field: "Both_Hidden", access: "hidden" },
+      { module: "Sales_Orders", field: "Both_Hidden", access: "hidden" },
+    ],
+    roles: [{ id: "ceo", name: "CEO", parentRoleId: null, shareWithPeers: false }],
+    members: [userId, ctx.userId].map((member) => ({
+      userId: member,
+      roleId: "ceo",
+      profileId: "p",
+    })),
+    groupMembers: [],
+    defaults: [{ module: "Quotes", level: "public_read" }],
+    rules: [],
+  });
+  const orderId = await createFixtureRecordService(
+    { ...ctx, userId, role: "member" },
+    { access: async () => snapshot },
+  ).convertDocument("Quotes", id, "Sales_Orders");
+  const { fields } = await createFixtureRecordService(ctx).get("Sales_Orders", orderId);
+  // Hidden in both it stays hidden, so the order keeps it for those who may read it.
+  expect(fields).toMatchObject({ Secret: null, Both_Hidden: "s2", Plain: "p" });
+});
+
+it("names the same fields to those who ask where values are copied", async () => {
+  const ctx = context();
+  await addTestFields(ctx, "Quotes", [...everyField, text("Only_Here")]);
+  await addTestFields(ctx, "Sales_Orders");
+  const service = createFixtureRecordService(ctx);
+  const fields = new Map<string, Awaited<ReturnType<typeof service.getModule>>["fields"]>();
+  for (const module of ["Quotes", "Sales_Orders", "Invoices"])
+    fields.set(module, (await service.getModule(module)).fields);
+  const names = conversionCopies("Quotes", (module) => fields.get(module) ?? [])
+    .filter(({ module }) => module === "Sales_Orders")
+    .map(({ to }) => to);
+  expect(names).toEqual(expect.arrayContaining(["Carrier", "Memo", "Choice", "Product"]));
+  for (const name of ["Note", "Number", "Total", "Photos", "Papers", "Only_Here"])
+    expect(names).not.toContain(name);
+});

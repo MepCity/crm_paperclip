@@ -48,19 +48,22 @@ describe("http transfer client", () => {
     await client.runImport("Contacts", "u1", settings);
     await client.listImports();
     await client.getImport("i 1");
-    await client.undoImport("i1");
+    await client.previewUndo("i1");
+    await client.undoImport("i1", "abc");
     await client.runExport({ module: "Deals", fields: "all", ids: ["1"] });
     await client.listExports();
     expect(calls.map((c) => [c.options?.method ?? "GET", c.path])).toEqual([
       ["POST", "/crm/v2.2/Contacts/actions/import"],
       ["GET", "/crm/v9/settings/imports"],
       ["GET", "/crm/v9/settings/imports/i%201"],
+      ["GET", "/crm/v9/settings/imports/i1/actions/undo"],
       ["POST", "/crm/v9/settings/imports/i1/actions/undo"],
       ["POST", "/crm/v2.2/Deals/actions/export"],
       ["GET", "/crm/v9/settings/exports"],
     ]);
     expect(calls[0]?.options?.body).toEqual({ uploadId: "u1", settings });
-    expect(calls[4]?.options?.body).toEqual({ fields: "all", ids: ["1"] });
+    expect(calls[4]?.options?.body).toEqual({ confirmed: "abc" });
+    expect(calls[5]?.options?.body).toEqual({ fields: "all", ids: ["1"] });
   });
 
   it.each(["Tasks", "Events", "Calls"] as const)("%s uses activity API paths", async (module) => {

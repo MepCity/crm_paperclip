@@ -55,8 +55,10 @@ const idOf = (input: TransferInput, key: string) => input.params[key] || invalid
 async function jsonBody(
   input: TransferInput,
   keys: readonly string[],
+  optional = false,
 ): Promise<Record<string, unknown>> {
   const text = await input.request.text();
+  if (!text && optional) return {};
   if (!text) return invalid("data", "Send a JSON body.");
   try {
     return onlyKeys(object(JSON.parse(text), "data"), keys);
@@ -357,10 +359,21 @@ export const transferOperations = {
     path: "/crm/v9/settings/imports/{importId}/refused",
     run: (service, input) => service.refusedRows(input.ctx, idOf(input, "importId")),
   },
+  previewUndo: {
+    method: "GET",
+    path: "/crm/v9/settings/imports/{importId}/actions/undo",
+    run: (service, input) => service.previewUndo(input.ctx, idOf(input, "importId")),
+  },
   undoImport: {
     method: "POST",
     path: "/crm/v9/settings/imports/{importId}/actions/undo",
-    run: (service, input) => service.undoImport(input.ctx, idOf(input, "importId")),
+    async run(service, input) {
+      const id = idOf(input, "importId");
+      const { confirmed } = await jsonBody(input, ["confirmed"], true);
+      if (confirmed === undefined) return service.undoImport(input.ctx, id);
+      if (typeof confirmed !== "string") return invalid("confirmed");
+      return service.undoImport(input.ctx, id, confirmed);
+    },
   },
   listExports: {
     method: "GET",

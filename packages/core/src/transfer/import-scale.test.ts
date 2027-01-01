@@ -207,7 +207,11 @@ describe("the size of an import", () => {
       const { ctx, start, transfers, visible } = await organization();
       const before = await visible();
       const job = await (await start(names("New", rows)))();
-      const entries = await walked(() => transfers.undoImport(ctx, job.id));
+      const entries = await walked(async () => {
+        const { imported, fingerprint } = await transfers.previewUndo(ctx, job.id);
+        expect(imported).toBe(rows);
+        await transfers.undoImport(ctx, job.id, fingerprint);
+      });
       expect(await visible()).toBe(before);
       return entries;
     };

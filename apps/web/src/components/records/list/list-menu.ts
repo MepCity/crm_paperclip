@@ -1,5 +1,6 @@
 import type { ModuleApiName } from "@crm/core/records";
 import { isMadeModule } from "@crm/core/records/made-modules";
+import { canMergeRecords } from "@crm/core/records/merge-modules";
 import type { MenuAction } from "@/components/ui/menu";
 import type { MessageKey, MessageValues } from "@/i18n/catalogs";
 
@@ -39,36 +40,17 @@ const activity = [...mass, "tags", "client-script", "export", "|", "print"] as c
 const document = ["tags", "drafts", "client-script", "export", "print"] as const;
 const booking = ["mass-delete", "tags", "export", "|", "print"] as const;
 const plain = [...mass, "tags", "drafts", ...end] as const;
-const made = [...mass, "tags", "drafts", "mass-email", "approve", "deduplicate", ...end] as const;
+const made = [...mass, "tags", "drafts", "mass-email", "approve", ...end] as const;
 
 /**
  * The "..." menu of each module, in the reference's order. This is the only place that says which
  * module offers what, so a difference between two modules is always a decision.
  */
 export const LIST_MENUS: Readonly<Record<string, readonly (ListMenuId | "|")[]>> = {
-  Leads: [
-    ...mass,
-    "mass-convert",
-    "tags",
-    "drafts",
-    "mass-email",
-    "approve",
-    "deduplicate",
-    "campaigns",
-    ...end,
-  ],
-  Contacts: [
-    ...mass,
-    "tags",
-    "drafts",
-    "mass-email",
-    "approve",
-    "deduplicate",
-    "campaigns",
-    ...end,
-  ],
-  Accounts: [...mass, "tags", "drafts", "deduplicate", ...end],
-  Deals: [...mass, "tags", "drafts", "mass-email", "deduplicate", ...end],
+  Leads: [...mass, "mass-convert", "tags", "drafts", "mass-email", "approve", "campaigns", ...end],
+  Contacts: [...mass, "tags", "drafts", "mass-email", "approve", "campaigns", ...end],
+  Accounts: [...mass, "tags", "drafts", ...end],
+  Deals: [...mass, "tags", "drafts", "mass-email", ...end],
   Campaigns: plain,
   Tasks: activity,
   Events: activity,
@@ -78,16 +60,7 @@ export const LIST_MENUS: Readonly<Record<string, readonly (ListMenuId | "|")[]>>
   Sales_Orders: document,
   Purchase_Orders: document,
   Invoices: document,
-  Vendors: [
-    ...mass,
-    "tags",
-    "reorder-purchase",
-    "drafts",
-    "mass-email",
-    "approve",
-    "deduplicate",
-    ...end,
-  ],
+  Vendors: [...mass, "tags", "reorder-purchase", "drafts", "mass-email", "approve", ...end],
   Price_Books: plain,
   Cases: [...mass, "tags", "drafts", "mass-email", "approve", ...end],
   Solutions: plain,
@@ -122,8 +95,17 @@ export const CREATE_MENUS: Readonly<Record<string, readonly CreateMenuId[]>> = {
   Appointments__s: [],
 };
 
-export const listMenuOf = (module: ModuleApiName) =>
-  LIST_MENUS[module] ?? (isMadeModule(module) ? made : plain);
+/** Finding duplicates follows the rows for drafts, mass mail and approval. */
+const withDuplicates = (rows: readonly (ListMenuId | "|")[]) => {
+  const before = ["drafts", "mass-email", "approve"] as const;
+  const at = Math.max(...before.map((id) => rows.indexOf(id))) + 1;
+  return [...rows.slice(0, at), "deduplicate" as const, ...rows.slice(at)];
+};
+/** Whether a module has duplicates to merge is decided in one place for the service as well. */
+export const listMenuOf = (module: ModuleApiName): readonly (ListMenuId | "|")[] => {
+  const rows = LIST_MENUS[module] ?? (isMadeModule(module) ? made : plain);
+  return canMergeRecords(module) ? withDuplicates(rows) : rows;
+};
 export const createMenuOf = (module: ModuleApiName) => CREATE_MENUS[module] ?? withImage;
 
 const LABELS = {

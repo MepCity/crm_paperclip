@@ -1,3 +1,5 @@
+import type { ImportUndoEffect } from "@crm/core";
+import { AppError } from "@crm/core/errors";
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
@@ -52,11 +54,16 @@ function exp(over: Partial<ExportJob> = {}): ExportJob {
 }
 function renderImports(
   jobs: ImportJob[],
-  over: { canUndo?: boolean; onUndo?: () => Promise<void> } = {},
+  over: {
+    canUndo?: boolean;
+    onUndo?: (job: ImportJob, confirmed: string) => Promise<void>;
+    loadUndo?: () => Promise<ImportUndoEffect>;
+  } = {},
 ) {
   return render(
     <ImportHistory
       jobs={jobs}
+      loadUndo={over.loadUndo ?? (async () => ({ imported: 3, related: [], fingerprint: "three" }))}
       onUndo={over.onUndo ?? (async () => {})}
       canUndo={() => over.canUndo ?? true}
       moduleLabel={label}
@@ -114,13 +121,15 @@ test("Undo confirm, cancel and error", async () => {
   renderImports([imp()], { onUndo });
   await user.click(screen.getByRole("button", { name: "Undo Import" }));
   let dlg = await screen.findByRole("alertdialog");
-  expect(within(dlg).getByText(/delete the 3 records added/)).toBeTruthy();
+  expect(await within(dlg).findByText(/delete the 3 records added/)).toBeTruthy();
+  expect(within(dlg).getByText("No other records are deleted with them.")).toBeTruthy();
   await user.click(within(dlg).getByRole("button", { name: "Cancel" }));
   await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
   expect(onUndo).not.toHaveBeenCalled();
 
   await user.click(screen.getByRole("button", { name: "Undo Import" }));
   dlg = await screen.findByRole("alertdialog");
+  await within(dlg).findByText(/delete the 3 records added/);
   await user.click(within(dlg).getByRole("button", { name: "Undo Import" }));
   expect((await screen.findByRole("alert")).textContent).toBe("Nope");
   await user.click(
@@ -128,6 +137,55 @@ test("Undo confirm, cancel and error", async () => {
   );
   await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
   expect(onUndo).toHaveBeenCalledTimes(2);
+  expect(onUndo).toHaveBeenLastCalledWith(expect.objectContaining({ id: "i1" }), "three");
+});
+
+test("Undo names what else goes, and counts again when that has changed", async () => {
+  const user = userEvent.setup();
+  const first = { imported: 2, related: [{ module: "Deals", count: 1 }], fingerprint: "a" };
+  const then = {
+    imported: 2,
+    related: [
+      { module: "Deals", count: 2 },
+      { module: "Notes", count: 1 },
+    ],
+    hidden: true as const,
+    fingerprint: "b",
+  };
+  const loadUndo = vi.fn().mockResolvedValueOnce(first).mockResolvedValue(then);
+  const onUndo = vi
+    .fn()
+    .mockRejectedValueOnce(new AppError("undo_unconfirmed", "It changed."))
+    .mockResolvedValue(undefined);
+  renderImports([imp()], { loadUndo, onUndo });
+  await user.click(screen.getByRole("button", { name: "Undo Import" }));
+  const dlg = await screen.findByRole("alertdialog");
+  expect(await within(dlg).findByText(/delete the 2 records added/)).toBeTruthy();
+  expect(within(dlg).getByText(/Recycle Bin with them: Deals \(1\)\./)).toBeTruthy();
+  const confirm = () => within(dlg).getByRole("button", { name: "Undo Import" });
+  await user.click(confirm());
+  expect(await within(dlg).findByText(/with them: Deals \(2\), Notes \(1\)\./)).toBeTruthy();
+  expect(within(dlg).getByText(/not allowed to see/)).toBeTruthy();
+  expect(within(dlg).getByRole("alert").textContent).toBe("It changed.");
+  await user.click(confirm());
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  expect(onUndo.mock.calls.map(([, confirmed]) => confirmed)).toEqual(["a", "b"]);
+});
+
+test("Undo that could not be counted deletes nothing and counts again", async () => {
+  const user = userEvent.setup();
+  const loadUndo = vi
+    .fn()
+    .mockRejectedValueOnce(new Error("Offline"))
+    .mockResolvedValue({ imported: 1, related: [], fingerprint: "one" });
+  const onUndo = vi.fn().mockResolvedValue(undefined);
+  renderImports([imp()], { loadUndo, onUndo });
+  await user.click(screen.getByRole("button", { name: "Undo Import" }));
+  const dlg = await screen.findByRole("alertdialog");
+  expect((await within(dlg).findByRole("alert")).textContent).toBe("Offline");
+  await user.click(within(dlg).getByRole("button", { name: "Undo Import" }));
+  expect(await within(dlg).findByText(/delete the 1 records added/)).toBeTruthy();
+  expect(onUndo).not.toHaveBeenCalled();
 });
 
 test("export history empty, download, retry", async () => {
@@ -211,6 +269,7 @@ test("loading state displays skeleton", () => {
     <ImportHistory
       jobs={[]}
       loading
+      loadUndo={async () => ({ imported: 0, related: [], fingerprint: "none" })}
       onUndo={async () => {}}
       canUndo={() => true}
       moduleLabel={label}
@@ -302,6 +361,7 @@ test("the import tab lists the modules the viewer may import into", async () => 
   render(
     <ImportHistory
       jobs={[]}
+      loadUndo={async () => ({ imported: 0, related: [], fingerprint: "none" })}
       onUndo={async () => {}}
       canUndo={() => true}
       moduleLabel={label}

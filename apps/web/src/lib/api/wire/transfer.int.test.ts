@@ -18,6 +18,7 @@ const loaders = {
   sampleCsv: () => import("@/app/crm/v2.2/[module]/actions/import_sample/route"),
   listImports: () => import("@/app/crm/v9/settings/imports/route"),
   getImport: () => import("@/app/crm/v9/settings/imports/[importId]/route"),
+  previewUndo: () => import("@/app/crm/v9/settings/imports/[importId]/actions/undo/route"),
   undoImport: () => import("@/app/crm/v9/settings/imports/[importId]/actions/undo/route"),
   listExports: () => import("@/app/crm/v9/settings/exports/route"),
   downloadExport: () => import("@/app/crm/v9/settings/exports/[exportId]/download/route"),
@@ -122,7 +123,15 @@ describe("transfer routes", () => {
     const foreign = await call("getImport", b, { params: { importId: job.id } });
     expect(foreign.status).toBe(404);
     expect((await call("undoImport", b, { params: { importId: job.id } })).status).toBe(404);
-    const undone = await call("undoImport", a, { params: { importId: job.id } });
+    const id = { params: { importId: job.id } };
+    expect((await call("previewUndo", b, id)).status).toBe(404);
+    const effect = await (await call("previewUndo", a, id)).json();
+    expect(effect).toMatchObject({ imported: 2, related: [] });
+    const changed = await call("undoImport", a, { ...id, json: { confirmed: "other" } });
+    expect(changed.status).toBe(409);
+    expect(await changed.json()).toMatchObject({ code: "undo_unconfirmed" });
+    const json = { confirmed: effect.fingerprint };
+    const undone = await call("undoImport", a, { ...id, json });
     expect(await undone.json()).toMatchObject({ status: "undone" });
   });
 

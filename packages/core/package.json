@@ -98,6 +98,7 @@
     "./records/global-set-service": "./src/records/fixture/global-set-service.ts",
     "./records/pipeline-service": "./src/records/fixture/pipeline-service.ts",
     "./records/pipelines": "./src/records/pipelines.ts",
+    "./records/merge-modules": "./src/records/merge-modules.ts",
     "./records/made-modules": "./src/records/made-modules.ts",
     "./records/partners": "./src/records/partners.ts",
     "./records/made": "./src/records/fixture/made/index.ts",

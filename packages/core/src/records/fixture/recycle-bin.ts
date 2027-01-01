@@ -39,6 +39,8 @@ export interface DeletionManifest {
   graph: readonly { module: string; id: string }[];
 }
 interface Dependencies {
+  /** The links by which a document names the one it was made from; only one live one may. */
+  sourceLinks?: readonly { module: string; field: string }[];
   picklistRelations?: Parameters<typeof cascadeParents>[3];
   userNames?: () => Promise<ReadonlyMap<string, string>>;
   /** The name of a record of which the reader sees only a part; undefined for the others. */
@@ -415,6 +417,29 @@ export function fixtureRecycleBinService(deps: Dependencies): RecycleBinService 
                 ],
               });
             }
+          }
+          // The rule of a conversion: a document has one live document made from it. Only what comes
+          // back is asked, so links made by hand between live documents stop nobody here.
+          for (const { field } of deps.sourceLinks?.filter((link) => link.module === module) ??
+            []) {
+            const sources = new Map<string, number>();
+            for (const record of store.records.values()) {
+              const source = attachmentParent(record.fields[field])?.id;
+              if (source) sources.set(source, (sources.get(source) ?? 0) + 1);
+            }
+            const again = restored.some((row) => {
+              const source = attachmentParent(row.record.fields[field])?.id;
+              return row.module === module && source && (sources.get(source) ?? 0) > 1;
+            });
+            if (again)
+              throw new ValidationError({
+                [seen(module, field)]: [
+                  errorText(
+                    "sourceConvertedAgain",
+                    "Only one document made from the same record can be in use. After this restore there would be more than one.",
+                  ),
+                ],
+              });
           }
           // Relationship pairs have an additional invariant beyond metadata uniqueness.
           if (module === "Contact_Roles" || module === "Campaign_Members") {

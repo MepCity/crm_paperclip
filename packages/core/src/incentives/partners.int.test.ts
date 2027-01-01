@@ -2,7 +2,7 @@ import { closeDb, createDb, type Database } from "@crm/db";
 import { createRecordStoreRepository } from "@crm/db/record-store";
 import { createTenantDatabase } from "@crm/db/tenancy";
 import { sql } from "drizzle-orm";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { cloneProfile, listProfiles, updateProfile } from "../access";
 import { DEFAULT_ORGANIZATION_TIME_ZONE, zonedDay } from "../format";
 import type { ProgramInput } from "../partners/model";
@@ -16,6 +16,9 @@ import { setOrganizationTimeZone, withOrg } from "../tenancy";
 import { addAccessTestMember, createTestOrganization, installTestApps } from "../testing";
 import type { PartnerScope, PlanInput } from "./model";
 import { Incentives } from "./service";
+
+// Merges of every module are still stored from before only some of them could be merged.
+vi.mock("../records/merge-modules", () => ({ canMergeRecords: () => true }));
 
 let db: Database;
 beforeAll(async () => {

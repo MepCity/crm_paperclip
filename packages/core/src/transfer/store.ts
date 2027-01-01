@@ -92,6 +92,8 @@ export interface TransferStore {
   /** Newest first. */
   imports(org: Org, query: TransferQuery): Promise<TransferEntry<ImportJob>[]>;
   import(org: Org, id: string, query: TransferQuery): Promise<TransferEntry<ImportJob> | undefined>;
+  /** The records an import made, as long as it can be undone. */
+  createdIds(org: Org, id: string): Promise<string[] | null>;
   /** The records the import added, for the one caller who may undo it now; null for others. */
   claimUndo(org: Org, id: string, now: Date, until: Date): Promise<string[] | null>;
   endUndo(org: Org, id: string, undone: boolean): Promise<void>;
@@ -301,6 +303,10 @@ export function createMemoryTransferStore(): TransferStore {
     async import(org, id, query) {
       const entry = of(org).imports.get(id);
       return entry && known(entry, query) ? shown(entry, query) : undefined;
+    },
+    async createdIds(org, id) {
+      const entry = of(org).imports.get(id);
+      return entry?.job.undoable ? [...entry.createdIds] : null;
     },
     async claimUndo(org, id, now, until) {
       const entry = of(org).imports.get(id);

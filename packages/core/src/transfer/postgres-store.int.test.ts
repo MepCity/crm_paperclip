@@ -124,6 +124,33 @@ describe("a restart", () => {
     expect(await service.listImports(ctx)).toMatchObject([{ status: "undone", undoable: false }]);
   });
 
+  it("does not lose the need to confirm what an undo takes along", async () => {
+    const { ctx } = await createTestOrganization();
+    const job = await runImport(start(), ctx, ["Ada", "Can"]);
+    const records = createFixtureRecordService(ctx);
+    const [lead] = await records.readAll("Leads", { fields: ["id"] });
+    const task = (Subject: string) =>
+      records.create("Tasks", { Subject, Who_Id: { module: "Leads", id: lead?.id ?? "" } });
+    await task("First");
+    const shown = await start().previewUndo(ctx, job.id);
+    expect(shown).toMatchObject({ imported: 2, related: [{ module: "Tasks", count: 1 }] });
+    await createFixtureRecordService(ctx).create("Tasks", {
+      Subject: "Second",
+      Who_Id: { module: "Leads", id: lead?.id ?? "" },
+    });
+    for (const confirmed of [undefined, shown.fingerprint])
+      await expect(start().undoImport(ctx, job.id, confirmed)).rejects.toMatchObject({
+        code: "undo_unconfirmed",
+      });
+    forgetRecordStoresForTests();
+    expect(await leads(ctx)).toBe(2);
+    const again = await start().previewUndo(ctx, job.id);
+    expect(again.related).toEqual([{ module: "Tasks", count: 2 }]);
+    expect((await start().undoImport(ctx, job.id, again.fingerprint)).status).toBe("undone");
+    forgetRecordStoresForTests();
+    expect(await leads(ctx)).toBe(0);
+  });
+
   it.each([
     ["before", { prepareImport: () => new Promise<void>(() => {}) }, "failed", 0],
     ["after", { completeImport: () => new Promise<void>(() => {}) }, "completed", 2],
