@@ -30,11 +30,14 @@ import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { fixtureCustomizationPort } from "@crm/core/records/fixture/metadata-projection";
 import { createTestOrganization, installTestApps } from "@crm/core/testing";
 import { eq, schema } from "@crm/db";
-import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { getApprovals } from "@/lib/approvals";
 import { getMadeModules } from "@/lib/made-modules";
 import { getRecordService, recordWriteObserver } from "@/lib/records";
 import { incentives } from "@/server/incentives";
+
+// Merges of every module are still stored from before only some of them could be merged.
+vi.mock("@crm/core/records/merge-modules", () => ({ canMergeRecords: () => true }));
 
 /**
  * The one promise of the partner portal (ADR 0047): a partner never sees a record of anyone else,

@@ -378,6 +378,7 @@
     "priceBookInactive": "This price book is not active.",
     "priceBookProduct": "This price book does not include the product.",
     "conversionTarget": "This record cannot be converted to that module.",
+    "mergeUnsupported": "Records of this module cannot be merged.",
     "alreadyConverted": "This record has already been converted.",
     "invalidEmail": "Enter a valid e-mail address.",
     "invalidPhone": "Enter a valid phone number.",

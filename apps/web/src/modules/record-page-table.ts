@@ -1,3 +1,4 @@
+import { canMergeRecords } from "@crm/core/records/merge-modules";
 import type { RecordMenuGroup } from "@/components/records/detail/record-header";
 import type { ModuleKey } from "@/components/ui/later-module";
 import { english, type MessageKey } from "@/i18n/catalogs";
@@ -88,9 +89,9 @@ const SALES_SETUP: readonly MenuRow[] = [
   "create-button",
   "create-client-script",
 ];
-const FULL: readonly MenuRow[] = ["print-preview", "find-merge-duplicates", "mail-merge"];
+const FULL: readonly MenuRow[] = ["print-preview", "mail-merge"];
 const SALES_MENU = [RECORD, FULL, SALES_SETUP];
-/** Neither merging of duplicates nor mail merge knows these modules. */
+/** Mail merge does not know these modules. */
 const PLAIN_MENU = [RECORD, ["print-preview"], PAGE_SETUP] as const;
 const DOCUMENT_MENU = [
   RECORD,
@@ -270,7 +271,7 @@ export const RECORD_PAGES: Readonly<Record<string, RecordPage>> = {
     lists: ["notes", "connected-records", "attachments", ...DOCUMENT_LISTS],
   },
   Vendors: {
-    menu: [RECORD, ["print-preview", "find-merge-duplicates"], PAGE_SETUP],
+    menu: PLAIN_MENU,
     buttons: ["edit"],
     lists: [
       "notes",
@@ -337,8 +338,14 @@ export const MADE_RECORD_PAGE: RecordPage = {
   lists: ["notes", "attachments", ...ACTIVITIES],
 };
 
-export const recordPageOf = (module: string): RecordPage =>
-  RECORD_PAGES[module] ?? MADE_RECORD_PAGE;
+export const recordPageOf = (module: string): RecordPage => {
+  const page = RECORD_PAGES[module] ?? MADE_RECORD_PAGE;
+  if (!canMergeRecords(module)) return page;
+  // Which modules merge duplicates is decided in one place for the service as well.
+  const withMerge = (id: MenuRow): MenuRow[] =>
+    id === "print-preview" ? [id, "find-merge-duplicates"] : [id];
+  return { ...page, menu: page.menu.map((rows) => rows.flatMap(withMerge)) };
+};
 
 const GROUPS = ["primary", "print", "setup"] as const;
 

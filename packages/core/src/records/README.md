@@ -445,6 +445,9 @@ record of that same group: the automatic fill never hands the master a pointer a
 itself or at a duplicate about to disappear. Lookup identity is the referenced module
 and ID, independent of name.
 
+Only the modules of `merge-modules.ts` have duplicates to merge; the menus of their lists and record
+pages come from the same list, and any other module answers `mergeUnsupported`.
+
 `merge` accepts a master and one or two distinct duplicates in its bound module
 and organization. It applies update validation and the existing update/delete
 lock checks to every participant, including the approval lock (update on the master,

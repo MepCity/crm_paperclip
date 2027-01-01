@@ -2,7 +2,7 @@ import { closeDb, createDb, type Database } from "@crm/db";
 import { createRecordStoreRepository } from "@crm/db/record-store";
 import { createTenantDatabase } from "@crm/db/tenancy";
 import { type SQL, sql } from "drizzle-orm";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createFixtureRecordService } from "../records/fixture";
 import { forgetRecordStoresForTests } from "../records/fixture/open-store";
 import { createRecordPersistence, installRecordPersistence } from "../records/persistence";
@@ -10,6 +10,9 @@ import type { OrgContext } from "../tenancy/types";
 import { addAccessTestMember, createTestOrganization, installTestApps } from "../testing";
 import type { ProgramInput, Requirement } from "./model";
 import { createPartnerPrograms, partnerMergeObserver } from "./programs";
+
+// Merges of every module are still stored from before only some of them could be merged.
+vi.mock("../records/merge-modules", () => ({ canMergeRecords: () => true }));
 
 let db: Database;
 beforeAll(async () => {

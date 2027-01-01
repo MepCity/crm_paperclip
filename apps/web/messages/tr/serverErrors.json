@@ -378,6 +378,7 @@
     "priceBookInactive": "Bu fiyat listesi etkin değil.",
     "priceBookProduct": "Bu fiyat listesi ürünü içermiyor.",
     "conversionTarget": "Bu kayıt o modüle dönüştürülemez.",
+    "mergeUnsupported": "Bu modülün kayıtları birleştirilemez.",
     "alreadyConverted": "Bu kayıt daha önce dönüştürülmüş.",
     "invalidEmail": "Geçerli bir e-posta adresi girin.",
     "invalidPhone": "Geçerli bir telefon numarası girin.",

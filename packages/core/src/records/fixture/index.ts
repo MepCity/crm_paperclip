@@ -147,6 +147,7 @@ import { isJsonArray, isJsonObject } from "../json";
 import { missingFields, requirementFields } from "../layout-rules";
 import type { LineItemTotals } from "../line-items";
 import { LOCK_FIELD, type RecordLockingService } from "../locking";
+import { canMergeRecords } from "../merge-modules";
 import { baselineFieldId, baselineLayoutId } from "../metadata";
 import { isMultiLookup, linkedListOf, linkedRefs, storedLinks } from "../multi-lookup";
 import { emailFilterFields, type OutsideRecordFilters } from "../outside-filters";
@@ -4992,6 +4993,12 @@ export function createFixtureRecordService(
     await prepareUnique(bundleFor(module).metadata.fields, moduleStore(module).records, pause);
     for (const { records } of [...state.modules.values()]) await prepareNaming(records, pause);
   };
+  const assertMergeable = (module: string) => {
+    if (!canMergeRecords(module))
+      throw new ForbiddenError(
+        errorText("mergeUnsupported", "Records of this module cannot be merged."),
+      );
+  };
   const merge = async (module: string, input: MergeInput): Promise<RecordData> => {
     assertWebformCanMutate();
     if (isCadenceActor || isJourneyActor)
@@ -5002,9 +5009,9 @@ export function createFixtureRecordService(
         "permission_denied",
       );
     assertModuleWritable(module);
+    assertMergeable(module);
     await prepareMerge(module);
     const bundle = bundleFor(module);
-    if (bundle.childModule) throw new ForbiddenError("Child modules do not support merge.");
     const ids = [...input.duplicateIds];
     const mergeAccess = await accessFor();
     if (mergeAccess) {
@@ -6532,6 +6539,7 @@ export function createFixtureRecordService(
       // Without an access source only the administrator membership may deduplicate (fail-closed).
       if (dedupAccess ? !dedupAccess.tool("findAndMerge", module) : ctx.role !== "admin")
         throw new ForbiddenError(undefined, "permission_denied");
+      assertMergeable(module);
       if (state.deduplicating.has(module))
         throw new ConflictError(
           errorText("dedupRunning", "Deduplication is already running for this module."),

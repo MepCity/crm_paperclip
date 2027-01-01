@@ -52,6 +52,9 @@ import {
   taskReminderMail,
 } from "./index";
 
+// Merges of every module are still stored from before only some of them could be merged.
+vi.mock("../records/merge-modules", () => ({ canMergeRecords: () => true }));
+
 const catalog = new JobCatalog(activityJobDefinitions);
 const MINUTE = 60_000;
 const DAY = 86_400_000;

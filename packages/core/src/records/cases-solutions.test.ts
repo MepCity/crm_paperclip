@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { NotFoundError, ValidationError } from "../errors";
 import { recordComments } from "./comments";
 import { describeRecordServiceContract } from "./contract-suite";
@@ -11,6 +11,9 @@ import { createFixtureRecordService } from "./fixture";
 import casesTable from "./fixture/cases/export-table.json";
 import { fixtureModules } from "./fixture/registry";
 import solutionsTable from "./fixture/solutions/export-table.json";
+
+// Merges of every module are still stored from before only some of them could be merged.
+vi.mock("./merge-modules", () => ({ canMergeRecords: () => true }));
 
 const now = new Date("2026-10-17T12:00:00Z");
 const make = (options = {}) =>
