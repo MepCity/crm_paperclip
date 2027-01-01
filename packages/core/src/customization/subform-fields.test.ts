@@ -67,6 +67,16 @@ const list = (apiName: string, subform: SubformFormat, more: Partial<NewField> =
     ...{ apiName, label: apiName, dataType: "subform", subform },
     ...more,
   }) as NewField;
+/** A list whose rows may hold nothing but a link. */
+const links = list("Links", {
+  ...standard,
+  ...{ title: "Text", bulkAdd: undefined },
+  columns: [
+    { apiName: "Text", label: "Text", dataType: "text" },
+    { apiName: "Done", label: "Done", dataType: "boolean" },
+    { apiName: "Product", label: "Customer", dataType: "lookup", lookup: { module: "Accounts" } },
+  ],
+});
 const sum = (apiName: string, rollup: NewField["rollup"], dataType: NewField["dataType"]) =>
   ({
     ...{ ...fieldBase, readOnly: true, massUpdate: false },
@@ -223,6 +233,56 @@ describe("a subform", () => {
     await service.delete("Accounts", [id]);
     await restore();
     expect((await rowsOf(service, id))[0]).toMatchObject({ Task: "b", Product: { name: "Other" } });
+  });
+
+  it("keeps a row that holds nothing but a link to a deleted record", async () => {
+    const { service } = await setup("sub-bin-alone", links);
+    const other = await account(service, "Other");
+    const id = await account(service, "One", {
+      Links: [{ Product: ref(other) }, { Text: "b" }, { Text: "c" }],
+    });
+    await service.delete("Accounts", [other]);
+    // A form leaves out the row that reads as empty.
+    const [lost, second, third] = await rowsOf(service, id, "Links");
+    expect(lost).toMatchObject({ Text: null, Product: null });
+    const seen = { Links: await rowsOf(service, id, "Links") } as never;
+    await service.update("Accounts", id, { Links: [{ ...second, Text: "x" }, third] as never });
+    await service.update("Accounts", id, { Links: [second] as never }, { seen });
+    expect(await rowsOf(service, id, "Links")).toMatchObject([{ Product: null }, { Text: "x" }]);
+    await service.update("Accounts", id, { Links: null });
+    const { entries } = await service.recycleBin.list({ module: "Accounts" });
+    await service.recycleBin.restore(entries.map((entry) => entry.id));
+    expect(await rowsOf(service, id, "Links")).toMatchObject([
+      { id: lost?.id, Product: { name: "Other" } },
+    ]);
+    // A row that can be read is removed by leaving it out.
+    await service.update("Accounts", id, { Links: null });
+    expect(await rowsOf(service, id, "Links")).toEqual([]);
+  });
+
+  it("removes such a row when it is named for it, and when its link is gone for good", async () => {
+    const { service } = await setup("sub-bin-named", links);
+    const other = await account(service, "Other");
+    const Links = [{ Product: ref(other) }, { Text: "b" }] as never;
+    const [id, twin] = [
+      await account(service, "One", { Links }),
+      await account(service, "Two", { Links }),
+    ];
+    await service.delete("Accounts", [other]);
+    const [lost, second] = await rowsOf(service, id, "Links");
+    await service.update(
+      "Accounts",
+      id,
+      { Links: [{ id: lost?.id, _delete: null }, second] as never },
+      { patchRows: true },
+    );
+    expect(await rowsOf(service, id, "Links")).toMatchObject([{ Text: "b" }]);
+    const { entries } = await service.recycleBin.list({ module: "Accounts" });
+    await service.recycleBin.purge(entries.map((entry) => entry.id));
+    await service.update("Accounts", twin, {
+      Links: (await rowsOf(service, twin, "Links")).slice(1) as never,
+    });
+    expect(await rowsOf(service, twin, "Links")).toMatchObject([{ Text: "b" }]);
   });
 
   it("follows a merged record and keeps the rows of the record that stays", async () => {

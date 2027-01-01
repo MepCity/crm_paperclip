@@ -3525,12 +3525,18 @@ export function createFixtureRecordService(
     id: string,
     input: RecordInput,
     stored: RecordData["fields"],
+    sent?: RecordInput,
   ): RecordInput => {
     const { fields } = bundleFor(module).metadata;
     const settled = settledLinks(
       fields,
-      withHiddenLinks(fields, input, stored, (target, targetId) =>
-        isLive(target, targetId) ? false : isRecoverable(target, targetId),
+      withHiddenLinks(
+        fields,
+        input,
+        stored,
+        (target, targetId) => !isLive(target, targetId) && isRecoverable(target, targetId),
+        (field, row) =>
+          subformRows(sent?.[field]).some(({ id, _delete }) => id === row && _delete === null),
       ),
       stored,
       isLive,
@@ -7706,7 +7712,13 @@ export function createFixtureRecordService(
             written = keepUnshownCells(definitions, written, shown.fields, record.fields);
             assertAppointmentAction(module, written, record.fields, writer);
           }
-          const settled = settleLinks(module, id, written, record.fields);
+          const settled = settleLinks(
+            module,
+            id,
+            written,
+            record.fields,
+            options?.patchRows ? input : undefined,
+          );
           if (guarded) writer?.assertWrite(module, settled, record.fields);
           const fields: Record<string, FieldValue> = {
             ...copy(record.fields),

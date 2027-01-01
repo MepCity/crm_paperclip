@@ -342,7 +342,7 @@ along, and restoring it brings back:
 | Rules | Each deleted record starts the delete rules and webhooks of its own module once, as for activities before. |
 | Stock | Deleting an order never changed stock (ADR 0022 §6); neither does deleting it with its account. |
 | History | `record_deleted` and `record_restored` per record, all under one operation. |
-| Restore | The entry brings back exactly the records of its deletion, with links, tags and files. A record deleted earlier keeps its own entry and waits while its parent is in the bin; once the parent is gone for good it can return without it. A link to a deleted record never blocks a restore. |
+| Restore | The entry brings back exactly the records of its deletion, with links, tags and files. A record deleted earlier keeps its own entry and waits while its parent is in the bin; once the parent is gone for good it can return without it. A link to a deleted record never blocks a restore. A subform row that holds nothing but such a link stays with its record while the link cannot be read, also when somebody saves the other rows. |
 
 ## Consequences and future verification
 

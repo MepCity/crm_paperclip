@@ -136,29 +136,44 @@ export function currentRows(
 
 /**
  * Somebody who saves a row cannot see its link to a record in the recycle bin; it stays, so it is
- * there again when that record is restored.
+ * there again when that record is restored. A row that holds nothing else reads as empty and is
+ * left out by forms: it stays too, unless it is named in `removed`.
  */
 export function withHiddenLinks(
   fields: readonly FieldDefinition[],
   input: RecordInput,
   stored: Fields,
   recoverable: (module: string, id: string) => boolean,
+  removed: (field: string, id: string | undefined) => boolean,
 ): RecordInput {
   const next: Record<string, FieldValue> = {};
   for (const field of fields.filter(isSubform)) {
+    if (!Object.hasOwn(input, field.apiName)) continue;
     const rows = subformRows(input[field.apiName]);
-    const links = subformColumns(field).filter((column) => column.dataType === "lookup");
-    if (!rows.length || !links.length) continue;
-    const before = new Map(subformRows(stored[field.apiName]).map((row) => [row.id, row]));
-    next[field.apiName] = rows.map((row) => {
+    const columns = subformColumns(field).filter((column) => !column.readOnly);
+    const links = columns.filter((column) => column.dataType === "lookup");
+    const old = subformRows(stored[field.apiName]);
+    if (!old.length || !links.length) continue;
+    const before = new Map(old.map((row) => [row.id, row]));
+    const sent = new Set(rows.map((row) => row.id));
+    const hidden = (cell: unknown) => isRef(cell) && recoverable(cell.module, cell.id);
+    const kept = rows.map((row) => {
       const lost = links.flatMap(({ apiName }) => {
         const ref = before.get(row.id)?.[apiName];
-        return row[apiName] == null && isRef(ref) && recoverable(ref.module, ref.id)
+        return row[apiName] == null && ref !== undefined && hidden(ref)
           ? [[apiName, ref] as const]
           : [];
       });
       return lost.length ? { ...row, ...Object.fromEntries(lost) } : row;
     });
+    for (const [place, row] of old.entries()) {
+      if (sent.has(row.id) || removed(field.apiName, row.id)) continue;
+      const cells = columns.map(({ apiName }) => [apiName, row[apiName] ?? null] as const);
+      const shown = cells.filter(([, cell]) => !hidden(cell));
+      if (shown.length < cells.length && isBlankRow(Object.fromEntries(shown)))
+        kept.splice(place, 0, row);
+    }
+    if (kept.length) next[field.apiName] = kept;
   }
   return Object.keys(next).length ? { ...input, ...next } : input;
 }
