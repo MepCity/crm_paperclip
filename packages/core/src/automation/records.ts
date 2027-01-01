@@ -19,7 +19,7 @@ import type {
   RecordWriteOptions,
 } from "../records/contract";
 import { fileNames, isFileField } from "../records/files";
-import { subformRows } from "../records/subform";
+import { shownRows, subformRows } from "../records/subform";
 import type { TagService } from "../records/tags";
 import { holdsRows, rowKey } from "../records/write-conflict";
 import type { RecordWriteObserver } from "../records/write-observer";
@@ -65,12 +65,19 @@ export type RuleRecordsFactory = (
 /** Changes nobody made on purpose; they never count as an edit. */
 const BOOKKEEPING = new Set(["Modified_Time", "Modified_By", LAST_ACTIVITY_TIME, "Tag"]);
 
+const LINK_KEYS = new Set(["module", "id", "name"]);
+/** A link to a record, not a row that happens to have a column named `module`. */
 const isReference = (value: unknown): value is { module: string; id: string } =>
-  typeof value === "object" && value !== null && "module" in value && "id" in value;
+  typeof value === "object" &&
+  value !== null &&
+  "module" in value &&
+  "id" in value &&
+  Object.keys(value).every((key) => LINK_KEYS.has(key));
 const comparable = (value: unknown): unknown => {
   if (value === undefined || value === null || value === "") return null;
   // A stored reference and the same reference read back differ only in the name.
-  if (Array.isArray(value)) return value.map((item) => (isReference(item) ? item.id : item));
+  if (Array.isArray(value))
+    return value.map((item) => (isReference(item) ? [item.module, item.id] : item));
   if (typeof value === "object" && "id" in value) return String((value as { id: unknown }).id);
   return value;
 };
@@ -92,10 +99,11 @@ export const wouldChange = (record: RecordData, values: RecordInput): boolean =>
  * work out does not count, nor the ids they are given: only a fixed row is known by its own.
  */
 const sameRows = (field: FieldDefinition, a: unknown, b: unknown): boolean => {
-  if (sameFieldValue(a, b)) return true;
+  const fixed = field.subform?.type === "fixed";
+  // Nothing stored and the empty rows that a fixed subform shows for it are the same.
   const keys = (value: unknown) =>
-    subformRows(value)
-      .map((row) => `${field.subform?.type === "fixed" ? row.id : ""} ${rowKey(field, row)}`)
+    (fixed ? shownRows(field, value as FieldValue | undefined) : subformRows(value))
+      .map((row) => `${fixed ? row.id : ""} ${rowKey(field, row)}`)
       .sort();
   return sameFieldValue(keys(a), keys(b));
 };

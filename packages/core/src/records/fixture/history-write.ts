@@ -20,7 +20,7 @@ import { LOCK_FIELD } from "../locking";
 import { isMultiLookup, linkedRefs } from "../multi-lookup";
 import { isPicklistHistoryModule } from "../picklist-history";
 import { sameValue } from "../same-value";
-import { rowChanges } from "../subform";
+import { rowChanges, type SubformRow } from "../subform";
 import type { FixtureModuleStore } from "./hooks";
 import type { FixtureModuleBundle } from "./registry";
 import { changedKeys } from "./versioned-map";
@@ -77,9 +77,12 @@ export function historyChanges(
     if (audit.has(field.apiName)) return [];
     const old = storedValue(field, before.fields[field.apiName]);
     const next = storedValue(field, after.fields[field.apiName]);
-    if (sameValue(comparable(old), comparable(next))) return [];
+    if (!field.subform && sameValue(comparable(old), comparable(next))) return [];
     if (field.subform) {
-      const rows = rowChanges(field, old, next, (a, b) => sameValue(comparable(a), comparable(b)));
+      // Cell by cell: a row may have a column named `module`, which makes it no link.
+      const cells = (row: SubformRow) =>
+        Object.fromEntries(Object.entries(row).map(([name, cell]) => [name, comparable(cell)]));
+      const rows = rowChanges(field, old, next, (a, b) => sameValue(cells(a), cells(b)));
       if (!rows.length) return [];
       const told = { old: null, new: null, oldDisplay: null, newDisplay: null, rows };
       return [{ apiName: field.apiName, label: field.label, dataType: field.dataType, ...told }];

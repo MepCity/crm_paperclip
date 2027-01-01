@@ -6,11 +6,11 @@ import {
   type NewField,
 } from "../customization/test-fields";
 import type { FieldDefinition, FieldValue, RecordInput } from "../records/contract";
-import { createFixtureRecordService } from "../records/fixture";
+import { createFixtureRecordHistoryService, createFixtureRecordService } from "../records/fixture";
 import type { SubformRow } from "../records/subform";
 import type { RecordWriteEvent } from "../records/write-observer";
 import type { OrgContext } from "../tenancy/types";
-import { changedFields } from "./records";
+import { changedFields, wouldChange } from "./records";
 
 const column = (apiName: string, dataType: string, more = {}) => ({
   ...{ apiName, label: apiName, dataType },
@@ -139,6 +139,55 @@ it("counts a change of the rows of an own subform, but not of what they work out
   // A fixed row is another one than the next with the same content.
   expect(await edit("Leads", old, { Plan: [{ id: "r1", Target: "x" }] })).toEqual(["Plan"]);
   expect(await edit("Leads", old, { Plan: [{ id: "r2", Target: "x" }] })).toEqual(["Plan"]);
+});
+
+it("does not count the rows a fixed subform shows before anybody filled it in", async () => {
+  const { ctx, records, edit } = await setup();
+  const { id } = await records.create("Leads", { Last_Name: "Old", Company: "Acme" });
+  await addTestFields(ctx, "Leads", [
+    list("Plan", {
+      ...{ type: "fixed", maxRows: 2, reorder: false },
+      columns: [
+        column("Part", "picklist", { given: true, picklist: fieldOptions("A", "B") }),
+        column("Target", "text"),
+      ],
+      rows: [
+        { id: "r1", values: { Part: "A" } },
+        { id: "r2", values: { Part: "B" } },
+      ],
+    }),
+  ]);
+  const made = (await records.create("Leads", { Last_Name: "New", Company: "Acme" })).id;
+  for (const lead of [id, made]) {
+    expect(await edit("Leads", lead, { Company: "Acme" })).toEqual([]);
+    expect(await edit("Leads", lead, { Plan: [{ id: "r1", Target: "x" }] })).toEqual(["Plan"]);
+  }
+});
+
+it("reads a row with a column named like a part of a link as a row", async () => {
+  const { ctx, records, edit, rowsOf } = await setup();
+  await addTestFields(ctx, "Leads", [
+    list("Lines", {
+      ...{ type: "standard", maxRows: 5, reorder: true },
+      columns: [column("module", "text"), column("Hours", "double", { decimalPlaces: 2 })],
+    }),
+  ]);
+  const { id } = await records.create("Leads", {
+    ...{ Last_Name: "Old", Company: "Acme" },
+    Lines: [{ module: "A", Hours: 2 }] as unknown as FieldValue,
+  });
+  const before = await records.get("Leads", id);
+  const [row] = await rowsOf("Leads", id, "Lines");
+  const Lines = [{ ...row, Hours: 5 }] as FieldValue;
+  expect(wouldChange(before, { Lines })).toBe(true);
+  expect(wouldChange(before, { Lines: [row] as FieldValue })).toBe(false);
+  expect(await edit("Leads", id, { Lines })).toEqual(["Lines"]);
+  const { events } = await createFixtureRecordHistoryService(ctx).list("Leads", id, {
+    perPage: 10,
+  });
+  expect(events.flatMap(({ changes }) => changes)).toContainEqual(
+    expect.objectContaining({ apiName: "Lines" }),
+  );
 });
 
 it("leaves rows nobody enters in the record out", () => {
