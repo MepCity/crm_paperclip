@@ -35,8 +35,10 @@ marked *assumption* below was not seen.
      prices are taken over as they were agreed.
    - Own fields that both documents have under the same API name and with the same kind of value come
      along, as measured. Calculated, numbered, read-only, unique and file fields and row lists do
-     not. A value the new document does not accept stays empty, and so does one that the user may
-     not read in the source but could read in the new document.
+     not. A value the new document does not accept stays empty, and so does one that any
+     profile could read better in the new document than in the source: what is hidden has to be
+     hidden there, what is masked needs a mask there that covers as much. The settings of all
+     profiles decide, so it does not matter who converts.
 4. **Price books.** A book is Flat or Differential and has ranges of whole quantities that follow
    each other without gap or overlap. Flat prices the whole quantity with one range; Differential
    prices every slice with its own range and the line shows the average. Outside the ranges the list

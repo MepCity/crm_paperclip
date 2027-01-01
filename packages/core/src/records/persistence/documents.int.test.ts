@@ -2,15 +2,18 @@ import { randomUUID } from "node:crypto";
 import { closeDb, createDb, type Database } from "@crm/db";
 import { createRecordStoreRepository, type RecordStoreRepository } from "@crm/db/record-store";
 import { createTenantDatabase } from "@crm/db/tenancy";
+import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { listProfiles } from "../../access";
 import {
   addTestFields,
   fieldBase,
   fieldOptions,
   type NewField,
 } from "../../customization/test-fields";
-import { maskingSettings, saveMaskingSettings } from "../../masking";
+import { fieldRestrictions, maskingSettings, saveMaskingSettings } from "../../masking";
 import { NO_MASKING } from "../../masking/model";
+import { withOrg } from "../../tenancy";
 import type { OrgContext } from "../../tenancy/types";
 import { createTestOrganization } from "../../testing";
 import type { RecordInput } from "../contract";
@@ -109,6 +112,41 @@ it("asks to mask an own field also where a conversion copies it", async () => {
     fieldErrorTexts: { "Quotes.Secret": [{ key: "maskingCopy" }] },
   });
   await save({ Quotes, Sales_Orders: { Secret: rule } });
+});
+
+it("reads what every profile is kept from, without administrators", async () => {
+  const { ctx } = await createTestOrganization();
+  const secret: NewField = {
+    ...{ ...fieldBase, apiName: "Secret", label: "Secret" },
+    ...{ dataType: "text", maxLength: 20 },
+  };
+  for (const module of ["Quotes", "Sales_Orders"]) await addTestFields(ctx, module, [secret]);
+  const profiles = await listProfiles(ctx);
+  const idOf = (kind: string) => profiles.find((profile) => profile.kind === kind)?.id ?? "";
+  const hide = (profileId: string, module: string) =>
+    withOrg(ctx, (tx) =>
+      tx.execute(sql`INSERT INTO access_field_permissions
+        (organization_id, profile_id, module, field_api_name, access)
+        VALUES (${ctx.orgId}, ${profileId}, ${module}, 'Secret', 'hidden')`),
+    );
+  await hide(idOf("administrator"), "Sales_Orders");
+  await hide(idOf("standard"), "Quotes");
+  expect(await fieldRestrictions(ctx)).toEqual({
+    masked: undefined,
+    hidden: [{ module: "Quotes", field: "Secret", profileId: idOf("standard") }],
+  });
+  const convert = async () => {
+    const { id } = await quote(ctx, { Secret: "s1" });
+    forgetRecordStoresForTests();
+    const records = createFixtureRecordService(ctx, {
+      fieldRestrictions: () => fieldRestrictions(ctx),
+    });
+    const order = await records.convertDocument("Quotes", id, "Sales_Orders");
+    return (await stored(ctx).get("Sales_Orders", order)).fields.Secret ?? null;
+  };
+  expect(await convert()).toBeNull();
+  await hide(idOf("standard"), "Sales_Orders");
+  expect(await convert()).toBe("s1");
 });
 
 it("keeps two converted orders and their invoices apart", async () => {

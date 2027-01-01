@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
 import { childRecordLevel, levelAllows, maxLevel } from "../../access/evaluate";
 import type { TeamChildAction } from "../../access/team-model";
 import type { AccessLevel, AccessSnapshot } from "../../access/types";
@@ -38,11 +38,12 @@ import {
 } from "../../errors";
 import { DEFAULT_ORGANIZATION_TIME_ZONE, toRecordInstant, zonedDay } from "../../format";
 import { withMasks } from "../../masking/access";
-import { looksMasked } from "../../masking/model";
+import { copyKeeps, type FieldRestrictions, looksMasked } from "../../masking/model";
 import { withoutMasks } from "../../masking/write";
 import type { OrgContext } from "../../tenancy/types";
 import { foldCase } from "../../text";
 import { turnTaker } from "../../turns";
+import { derivePurposeKey } from "../../webforms/tokens";
 import { webformModuleStatus } from "../../webforms/types";
 import { ABM_FIELDS } from "../abm";
 import {
@@ -695,6 +696,11 @@ export interface FixtureRecordServiceOptions extends FixtureHistoryPermissions {
    * which production callers must request explicitly with `system: true`.
    */
   access?: RecordAccessSource;
+  /**
+   * The hidden and masked fields of every profile, which decide what a conversion may copy.
+   * Without it only the profile of the person is known.
+   */
+  fieldRestrictions?: () => Promise<FieldRestrictions>;
   /** Marks an intentional system actor (automation, worker, approval write-back). */
   system?: boolean;
   /** Compare and return the masks a record page starts with, including ones it can lift. */
@@ -5738,6 +5744,21 @@ export function createFixtureRecordService(
     }
     return [];
   };
+  const copyRestrictions = async (): Promise<FieldRestrictions> => {
+    if (options?.fieldRestrictions) return options.fieldRestrictions();
+    const snapshot = await options?.access?.();
+    if (!snapshot) return { masked: undefined, hidden: [] };
+    const { profileId, profileKind, fieldAccess, masking } = snapshot;
+    const fields = profileKind === "administrator" ? [] : [...fieldAccess];
+    return {
+      masked: masking?.fields,
+      hidden: fields.flatMap(([module, own]) =>
+        [...own].flatMap(([field, mode]) =>
+          mode === "hidden" ? [{ module, field, profileId }] : [],
+        ),
+      ),
+    };
+  };
   /**
    * Adds the values of the organization's own fields that both documents have. What the new
    * document does not accept, such as an option only the source offers, stays empty there.
@@ -5747,16 +5768,19 @@ export function createFixtureRecordService(
     target: ConversionTarget,
     fields: RecordData["fields"],
     input: Record<string, FieldValue>,
+    restrictions: FieldRestrictions,
   ) => {
     const { metadata } = bundleFor(target);
     const live = liveLinks(source, fields);
-    const hidden = reader?.hiddenFields(source);
-    const hiddenThere = reader?.hiddenFields(target);
+    const absent = reader?.absentFields(source);
+    const absentThere = reader?.absentFields(target);
     const copied = new Set<string>();
     for (const field of sharedOwnFields(bundleFor(source).metadata.fields, metadata.fields)) {
       const name = field.apiName;
-      // Whoever may not read the value must not find it in the new document.
-      if (hidden?.has(name) && !hiddenThere?.has(name)) continue;
+      // Nobody may read the value better in the new document, whoever converts.
+      if (!copyKeeps(restrictions, [source, name], [target, name])) continue;
+      // The way out that is used can withhold more than the settings of the profiles.
+      if (absent?.has(name) && !absentThere?.has(name)) continue;
       const stored = live[name];
       const value =
         Array.isArray(stored) && field.picklist
@@ -5801,6 +5825,7 @@ export function createFixtureRecordService(
     const acc = await accessFor();
     if (acc && !acc.can(target, "create")) throw new ForbiddenError(undefined, "permission_denied");
     await assertRecordLevel(source, [id], "read");
+    const restrictions = await copyRestrictions();
     let rows: readonly unknown[] = [];
     const created = await observedAtomic(
       { module: target, mechanism: conversion.mechanism },
@@ -5817,7 +5842,7 @@ export function createFixtureRecordService(
           ...Object.entries(conversion.fields),
         ])
           if (fields[from] != null) input[to] = copy(fields[from]);
-        copyOwnValues(source, target, fields, input);
+        copyOwnValues(source, target, fields, input, restrictions);
         input.Header_Tax_Rates = headerTaxRates(fields).map((tax) => ({ ...tax }));
         input.Status = "Created";
         if (conversion.link)
@@ -7870,8 +7895,9 @@ export function createFixtureRecordService(
         ...{ imported: roots.length, related },
         ...(hidden ? { hidden } : {}),
         ...(refusal ? { refusal } : {}),
-        fingerprint: createHash("sha256")
-          .update(JSON.stringify([job, set.sort()]))
+        // Signed, so that nobody can find out a record they may not see by trying its id.
+        fingerprint: createHmac("sha256", derivePurposeKey("import-undo"))
+          .update(JSON.stringify([ctx.orgId, job, set.sort()]))
           .digest("hex"),
       };
     },

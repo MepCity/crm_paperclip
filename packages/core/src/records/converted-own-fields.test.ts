@@ -10,6 +10,7 @@ import {
   type NewField,
   retireTestField,
 } from "../customization/test-fields";
+import type { MaskStyle } from "../masking/model";
 import type { OrgContext } from "../tenancy/types";
 import type { RecordInput } from "./contract";
 import { conversionCopies, createFixtureRecordService } from "./fixture";
@@ -175,6 +176,66 @@ it("does not show in the new document what the person may not read in the source
   const { fields } = await createFixtureRecordService(ctx).get("Sales_Orders", orderId);
   // Hidden in both it stays hidden, so the order keeps it for those who may read it.
   expect(fields).toMatchObject({ Secret: null, Both_Hidden: "s2", Plain: "p" });
+});
+
+const mask = (style: MaskStyle, count: number | null = null, ...profiles: string[]) => ({
+  ...{ type: "text" as const, style, count, profiles },
+});
+const hide = (module: string, profileId: string) => ({ module, field: "Secret", profileId });
+type Rule = ReturnType<typeof mask>;
+it.each<[string, { from?: Rule; to?: Rule; hidden?: ReturnType<typeof hide>[] }, boolean]>([
+  ["restricts nobody", {}, true],
+  ["masks the source only", { from: mask("full") }, false],
+  ["masks both alike", { from: mask("first", 4, "a"), to: mask("first", 4, "a") }, true],
+  [
+    "lifts the mask there for more",
+    { from: mask("full", null, "a"), to: mask("full", null, "a", "b") },
+    false,
+  ],
+  [
+    "lifts the mask there for fewer",
+    { from: mask("full", null, "a", "b"), to: mask("full", null, "a") },
+    true,
+  ],
+  ["covers less there", { from: mask("full"), to: mask("last", 4) }, false],
+  ["covers fewer characters there", { from: mask("first", 5), to: mask("first", 4) }, false],
+  ["covers the other end there", { from: mask("first", 4), to: mask("last", 4) }, false],
+  ["covers more there", { from: mask("first", 4), to: mask("full") }, true],
+  ["masks the target only", { to: mask("last", 4) }, true],
+  ["hides the source only", { hidden: [hide("Quotes", "p")] }, false],
+  ["hides both", { hidden: [hide("Quotes", "p"), hide("Sales_Orders", "p")] }, true],
+  [
+    "hides it from other profiles there",
+    { hidden: [hide("Quotes", "p"), hide("Sales_Orders", "q")] },
+    false,
+  ],
+  [
+    "hides the source and masks the target",
+    { to: mask("first", 3), hidden: [hide("Quotes", "p")] },
+    false,
+  ],
+  [
+    "hides the source and masks the target completely",
+    { to: mask("full"), hidden: [hide("Quotes", "p")] },
+    false,
+  ],
+])("decides by the settings of all profiles: %s", async (_name, rules, copied) => {
+  const ctx = context();
+  for (const module of ["Quotes", "Sales_Orders"])
+    await addTestFields(ctx, module, [text("Secret")]);
+  const { id } = await document(ctx, "Quotes", { Secret: "ABCDEFGHIJ" });
+  const { from, to, hidden = [] } = rules;
+  const masked = {
+    ...(from ? { Quotes: { Secret: from } } : {}),
+    ...(to ? { Sales_Orders: { Secret: to } } : {}),
+  };
+  // Nothing is hidden from the one who converts.
+  const service = createFixtureRecordService(ctx, {
+    fieldRestrictions: async () => ({ masked, hidden }),
+  });
+  const order = await service.convertDocument("Quotes", id, "Sales_Orders");
+  const { fields } = await createFixtureRecordService(ctx).get("Sales_Orders", order);
+  expect(fields.Secret ?? null).toBe(copied ? "ABCDEFGHIJ" : null);
 });
 
 it("names the same fields to those who ask where values are copied", async () => {

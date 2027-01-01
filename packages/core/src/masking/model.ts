@@ -258,6 +258,48 @@ export function copyTells(
   return !target?.profiles.every((id) => source.profiles.includes(id));
 }
 
+/** Who meets which fields hidden or masked, in every profile and not only in that of one person. */
+export interface FieldRestrictions {
+  masked: MaskingSettings["fields"] | undefined;
+  /** Administrators see every field, so a field is never hidden from their profile. */
+  hidden: readonly { module: string; field: string; profileId: string }[];
+}
+
+/** Whether a mask leaves nothing to read that the other one covers. */
+function covers(mask: StoredMaskRule, other: StoredMaskRule): boolean {
+  const styleOf = ({ type, style }: StoredMaskRule) =>
+    stylesOf(type).includes(style) ? style : "full";
+  const style = styleOf(mask);
+  if (style === "full") return true;
+  return style === styleOf(other) && (mask.count ?? 0) >= (other.count ?? 0);
+}
+
+/**
+ * Whether a copy can be read no better than its source by anybody. A field that is hidden has to
+ * be hidden there too, since a mask tells that there is a value. A masked one needs a mask that
+ * covers as much: it also holds for templates, files and profiles that are made later.
+ */
+export function copyKeeps(
+  { masked, hidden }: FieldRestrictions,
+  from: FieldPlace,
+  to: FieldPlace,
+): boolean {
+  const hiddenIn = ([module, field]: FieldPlace) =>
+    new Set(
+      hidden.flatMap((row) => (row.module === module && row.field === field ? row.profileId : [])),
+    );
+  const there = hiddenIn(to);
+  if ([...hiddenIn(from)].some((profile) => !there.has(profile))) return false;
+  const source = masked?.[from[0]]?.[from[1]];
+  if (!source) return true;
+  const target = masked?.[to[0]]?.[to[1]];
+  return (
+    target !== undefined &&
+    covers(target, source) &&
+    target.profiles.every((id) => source.profiles.includes(id) || there.has(id))
+  );
+}
+
 /** Whether a value is a mask as screens show it. */
 export const isMaskText = (value: unknown): value is string =>
   typeof value === "string" && value.includes(stars(MIN_STARS));

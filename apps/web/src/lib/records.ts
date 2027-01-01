@@ -5,7 +5,7 @@ import { uploadedRecordFiles } from "@crm/core/attachments";
 import { audienceChoices } from "@crm/core/audience";
 import { decidedIn } from "@crm/core/automation";
 import type { TransitionRecordsOptions } from "@crm/core/blueprints";
-import { coveredAccess, coveredRecords } from "@crm/core/masking";
+import { coveredAccess, coveredRecords, fieldRestrictions } from "@crm/core/masking";
 import { partnerMergeObserver, registrationObserver } from "@crm/core/partners";
 import { portalContactDeleteObserver } from "@crm/core/portals";
 import type {
@@ -151,6 +151,7 @@ export function getRecordService(
     ...(blueprint?.transition ? { transition: blueprint.transition } : {}),
     schema: getCustomizationCoordinator(),
     access: async () => blueprint?.access ?? channelAccess(ctx, channel),
+    fieldRestrictions: () => fieldRestrictions(ctx),
     listMemberIds: async () => (await listMembers(ctx)).map((member) => member.userId),
     uploadedFiles: (ids, forImport) => uploadedRecordFiles(ctx, ids, forImport),
     listRoleIds: async () => (await listRoleNames(ctx)).map((role) => role.id),

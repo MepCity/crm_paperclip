@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { expect, it } from "vitest";
 import type { ProfilePermissions } from "../access";
 import { buildAccessSnapshot, standardPermissions } from "../access";
@@ -148,7 +148,7 @@ it("counts only what is still there and needs no confirmation when nothing else 
 
 it("says that there are records the reader may not see, but not which", async () => {
   const s = await imported();
-  await s.deal(s.one);
+  const deal = await s.deal(s.one);
   s.as(({ modules }) => {
     for (const action of Object.keys(modules.Deals ?? {}))
       Object.assign(modules.Deals as object, { [action]: false });
@@ -157,6 +157,16 @@ it("says that there are records the reader may not see, but not which", async ()
   expect(effect).toMatchObject({ hidden: true, related: [] });
   expect(effect.refusal?.key).toBe("relatedNotDeletable");
   expect(JSON.stringify(effect)).not.toContain("Deals");
+  // Trying the ids of hidden records does not lead to the fingerprint, which stays the same.
+  const guess = [`Accounts:${s.one}`, `Accounts:${s.two}`, `Deals:${deal}`].sort();
+  for (const tried of [
+    [s.job.id, guess],
+    [s.ctx.orgId, s.job.id, guess],
+  ])
+    expect(createHash("sha256").update(JSON.stringify(tried)).digest("hex")).not.toBe(
+      effect.fingerprint,
+    );
+  expect((await s.service.previewUndo(s.ctx, s.job.id)).fingerprint).toBe(effect.fingerprint);
   await expect(s.service.undoImport(s.ctx, s.job.id)).rejects.toMatchObject({
     code: "undo_unconfirmed",
   });

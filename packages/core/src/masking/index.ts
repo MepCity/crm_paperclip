@@ -11,4 +11,4 @@ export {
   requireMaskingManager,
   saveMaskingSettings,
 } from "./settings";
-export { activeMasking, governingMasking, masksTemplates } from "./store";
+export { activeMasking, fieldRestrictions, governingMasking, masksTemplates } from "./store";

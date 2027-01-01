@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { withOrg } from "../tenancy";
 import type { OrgContext, Transaction } from "../tenancy/types";
-import { type MaskingSettings, NO_MASKING } from "./model";
+import { type FieldRestrictions, type MaskingSettings, NO_MASKING } from "./model";
 
 /** The settings as stored; an organization that never opened the page masks nothing. */
 export async function readMasking(
@@ -100,3 +100,17 @@ export const sandboxMasking = (
 /** Whether templates carry the masks for everybody, also for people who may see the values. */
 export const masksTemplates = async (ctx: OrgContext): Promise<boolean> =>
   (await governingMasking(ctx))?.templates ?? false;
+
+/** What every profile is kept from reading, whoever asks. */
+export async function fieldRestrictions(ctx: OrgContext): Promise<FieldRestrictions> {
+  const masked = (await governingMasking(ctx))?.fields;
+  const { rows } = (await withOrg(ctx, (tx) =>
+    tx.execute(sql`
+      SELECT f.module, f.field_api_name AS field, f.profile_id AS "profileId"
+      FROM access_field_permissions f
+      JOIN access_profiles p ON p.organization_id = f.organization_id AND p.id = f.profile_id
+      WHERE f.organization_id = ${ctx.orgId} AND f.access = 'hidden'
+        AND p.kind <> 'administrator'`),
+  )) as unknown as { rows: FieldRestrictions["hidden"] };
+  return { masked, hidden: rows };
+}
