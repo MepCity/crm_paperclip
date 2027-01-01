@@ -239,7 +239,7 @@ import {
   territoryFieldOf,
 } from "../territories";
 import { DEFAULT_WEEK_START } from "../thresholds";
-import { brokenRules, criteriaFields, isEmptyValue, ruleFields } from "../validation-rules";
+import { brokenRules, isEmptyValue, metFields, ruleFields } from "../validation-rules";
 import { writtenValues } from "../write-conflict";
 import type {
   RecordMoves,
@@ -2136,19 +2136,24 @@ export function createFixtureRecordService(
     const { fields, validationRules = [] } = bundleFor(module).metadata;
     if (!followsRules || !validationRules.length) return;
     const now = clock();
+    const read = resolveRead(module, after, now, false);
+    const runtime = { userId: ctx.userId, now, timeZone, fiscalYear };
+    const known = new Map(fields.map((field) => [field.apiName, field]));
     const broken = brokenRules(
       validationRules,
-      resolveRead(module, after, now, false),
+      read,
       before && resolveRead(module, before, now, false),
-      { userId: ctx.userId, now, timeZone, fiscalYear },
-      new Map(fields.map((field) => [field.apiName, field])),
+      runtime,
+      known,
     );
     if (!broken.length) return;
     const errors: Record<string, ErrorText[]> = {};
     for (const { field, message } of broken)
       errors[field] = [...(errors[field] ?? []), ruleMessage(message)];
     const error = new ValidationError(errors, ruleMessage(broken[0]?.message ?? ""), "rule");
-    const reads = new Set(broken.flatMap(({ criteria }) => criteriaFields(criteria)));
+    const reads = new Set(
+      broken.flatMap(({ criteria }) => metFields(criteria, read, runtime, known)),
+    );
     // Each formula comes after the ones it uses, so one pass from the end reaches all of them.
     for (const { field, formula } of [...formulasOf(fields, module)].reverse())
       if (reads.has(field.apiName)) for (const name of formula.uses) reads.add(name);

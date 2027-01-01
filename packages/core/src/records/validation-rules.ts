@@ -20,6 +20,22 @@ export function criteriaFields(criteria: Criteria): readonly string[] {
   return "group" in criteria ? criteria.group.flatMap(criteriaFields) : [criteria.field];
 }
 
+/** The fields of the conditions that hold, so of alternatives only those that are met. */
+export function metFields(
+  criteria: Criteria,
+  ...on: [
+    record: RecordData,
+    runtime: CriteriaRuntime,
+    fields: ReadonlyMap<string, FieldDefinition>,
+  ]
+): readonly string[] {
+  const [record, runtime, fields] = on;
+  if (!matches(record, criteria, runtime, fields)) return [];
+  return "group" in criteria
+    ? criteria.group.flatMap((child) => metFields(child, ...on))
+    : [criteria.field];
+}
+
 /** The same criteria with every field renamed, between stable ids and API names. */
 export function renameCriteria(criteria: Criteria, name: (field: string) => string): Criteria {
   return "group" in criteria

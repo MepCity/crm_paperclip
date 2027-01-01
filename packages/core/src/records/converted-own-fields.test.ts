@@ -17,6 +17,7 @@ import type { OrgContext } from "../tenancy/types";
 import type { Criteria, RecordInput } from "./contract";
 import { conversionCopies, createFixtureRecordService } from "./fixture";
 import { fixtureCustomizationPort } from "./fixture/metadata-projection";
+import { renameCriteria } from "./validation-rules";
 
 const context = (): OrgContext => ({
   orgId: randomUUID(),
@@ -158,7 +159,7 @@ const saveRule = async (ctx: OrgContext, field: string, criteria: Criteria) => {
   const idOf = (name: string) => fields.find(({ apiName }) => apiName === name)?.id ?? "";
   const rule = {
     ...{ field: idOf(field), message: "Refused", executesOn: "create_edit", active: true },
-    criteria: "field" in criteria ? { ...criteria, field: idOf(criteria.field) } : criteria,
+    criteria: renameCriteria(criteria, idOf),
   } as const;
   const command = { type: "validationRule.save", rule } as CustomizationCommand;
   await new CustomizationService(ctx, fixtureCustomizationPort(), true).execute(
@@ -253,6 +254,35 @@ it("leaves out only what the broken rules read, also through formulas", async ()
   expect(await converted(ctx, { ...values, Cost: 60, Code: "bad" })).toMatchObject({
     ...values,
     ...{ Cost: null, Code: null },
+  });
+});
+
+it("keeps the values of alternatives that do not hold", async () => {
+  const ctx = context();
+  await both(ctx, text("Code"), text("Other"), text("Plain"), text("Deep"));
+  const is = (field: string, value = "bad") => ({ field, comparator: "equal", value }) as const;
+  const group = (groupOperator: "and" | "or", ...parts: Criteria[]) =>
+    ({ groupOperator, group: parts }) as Criteria;
+  const values = { Code: "good", Other: "o", Plain: "p", Deep: "d" };
+  await saveRule(ctx, "Subject", group("or", is("Code"), is("Other")));
+  expect(await converted(ctx, { ...values, Code: "bad" })).toMatchObject({ ...values, Code: null });
+  expect(await converted(ctx, { ...values, Code: "bad", Other: "bad" })).toMatchObject({
+    ...values,
+    ...{ Code: null, Other: null },
+  });
+  // All parts of a group that holds are to blame, none of a group that does not.
+  await saveRule(
+    ctx,
+    "Subject",
+    group(
+      "or",
+      group("and", is("Plain", "x"), is("Deep", "x")),
+      group("and", is("Plain", "x"), is("Code", "y")),
+    ),
+  );
+  expect(await converted(ctx, { ...values, Plain: "x", Deep: "x" })).toMatchObject({
+    ...values,
+    ...{ Plain: null, Deep: null },
   });
 });
 
