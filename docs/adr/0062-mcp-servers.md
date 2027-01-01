@@ -69,6 +69,7 @@ They run the operations of the REST API (`tools/writing.ts` calls `runOperation`
 the operation declares, inside the same channel as a program that calls the API. So layouts, required
 fields, validation rules, duplicate checks, locks, approvals, blueprints, workflow rules and history are
 those of the API, and the person is the author. A rule may send an e-mail, as after a change on a page.
+The tools that write rules say what keeps these e-mails from leaving, as sending is set at that moment.
 
 | Subject | Decision |
 | --- | --- |

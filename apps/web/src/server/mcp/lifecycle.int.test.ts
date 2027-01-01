@@ -10,6 +10,7 @@ import { closeDb, createDb, type Database, sql } from "@crm/db";
 import { createRecordStoreRepository } from "@crm/db/record-store";
 import { createTenantDatabase } from "@crm/db/tenancy";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
+import { workflowMailLimits } from "@/server/mail/workflow";
 import { askServer, connectClient } from "./test-client";
 
 const SERVER = "crm-data-operations";
@@ -91,6 +92,7 @@ it("stay in production when a sandbox is made", async () => {
   const inside: OrgContext = await requireOrgContext(headers, sandbox.slug);
   expect(await held(inside.orgId)).toEqual(NOTHING);
   expect((await serverAudiences(inside)).get(SERVER) ?? null).toBeNull();
+  expect(await workflowMailLimits(inside)).toEqual(["sandbox"]);
   // The token of production opens no sandbox, and the other way round.
   expect((await ask("getModules", {}, sandbox.slug)).status).toBe(401);
   const token = await connectClient(inside, SERVER, BOTH);

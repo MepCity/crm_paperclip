@@ -26,7 +26,7 @@ import {
   storedAction,
   taskShape,
 } from "./rule-shape";
-import { EMAIL_NOTE, revisionInput, ruleModule, WEBHOOK_NOTE } from "./workflow-rules";
+import { emailNotes, revisionInput, ruleModule, WEBHOOK_NOTE } from "./workflow-rules";
 
 type Kind = "field_update" | "email" | "webhook" | "create_task";
 
@@ -229,6 +229,11 @@ const headOf = (
   description: description ?? stored.description,
 });
 
+const withNotes = async <T extends object>(answer: T, tools: ToolContext) => {
+  const notes = await emailNotes(tools);
+  return { ...answer, ...(notes.length ? { notes } : {}) };
+};
+
 export const postEmailNotifications = defineTool({
   name: "postEmailNotifications",
   title: "Add an email notification",
@@ -239,7 +244,7 @@ export const postEmailNotifications = defineTool({
   module: ({ module }) => module,
   async run(tools, { to, subject, body, template_id, ...head }) {
     const action = storedAction.email({ to, subject, body, template_id });
-    return { added: true, ...shown(await save(tools, head, action)), notes: [EMAIL_NOTE] };
+    return withNotes({ added: true, ...shown(await save(tools, head, action)) }, tools);
   },
 });
 
@@ -269,7 +274,7 @@ export const updateEmailNotification = defineTool({
       template_id: input.template_id ?? (own ? undefined : action.templateId),
     });
     const saved = await save(tools, headOf(stored, input), next, { ...input, action });
-    return { changed: true, ...shown(saved), notes: [EMAIL_NOTE] };
+    return withNotes({ changed: true, ...shown(saved) }, tools);
   },
 });
 

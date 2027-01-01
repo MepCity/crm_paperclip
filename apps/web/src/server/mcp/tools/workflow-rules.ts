@@ -11,6 +11,7 @@ import { getAutomationRules } from "@/lib/automation";
 import { loadChoices } from "@/modules/automation-rules/load";
 import type { EditorChoices } from "@/modules/automation-rules/types";
 import { noteSettings } from "@/server/audit-log/record";
+import { workflowMailLimits } from "@/server/mail/workflow";
 import { defineTool, fittingRows, type ToolContext } from "../tool";
 import { brief } from "./brief";
 import { moduleName } from "./module-setup";
@@ -69,13 +70,25 @@ const full = (rule: StoredWorkflowRule) => ({
   branches: shownBranches(rule.branches),
 });
 
-export const EMAIL_NOTE =
-  "The CRM has no outgoing mail account for rules yet: e-mails are written to the log of the rule and not sent. Tell the person.";
+const EMAIL_NOTES: Record<Awaited<ReturnType<typeof workflowMailLimits>>[number], string> = {
+  sandbox:
+    "This is a sandbox: e-mails of rules are written to the log of the rule and not sent. Tell the person.",
+  closed:
+    "E-mail is switched off: e-mails of rules are written to the log of the rule and not sent. An administrator switches it on under Settings > Channels > Email > Organization Emails. Tell the person.",
+  test: "Only the allowed test address can be written to: a rule's e-mail to anybody else is written to the log of the rule and not sent. Tell the person.",
+  no_mail_account:
+    "A rule's e-mail leaves from the mailbox of the person whose change starts the rule, and this person has no mailbox connected: theirs are written to the log of the rule and not sent. Tell the person.",
+  default_sender_unavailable:
+    "The organization's default sender is not available: e-mails of rules are written to the log of the rule and not sent. An administrator has to check it. Tell the person.",
+};
+/** What the person has to know about the e-mails of rules as sending is set now. */
+export const emailNotes = async ({ ctx }: ToolContext) =>
+  (await workflowMailLimits(ctx)).map((limit) => EMAIL_NOTES[limit]);
 export const WEBHOOK_NOTE =
   "Sending of webhooks is switched off: calls are written to the log and not sent. An administrator switches it on under Workflow Rules.";
 
 /** What the person has to know about the rule as it is now. */
-async function notes({ ctx }: ToolContext, rule: StoredWorkflowRule, choices: EditorChoices) {
+async function notes(tools: ToolContext, rule: StoredWorkflowRule, choices: EditorChoices) {
   const kinds = new Set(
     everyAction(rule.branches).map((action) =>
       action.kind === "saved"
@@ -87,8 +100,8 @@ async function notes({ ctx }: ToolContext, rule: StoredWorkflowRule, choices: Ed
     rule.active
       ? "The rule is active: it works from now on."
       : "The rule is not active and does nothing until updateWorkflowRuleById sets active to true.",
-    ...(kinds.has("email") ? [EMAIL_NOTE] : []),
-    ...(kinds.has("webhook") && !(await getAutomationRules().webhooksEnabled(ctx))
+    ...(kinds.has("email") ? await emailNotes(tools) : []),
+    ...(kinds.has("webhook") && !(await getAutomationRules().webhooksEnabled(tools.ctx))
       ? [WEBHOOK_NOTE]
       : []),
   ];

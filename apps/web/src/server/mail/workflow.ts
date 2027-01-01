@@ -1,4 +1,4 @@
-import { isSandbox, listMembers } from "@crm/core";
+import { isSandbox, listMembers, type OrgContext } from "@crm/core";
 import { type AutomationEngineOptions, mergeFields } from "@crm/core/automation";
 import { outgoingFields } from "@crm/core/compliance";
 import { isAppError } from "@crm/core/errors";
@@ -10,8 +10,33 @@ import type { ModuleApiName } from "@crm/core/records";
 import { getRecordService } from "@/lib/records";
 import { maySendMail } from "./permission";
 import { mailProvider } from "./provider";
+import { mailSendingNow } from "./sending";
+import { mailStates } from "./state";
 import { fillTemplate, getTemplateStore, templateSendAttachments } from "./templates";
 import { mailWriteSource } from "./write";
+
+async function missingSender(
+  repository: Parameters<typeof automaticSender>[0],
+  orgId: string,
+  userId: string,
+) {
+  // A mailbox without an address of its own writes as the login of the member.
+  const { reason } = await automaticSender(repository, orgId, userId, async () => undefined);
+  return reason === "missing_mailbox_address" ? undefined : reason;
+}
+
+/**
+ * What keeps the e-mails of workflow rules from leaving now, or from reaching everybody: for a
+ * change that this member makes, by the checks that `sendWorkflowMail` makes for each one.
+ */
+export async function workflowMailLimits({ orgId, userId }: OrgContext) {
+  if (await isSandbox(orgId)) return ["sandbox"] as const;
+  const { state } = await mailSendingNow(orgId);
+  if (state === "closed") return ["closed"] as const;
+  const { repository } = await mailStates.open({ orgId });
+  const unsent = await missingSender(repository, orgId, userId);
+  return [...(state === "test" ? (["test"] as const) : []), ...(unsent ? [unsent] : [])];
+}
 
 /** A workflow uses the sender configured for the triggering member and the rule's existing recipient expansion. */
 export const sendWorkflowMail: NonNullable<AutomationEngineOptions["sendMail"]> = async (
@@ -33,13 +58,8 @@ export const sendWorkflowMail: NonNullable<AutomationEngineOptions["sendMail"]> 
     const { requestedAt } = input;
     await mailProvider.recipientGuard(to, actor.orgId, { at: requestedAt });
     // Without a sender nothing can be sent, whoever the recipients are.
-    const { reason } = await automaticSender(
-      source.repository,
-      actor.orgId,
-      owner.userId,
-      async () => owner.email,
-    );
-    if (reason === "no_mail_account" || reason === "default_sender_unavailable") return reason;
+    const unsent = await missingSender(source.repository, actor.orgId, owner.userId);
+    if (unsent) return unsent;
     const outbox = createMailOutbox(ctx, {
       ...source,
       ...mailProvider,

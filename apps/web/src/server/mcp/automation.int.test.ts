@@ -3,9 +3,11 @@ import { cloneProfile, listProfiles, updateProfile } from "@crm/core/access";
 import { listAudit } from "@crm/core/audit-log";
 import { MCP_SCOPES } from "@crm/core/mcp";
 import { addAccessTestMember, createTestOrganization } from "@crm/core/testing";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { getAutomation, getAutomationRules } from "@/lib/automation";
 import { getRecordService } from "@/lib/records";
+import { changeMailSending, mailSendingSettings } from "@/server/mail/sending";
+import { mailState } from "@/server/mail/state";
 import { instructionsOf, toolsOf } from "./servers";
 import { askServer, connectClient } from "./test-client";
 
@@ -193,7 +195,7 @@ describe("the automation server", () => {
       ],
     });
     expect(made.active).toBe(false);
-    expect(made.notes.join()).toContain("no outgoing mail account");
+    expect(made.notes.join()).toContain("switched off");
     const read = async () => call("getWorkflowRuleById", { id: made.id });
     const { id, revision, trigger, branches } = await read();
     const again = await call("updateWorkflowRuleById", { id, revision, trigger, branches });
@@ -204,6 +206,50 @@ describe("the automation server", () => {
     expect(again.trigger).toEqual(trigger);
     const late = await call("updateWorkflowRuleById", { id, revision, name: "Late" });
     expect(again.revision === revision || late.refused.includes("Read it again")).toBe(true);
+  });
+
+  it("says what keeps the e-mails of rules from leaving as it is now, and nothing else", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("MAIL_TEST_RECIPIENT", "");
+    const mail = { to: [{ kind: "record_owner" }], subject: "S", body: "B" };
+    let saved = await call("postEmailNotifications", {
+      module: "Contacts",
+      name: "Limits",
+      ...mail,
+    });
+    let inRule = await call("postWorkflowRule", {
+      ...rule({ name: "Mails", active: false }),
+      branches: [{ actions: [{ kind: "email", ...mail }] }],
+    });
+    /** The notes of both tools; a rule says first whether it is active. */
+    const notes = async () => {
+      const { id, revision } = saved;
+      saved = await call("updateEmailNotification", { id, revision, subject: "S" });
+      inRule = await call("updateWorkflowRuleById", {
+        ...{ id: inRule.id, revision: inRule.revision, name: "Mails" },
+      });
+      const { notes: ofAction = [] } = saved;
+      expect(inRule.notes.slice(1)).toEqual(ofAction);
+      return ofAction.join("\n");
+    };
+    const choose = async (setting: object) =>
+      changeMailSending(ctx, {
+        ...{ action: "sending", ...setting },
+        revision: (await mailSendingSettings(ctx)).revision,
+      });
+    expect(await notes()).toMatch(/^E-mail is switched off[^\n]*$/);
+    await choose({ mode: "test", testAddress: "trial@example.test" });
+    expect(await notes()).toMatch(/^Only the allowed test address[^\n]*\n[^\n]*no mailbox/);
+    expect(await notes()).not.toContain("trial@");
+    await choose({ mode: "open" });
+    expect(await notes()).toMatch(/^[^\n]*no mailbox[^\n]*$/);
+    await mailState.repository.createMailbox({
+      ...{ organizationId: ctx.orgId, id: `box-${ctx.userId}`, ownerUserId: ctx.userId },
+      ...{ provider: "google", status: "connected", credentialRef: null },
+      ...{ address: "me@example.test", lastSyncAt: null, lastError: null },
+    });
+    expect(await notes()).toBe("");
+    vi.unstubAllEnvs();
   });
 
   it("explains in words what a rule is refused for", async () => {
