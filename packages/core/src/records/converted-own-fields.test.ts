@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { expect, it } from "vitest";
 import { buildAccessSnapshot, standardPermissions } from "../access";
+import type { CustomizationCommand } from "../customization/commands";
+import { CustomizationService } from "../customization/service";
 import {
   addTestFields,
   everyField,
@@ -12,8 +14,9 @@ import {
 } from "../customization/test-fields";
 import type { MaskStyle } from "../masking/model";
 import type { OrgContext } from "../tenancy/types";
-import type { RecordInput } from "./contract";
+import type { Criteria, RecordInput } from "./contract";
 import { conversionCopies, createFixtureRecordService } from "./fixture";
+import { fixtureCustomizationPort } from "./fixture/metadata-projection";
 
 const context = (): OrgContext => ({
   orgId: randomUUID(),
@@ -137,6 +140,100 @@ it("leaves out what the new document does not accept instead of failing", async 
     Child: null,
   });
   expect(order.fields.Gone ?? null).toBeNull();
+});
+
+/** An order made from a quote with these values, and what the order holds of them. */
+async function converted(ctx: OrgContext, values: RecordInput) {
+  const service = createFixtureRecordService(ctx);
+  const { id } = await document(ctx, "Quotes", values);
+  const order = await service.convertDocument("Quotes", id, "Sales_Orders");
+  return (await service.get("Sales_Orders", order)).fields;
+}
+const both = async (ctx: OrgContext, ...fields: NewField[]) => {
+  for (const module of ["Quotes", "Sales_Orders"]) await addTestFields(ctx, module, fields);
+};
+const saveRule = async (ctx: OrgContext, field: string, criteria: Criteria) => {
+  const { fields, revision } =
+    await createFixtureRecordService(ctx).getModuleProjection("Sales_Orders");
+  const idOf = (name: string) => fields.find(({ apiName }) => apiName === name)?.id ?? "";
+  const rule = {
+    ...{ field: idOf(field), message: "Refused", executesOn: "create_edit", active: true },
+    criteria: "field" in criteria ? { ...criteria, field: idOf(criteria.field) } : criteria,
+  } as const;
+  const command = { type: "validationRule.save", rule } as CustomizationCommand;
+  await new CustomizationService(ctx, fixtureCustomizationPort(), true).execute(
+    "Sales_Orders",
+    { expectedRevision: revision, command },
+    [command.type],
+  );
+};
+
+it("leaves out a link to a record that was deleted", async () => {
+  const ctx = context();
+  const product = everyField.filter(({ apiName }) => apiName === "Product");
+  await both(ctx, ...product, text("Plain"));
+  const service = createFixtureRecordService(ctx);
+  const gone = await service.create("Products", { Product_Name: "Gone" });
+  const { id } = await document(ctx, "Quotes", {
+    Product: { module: "Products", id: gone.id },
+    Plain: "p",
+  });
+  await service.delete("Products", [gone.id]);
+  const order = await service.convertDocument("Quotes", id, "Sales_Orders");
+  const { fields } = await service.get("Sales_Orders", order);
+  expect(fields).toMatchObject({ Product: null, Plain: "p" });
+});
+
+it.each([
+  ["Road", { Created: ["Road"], "-None-": ["Sea"] }, "Road"],
+  ["Sea", { Created: ["Road"] }, null],
+])("holds %s to the status the new document gets", async (value, values, expected) => {
+  const ctx = context();
+  await both(ctx, { ...list("Delivery", "Road", "Sea"), required: true } as NewField);
+  await mapTestFields(ctx, "Sales_Orders", ["Status", "Delivery"], values as never);
+  expect((await converted(ctx, { Delivery: value })).Delivery).toBe(expected);
+});
+
+it("keeps the options of a list that fit the status", async () => {
+  const ctx = context();
+  const more = { dataType: "multiselectpicklist", acceptsJsonArray: true };
+  await both(ctx, { ...list("Ways", "Road", "Sea"), ...more } as NewField);
+  await mapTestFields(ctx, "Sales_Orders", ["Status", "Ways"], { Created: ["Road"] });
+  expect((await converted(ctx, { Ways: ["Road", "Sea"] })).Ways).toEqual(["Road"]);
+});
+
+it("leaves out a value that does not allow what the document always took over", async () => {
+  const ctx = context();
+  await both(ctx, list("Region", "North", "South"));
+  await mapTestFields(ctx, "Sales_Orders", ["Region", "Carrier"], { North: ["DHL"] });
+  const order = await converted(ctx, { Region: "North", Carrier: "UPS" });
+  expect(order).toMatchObject({ Region: null, Carrier: "UPS" });
+});
+
+it("leaves out a value that a validation rule of the new document refuses", async () => {
+  const ctx = context();
+  await both(ctx, text("Code"), text("Plain"));
+  await saveRule(ctx, "Code", { field: "Code", comparator: "equal", value: "bad" });
+  expect(await converted(ctx, { Code: "bad", Plain: "p" })).toMatchObject({
+    Code: null,
+    Plain: "p",
+  });
+  // The message may stand at another field than the value it is about.
+  await saveRule(ctx, "Subject", { field: "Plain", comparator: "equal", value: "bad" });
+  expect(await converted(ctx, { Code: "good", Plain: "bad" })).toMatchObject({
+    Code: "good",
+    Plain: null,
+  });
+  // A rule that refuses the document without any of them stops it as before.
+  await saveRule(ctx, "Subject", { field: "Subject", comparator: "equal", value: "Agreed" });
+  await expect(converted(ctx, { Code: "good" })).rejects.toMatchObject({ reason: "rule" });
+});
+
+it("does not ask for an own field that is required and empty", async () => {
+  const ctx = context();
+  await addTestFields(ctx, "Quotes", [text("Code")]);
+  await addTestFields(ctx, "Sales_Orders", [text("Code", { required: true, maxLength: 3 })]);
+  expect((await converted(ctx, { Code: "long one" })).Code).toBeNull();
 });
 
 it("does not show in the new document what the person may not read in the source", async () => {

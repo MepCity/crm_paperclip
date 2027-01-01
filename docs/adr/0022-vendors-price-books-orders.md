@@ -27,7 +27,7 @@ marked *assumption* below was not seen.
      the same time make one document, the other gets a conflict. Deleting the new document allows
      the conversion again. A deleted document comes back from the recycle bin, alone or with its
      parent, only if it is then the only live one of its source;
-     documents that were deleted together come back together.
+     documents that were deleted in one operation come back together.
    - A quote that became an order offers no conversion any more, as observed. An invoice has no
      link to a quote, so quote to invoice stays repeatable until an order exists.
    - The user needs to read the source and create the target. The convert tool of a profile is about
@@ -38,7 +38,9 @@ marked *assumption* below was not seen.
      not. A value the new document does not accept stays empty, and so does one that any
      profile could read better in the new document than in the source: what is hidden has to be
      hidden there, what is masked needs a mask there that covers as much. The settings of all
-     profiles decide, so it does not matter who converts.
+     profiles decide, so it does not matter who converts. Such a value never stops the conversion:
+     a link to a deleted record, a choice that does not fit the other values of the new document
+     and a value that a validation rule refuses are left out.
 4. **Price books.** A book is Flat or Differential and has ranges of whole quantities that follow
    each other without gap or overlap. Flat prices the whole quantity with one range; Differential
    prices every slice with its own range and the line shows the average. Outside the ranges the list

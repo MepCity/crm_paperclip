@@ -2157,6 +2157,8 @@ export function createFixtureRecordService(
     fields: Record<string, FieldValue>,
     before: Readonly<Record<string, FieldValue>> | undefined,
     input: RecordInput,
+    /** Values in `input` that nobody chose for this record. */
+    unchosen: ReadonlySet<string> = new Set(),
   ) => {
     const { fields: definitions, fieldDependencies } = bundleFor(module).metadata;
     if (!fieldDependencies) return;
@@ -2187,7 +2189,9 @@ export function createFixtureRecordService(
       fieldDependencies.filter((dependency) => dependency !== pipelines),
       fields,
       before,
-      strict ? input : {},
+      strict
+        ? Object.fromEntries(Object.entries(input).filter(([name]) => !unchosen.has(name)))
+        : {},
     );
     const field = (name: string) => definitions.find((item) => item.apiName === name);
     if (misfits.length)
@@ -2204,7 +2208,9 @@ export function createFixtureRecordService(
           ]),
         ),
       );
-    const missing = cleared.filter((name) => field(name)?.required && isEmptyValue(fields[name]));
+    const missing = cleared.filter(
+      (name) => !unchosen.has(name) && field(name)?.required && isEmptyValue(fields[name]),
+    );
     if (strict && missing.length)
       throw new ValidationError(
         Object.fromEntries(
@@ -5028,6 +5034,8 @@ export function createFixtureRecordService(
     options?: RecordWriteOptions,
     copiedLines?: readonly unknown[],
     members: readonly string[] = [],
+    /** The values that came along from another record without anybody choosing them. */
+    unchosen?: ReadonlySet<string>,
   ): RecordData => {
     const bundle = bundleFor(module);
     const moduleState = moduleStore(module);
@@ -5062,7 +5070,7 @@ export function createFixtureRecordService(
       options?.sourceAutoNumbers?.values,
     );
     settleCurrency(bundle, fields, undefined);
-    settleChoices(module, fields, undefined, normalized);
+    settleChoices(module, fields, undefined, normalized, unchosen);
     const context = copiedLines ? { ...hookContext, copiedLines } : hookContext;
     if (options !== undefined) {
       bundle.applyRules?.(fields, normalized, undefined, context, options);
@@ -5833,8 +5841,9 @@ export function createFixtureRecordService(
     };
   };
   /**
-   * Adds the values of the organization's own fields that both documents have. What the new
-   * document does not accept, such as an option only the source offers, stays empty there.
+   * Adds the values of the organization's own fields that both documents have, and answers their
+   * names. What the new document does not accept, such as an option only the source offers or a
+   * link to a deleted record, stays empty there.
    */
   const copyOwnValues = (
     source: ConvertibleModule,
@@ -5842,7 +5851,8 @@ export function createFixtureRecordService(
     fields: RecordData["fields"],
     input: Record<string, FieldValue>,
     restrictions: FieldRestrictions,
-  ) => {
+    refused: ReadonlySet<string>,
+  ): ReadonlySet<string> => {
     const { metadata } = bundleFor(target);
     const live = liveLinks(source, fields);
     const absent = reader?.absentFields(source);
@@ -5850,6 +5860,7 @@ export function createFixtureRecordService(
     const copied = new Set<string>();
     for (const field of sharedOwnFields(bundleFor(source).metadata.fields, metadata.fields)) {
       const name = field.apiName;
+      if (refused.has(name)) continue;
       // Nobody may read the value better in the new document, whoever converts.
       if (!copyKeeps(restrictions, [source, name], [target, name])) continue;
       // The way out that is used can withhold more than the settings of the profiles.
@@ -5862,6 +5873,7 @@ export function createFixtureRecordService(
       if (value == null) continue;
       try {
         validateInput({ [name]: value }, true, [field], new Set());
+        validateReferences(target, { [name]: value });
       } catch (error) {
         if (!(error instanceof ValidationError)) throw error;
         continue;
@@ -5869,13 +5881,28 @@ export function createFixtureRecordService(
       input[name] = copy(value);
       copied.add(name);
     }
-    // Nobody chose these values here, so one that does not fit its parent field is left out.
-    settleDependencies(
-      (metadata.fieldDependencies ?? []).filter(({ child }) => copied.has(child)),
-      input,
-      undefined,
-      {},
-    );
+    return copied;
+  };
+  /**
+   * The copied values a refusal of the new document is about: those it names, or those that the
+   * rule or the dependency behind it reads.
+   */
+  const blamed = (
+    target: ConversionTarget,
+    error: unknown,
+    copied: ReadonlySet<string>,
+  ): readonly string[] => {
+    if (!(error instanceof ValidationError)) return [];
+    const named = Object.keys(error.fieldErrors);
+    const direct = named.filter((name) => copied.has(name));
+    if (direct.length) return direct;
+    const { validationRules = [], fieldDependencies = [] } = bundleFor(target).metadata;
+    return [
+      ...(error.reason === "rule"
+        ? validationRules.filter(({ field }) => named.includes(field)).flatMap(ruleFields)
+        : []),
+      ...fieldDependencies.flatMap(({ parent, child }) => (named.includes(child) ? [parent] : [])),
+    ].filter((name) => copied.has(name));
   };
   /**
    * One atomic write that returns the new id; the source is not changed (ADR 0022 §3). Whether the
@@ -5900,47 +5927,61 @@ export function createFixtureRecordService(
     await assertRecordLevel(source, [id], "read");
     const restrictions = await copyRestrictions();
     let rows: readonly unknown[] = [];
-    const created = await observedAtomic(
-      { module: target, mechanism: conversion.mechanism },
-      () => {
-        // Read here: a write that was waiting before this one may have changed the source.
-        const { fields } = recordFor(source, id);
-        if (convertedTo(source, id).length)
-          throw new ConflictError(
-            errorText("alreadyConverted", "This record has already been converted."),
-          );
-        const input: Record<string, FieldValue> = {};
-        for (const [from, to] of [
-          ...COPIED_DOCUMENT_FIELDS.map((name) => [name, name] as const),
-          ...Object.entries(conversion.fields),
-        ])
-          if (fields[from] != null) input[to] = copy(fields[from]);
-        copyOwnValues(source, target, fields, input, restrictions);
-        input.Header_Tax_Rates = headerTaxRates(fields).map((tax) => ({ ...tax }));
-        input.Status = "Created";
-        if (conversion.link)
-          input[conversion.link] = {
-            module: source,
-            id,
-            name: String(fields[bundleFor(source).displayNameField] ?? ""),
-          };
-        if (target === "Invoices") input.Invoice_Date = zonedDay(clock(), timeZone);
-        rows = Array.isArray(fields[conversion.items[0]])
-          ? (fields[conversion.items[0]] as readonly unknown[])
-          : [];
-        // Rows drop their ids and every computed value; the rules recompute them.
-        input[conversion.items[1]] = rows.map((row) => {
-          const { id: _id, ...rest } = row as Record<string, FieldValue>;
-          return copy(rest);
-        });
-        validateReferences(target, input);
-        return insertRecord(target, input, undefined, rows);
-      },
-      (record) => [{ module: target, kind: "create", record, previous: undefined }],
-      // The copied lines were checked on the source; like before, no approval request follows.
-      { allowEmptyLines: true },
-    );
-    return created.id;
+    const refused = new Set<string>();
+    let copied: ReadonlySet<string> = new Set();
+    const make = () =>
+      observedAtomic(
+        { module: target, mechanism: conversion.mechanism },
+        () => {
+          // Read here: a write that was waiting before this one may have changed the source.
+          const { fields } = recordFor(source, id);
+          if (convertedTo(source, id).length)
+            throw new ConflictError(
+              errorText("alreadyConverted", "This record has already been converted."),
+            );
+          const input: Record<string, FieldValue> = {};
+          for (const [from, to] of [
+            ...COPIED_DOCUMENT_FIELDS.map((name) => [name, name] as const),
+            ...Object.entries(conversion.fields),
+          ])
+            if (fields[from] != null) input[to] = copy(fields[from]);
+          copied = copyOwnValues(source, target, fields, input, restrictions, refused);
+          input.Header_Tax_Rates = headerTaxRates(fields).map((tax) => ({ ...tax }));
+          input.Status = "Created";
+          if (conversion.link)
+            input[conversion.link] = {
+              module: source,
+              id,
+              name: String(fields[bundleFor(source).displayNameField] ?? ""),
+            };
+          if (target === "Invoices") input.Invoice_Date = zonedDay(clock(), timeZone);
+          rows = Array.isArray(fields[conversion.items[0]])
+            ? (fields[conversion.items[0]] as readonly unknown[])
+            : [];
+          // Rows drop their ids and every computed value; the rules recompute them.
+          input[conversion.items[1]] = rows.map((row) => {
+            const { id: _id, ...rest } = row as Record<string, FieldValue>;
+            return copy(rest);
+          });
+          validateReferences(target, input);
+          return insertRecord(target, input, undefined, rows, [], copied);
+        },
+        (record) => [{ module: target, kind: "create", record, previous: undefined }],
+        // The copied lines were checked on the source; like before, no approval request follows.
+        { allowEmptyLines: true },
+      );
+    // The values that come along must not stop the conversion: it is tried again without the ones
+    // that are refused. What is refused without them as well is told as it was the first time.
+    let first: unknown;
+    for (;;)
+      try {
+        return (await make()).id;
+      } catch (error) {
+        first ??= error;
+        const names = blamed(target, error, copied);
+        if (!names.length) throw first;
+        for (const name of names) refused.add(name);
+      }
   };
   /**
    * Decides about a registered deal in one write (ADR 0047): a rejection, or the deal of the
