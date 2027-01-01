@@ -1,5 +1,5 @@
 import type { RecordData } from "../../contract";
-import { AmountSum } from "../../decimal";
+import { AmountSum, type Decimal } from "../../decimal";
 import type { FixtureModuleStore } from "../hooks";
 import { changedKeys, indexedRows } from "../versioned-map";
 
@@ -22,12 +22,13 @@ function openLines({ fields }: RecordData): { id: string; quantity: number }[] {
   );
 }
 const wantedIds = (order: RecordData) => openLines(order).map(({ id }) => id);
-function wanted(orders: readonly (RecordData | undefined)[], product: string): number {
+/** Exact: only the stored demand is rounded, or a small change of one order would be missed. */
+function wanted(orders: readonly (RecordData | undefined)[], product: string): Decimal {
   const sum = new AmountSum();
   for (const order of orders)
     for (const { id, quantity } of order ? openLines(order) : [])
       if (id === product) sum.add(quantity);
-  return sum.total().round(2);
+  return sum.total();
 }
 
 /**
@@ -50,10 +51,10 @@ export function settleDemand(deps: {
     const [was, now] = [old.get(key), orders.get(key)];
     if (was === now) continue;
     for (const id of new Set([was, now].flatMap((order) => (order ? wantedIds(order) : []))))
-      if (wanted([was], id) !== wanted([now], id)) touched.add(id);
+      if (wanted([was], id).compare(wanted([now], id)) !== 0) touched.add(id);
   }
   for (const id of touched) {
-    const demand = wanted(indexedRows(orders, "demand", wantedIds, id), id);
+    const demand = wanted(indexedRows(orders, "demand", wantedIds, id), id).round(2);
     const { records, deletedRecords } = deps.after.get("Products") ?? { records: NONE };
     const live = records.get(id);
     const product = live ?? deletedRecords?.get(id);

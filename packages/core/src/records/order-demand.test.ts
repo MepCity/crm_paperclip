@@ -77,6 +77,16 @@ it("follows its lines: several of one product, another product and none", async 
   expect(await both()).toEqual([4, 1]);
 });
 
+it("rounds only the sum: a change too small for its own order still counts", async () => {
+  const { service } = setup();
+  const part = await product(service);
+  await order(service, [[part, 1.004]]);
+  const id = await order(service, [[part, 1]]);
+  expect(await demand(service, part)).toBe(2);
+  await service.update("Sales_Orders", id, { Ordered_Items: lines([part, 1.003]) });
+  expect(await demand(service, part)).toBe(2.01);
+});
+
 it("counts neither closed orders nor statuses that the organization added", async () => {
   const { ctx, service } = setup();
   const part = await product(service);
