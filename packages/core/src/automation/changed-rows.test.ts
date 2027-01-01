@@ -47,7 +47,7 @@ async function setup() {
   };
   const rowsOf = async (module: string, id: string, field: string) =>
     (await records.get(module, id)).fields[field] as unknown as SubformRow[];
-  return { ctx, records, edit, rowsOf };
+  return { ctx, records, edit, rowsOf, events };
 }
 
 it.each([
@@ -209,6 +209,21 @@ it("does not count a link to a deleted record that an edit left alone", async ()
   await records.delete("Products", [id]);
   expect(await edit("Leads", lead.id, { Company: "Acme" })).toEqual([]);
   expect(await edit("Leads", lead.id, { Company: "Other" })).toEqual(["Company"]);
+});
+
+it("counts a link that a merge takes away with the record it names", async () => {
+  const { records, events } = await setup();
+  const parent = await records.create("Accounts", { Account_Name: "B" });
+  const { id } = await records.create("Accounts", {
+    Account_Name: "A",
+    Parent_Account: { module: "Accounts", id: parent.id },
+  });
+  events.length = 0;
+  await records.merge("Accounts", { masterId: id, duplicateIds: [parent.id], values: {} });
+  const event = events.find(({ record }) => record.id === id);
+  const { fields } = await records.getModule("Accounts");
+  const changed = changedFields(fields, event?.previous?.fields ?? {}, event?.record.fields ?? {});
+  expect([...changed]).toContain("Parent_Account");
 });
 
 it("leaves rows nobody enters in the record out", () => {

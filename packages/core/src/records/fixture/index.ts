@@ -3140,29 +3140,38 @@ export function createFixtureRecordService(
     const now = clock();
     const bundles = new Map<string, EffectiveBundle>();
     const after = state.modules;
-    const readAmong = (modules: RecordState["modules"], module: string, record: RecordData) => {
+    const among = <T>(modules: RecordState["modules"], read: () => T): T => {
       state.modules = modules;
       try {
-        return resolveRead(module, record, now, false).fields;
+        return read();
       } finally {
         state.modules = after;
       }
     };
+    const readAmong = (modules: RecordState["modules"], module: string, record: RecordData) =>
+      among(modules, () => resolveRead(module, record, now, false).fields);
     return writes.map((write) => {
       const { module, kind, record, previous } = write;
       if (kind !== "edit" || !previous) return write;
       const bundle = bundles.get(module) ?? bundleFor(module);
       bundles.set(module, bundle);
       const old = { ...currencyBefore(bundle), ...previous.fields };
-      // A link to a deleted record is read as none, on both sides.
-      const linked = (fields: RecordData["fields"]) =>
-        resolveRecordReferences({ id: record.id, fields }, bundle.metadata.fields, referenceModules)
-          .fields;
+      // A link to a deleted record is read as none, on both sides; each among its own records.
+      const linked = (modules: RecordState["modules"], fields: RecordData["fields"]) =>
+        among(
+          modules,
+          () =>
+            resolveRecordReferences(
+              { id: record.id, fields },
+              bundle.metadata.fields,
+              referenceModules,
+            ).fields,
+        );
       if (!worksOut(module, bundle))
         return {
           ...write,
-          record: { ...record, fields: linked(record.fields) },
-          previous: { ...previous, fields: linked(old) },
+          record: { ...record, fields: linked(after, record.fields) },
+          previous: { ...previous, fields: linked(before, old) },
         };
       sharedRows = new Map();
       try {
