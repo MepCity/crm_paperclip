@@ -259,6 +259,21 @@ describe("a document that comes back from the recycle bin", () => {
     expect(await live(ctx, "Sales_Orders")).toEqual(both);
   });
 
+  it("comes back with another one that was chosen for the same deletion", async () => {
+    const { ctx } = await createTestOrganization();
+    const { id } = await quote(ctx);
+    const first = await stored(ctx).convertDocument("Quotes", id, "Sales_Orders");
+    const { Subject, Account_Name, Ordered_Items } = (await stored(ctx).get("Sales_Orders", first))
+      .fields;
+    const second = await stored(ctx).create("Sales_Orders", {
+      ...{ Subject, Ordered_Items, Account_Name, Status: "Created" },
+      Quote_Name: { module: "Quotes", id },
+    } as RecordInput);
+    await stored(ctx).delete("Sales_Orders", [first, second.id]);
+    await restore(ctx, first, second.id);
+    expect(await live(ctx, "Sales_Orders")).toEqual([first, second.id].sort());
+  });
+
   it("does not mind links made by hand between live documents or documents without a source", async () => {
     const { ctx } = await createTestOrganization();
     const { id } = await quote(ctx);

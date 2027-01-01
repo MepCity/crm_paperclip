@@ -372,7 +372,7 @@ export function fixtureRecycleBinService(deps: Dependencies): RecycleBinService 
       const sets = [...restoredIds].map(([module, ids]) => ({ module, ids }));
       await deps.restoring(operation, sets, () => {
         const restored: { module: string; record: RecordData }[] = [];
-        const entryOf = new Map<RecordData, string>();
+        const deletedIn = new Map<RecordData, string>();
         for (const manifest of current) {
           for (const ref of manifest.graph) {
             if (deps.awaitsApproval(ref.id)) throw new RecordLockedForApprovalError();
@@ -384,7 +384,7 @@ export function fixtureRecycleBinService(deps: Dependencies): RecycleBinService 
               });
             store.records.set(ref.id, record);
             restored.push({ module: ref.module, record });
-            entryOf.set(record, manifest.entry.id);
+            deletedIn.set(record, manifest.operationId);
           }
         }
         // Stage every selected root first so dependent selected parents are available.
@@ -431,7 +431,7 @@ export function fixtureRecycleBinService(deps: Dependencies): RecycleBinService 
               const source = attachmentParent(record.fields[field])?.id;
               if (!source) continue;
               const known = origins.get(source) ?? new Set();
-              origins.set(source, known.add(entryOf.get(record)));
+              origins.set(source, known.add(deletedIn.get(record)));
             }
             const again = [...origins.values()].some((from) => from.size > 1);
             if (again)
