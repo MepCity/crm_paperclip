@@ -4,6 +4,7 @@ import { addTestFields, fieldBase } from "@crm/core/customization/test-fields";
 import type { RecordInput } from "@crm/core/records";
 import { createFixtureRecordService } from "@crm/core/records/fixture";
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { RecordFormScreen } from "@/components/records/form/record-form-screen";
 import { createClientRecordService } from "@/lib/api/client/client-record-service";
@@ -14,6 +15,8 @@ import { render } from "@/test/render";
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  localStorage.clear();
 });
 
 const design = build(emptyDefinition({ kind: "form", listStyle: null }).page, [
@@ -209,3 +212,76 @@ test("a newly required field outside the design is editable below it", async () 
   await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
   expect(save.mock.calls[0]?.[2]).toEqual({ Phone: "5550100" });
 });
+
+test("the footer switches between the standard view and the design, and keeps what was typed", async () => {
+  const ctx = {
+    ...{ orgId: "canvas-form-views", orgSlug: "canvas-test", orgName: "Canvas Test" },
+    ...{ userId: "member", role: "admin" as const },
+  };
+  const service = createClientRecordService(
+    createFixtureRecordService(ctx, { listMemberIds: async () => [ctx.userId] }),
+    {
+      listUsers: async () => [{ userId: ctx.userId, name: "Member", email: "member@example.test" }],
+    },
+  );
+  vi.stubGlobal("matchMedia", () => ({
+    matches: true,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
+  vi.stubGlobal("fetch", async (path: string) =>
+    Response.json(
+      String(path).includes("/canvas/form/")
+        ? {
+            design: {
+              id: "d",
+              name: "Short form",
+              readyKey: null,
+              listStyle: null,
+              definition: design,
+            },
+          }
+        : {},
+    ),
+  );
+  const navigate = vi.fn();
+  const show = () =>
+    render(
+      <ApiProvider orgSlug={ctx.orgSlug} service={service}>
+        <RecordFormScreen
+          canvasOrgSlug={ctx.orgSlug}
+          currentUserId={ctx.userId}
+          config={{
+            module: "Accounts",
+            inventoryChrome: true,
+            rules: accountsScreenDefinition.form.rules,
+            navigate,
+            paths: { detail: (id) => id, create: "create", cancel: "list" },
+          }}
+        />
+      </ApiProvider>,
+    );
+  const user = userEvent.setup();
+  const choose = async (open: string, next: string) => {
+    await user.click(await screen.findByRole("button", { name: open }));
+    expect(screen.getAllByRole("menuitemradio").map(({ textContent }) => textContent)).toEqual([
+      "Standard View",
+      "Short form",
+    ]);
+    expect(screen.getByRole("menuitemradio", { checked: true }).textContent).toBe(open);
+    await user.click(screen.getByRole("menuitemradio", { name: next }));
+  };
+  const name = () => screen.getByRole<HTMLInputElement>("textbox", { name: "Account Name" });
+  show();
+  await screen.findByRole("tab", { name: "Details" });
+  await user.type(name(), "Typed");
+  await choose("Short form", "Standard View");
+  expect(screen.queryByRole("tab", { name: "Details" })).toBeNull();
+  expect(name().value).toBe("Typed");
+  cleanup();
+  // The choice stays for the next form.
+  show();
+  await choose("Standard View", "Short form");
+  expect(screen.getByRole("tab", { name: "Details" })).toBeDefined();
+  expect(navigate).not.toHaveBeenCalled();
+}, 30_000);

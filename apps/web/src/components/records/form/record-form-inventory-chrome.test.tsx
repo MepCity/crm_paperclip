@@ -1,12 +1,14 @@
-import { screen } from "@testing-library/react";
+import { cleanup, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "@/test/render";
 import {
   RecordFormClientScriptTab,
   RecordFormEditPageLayoutLink,
   RecordFormInventoryFooter,
 } from "./record-form-inventory-chrome";
+
+afterEach(cleanup);
 
 describe("record form inventory chrome", () => {
   it("renders the Client Script tab as a button", () => {
@@ -19,6 +21,15 @@ describe("record form inventory chrome", () => {
     expect(screen.getByText("Create Form Views :")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Standard View" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Create a custom form page" })).toBeTruthy();
+  });
+
+  it("lists the standard view alone when no design is given", async () => {
+    render(<RecordFormInventoryFooter />);
+    await userEvent.click(screen.getByRole("button", { name: "Standard View" }));
+    const views = screen.getAllByRole("menuitemradio");
+    expect(views.map((view) => [view.textContent, view.getAttribute("aria-checked")])).toEqual([
+      ["Standard View", "true"],
+    ]);
   });
 
   it("renders the Edit Page Layout button", async () => {

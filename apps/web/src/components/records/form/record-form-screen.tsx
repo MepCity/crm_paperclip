@@ -58,6 +58,7 @@ import { useRecordBlueprint } from "@/modules/blueprints/record-blueprint";
 import { type FormCanvasField, formPlacement } from "@/modules/canvas/form/placement";
 import { useFormCanvas } from "@/modules/canvas/form/use-form-canvas";
 import { textIn } from "@/modules/canvas/render/text";
+import type { CanvasChoice } from "@/modules/canvas/view-choice";
 import { useFormScripts } from "@/modules/client-code/use-form-scripts";
 import { FunctionAnswer, useFunctionRun } from "@/modules/custom-actions/function-run";
 import { ButtonRow, useCustomButtons } from "@/modules/custom-actions/placed-buttons";
@@ -283,6 +284,7 @@ export function RecordFormScreen(props: RecordFormScreenProps) {
         <LoadedRecordForm
           key={wizard ? `${formKey}:${wizard.id}:${draft?.id ?? ""}` : formKey}
           {...props}
+          canvas={props.canvasOrgSlug ? canvas : undefined}
           canvasDefinition={canvasDefinition}
           intent={intent}
           refreshMetadata={async () => {
@@ -301,28 +303,29 @@ export function RecordFormScreen(props: RecordFormScreenProps) {
     </RecordFilesProvider>
   );
   return props.canvasOrgSlug && !wizard ? (
-    <AssignedForm {...canvas} render={renderForm} />
+    <AssignedForm canvas={canvas} render={renderForm} />
   ) : (
     renderForm(wizard ? undefined : props.canvasDefinition)
   );
 }
 
 function AssignedForm({
-  loading,
-  definition,
+  canvas,
   render,
-}: ReturnType<typeof useFormCanvas> & {
+}: {
+  canvas: CanvasChoice;
   render: (definition?: CanvasDefinition) => ReactNode;
 }) {
   const t = useUiTranslations();
   const [opened, setOpened] = useState(false);
-  if (!opened && !loading) setOpened(true);
-  if (!opened && loading) return <p role="status">{t("common.formLoading")}</p>;
-  return render(definition);
+  if (!opened && !canvas.loading) setOpened(true);
+  if (!opened && canvas.loading) return <p role="status">{t("common.formLoading")}</p>;
+  return render(canvas.standard ? undefined : canvas.design?.definition);
 }
 
 function LoadedRecordForm({
   config,
+  canvas,
   canvasDefinition,
   currentUserId,
   intent,
@@ -331,6 +334,7 @@ function LoadedRecordForm({
   users,
   refreshMetadata,
 }: RecordFormScreenProps & {
+  canvas?: CanvasChoice;
   intent: FormIntent;
   refreshMetadata: () => Promise<unknown>;
   metadata: ModuleMetadata;
@@ -2287,6 +2291,15 @@ function LoadedRecordForm({
         })}
         {config.inventoryChrome && config.variant !== "activity" && !wizard ? (
           <RecordFormInventoryFooter
+            canvas={
+              canvas && {
+                ...canvas,
+                // What was typed stays in the form; only an upload would lose its control.
+                setStandard: (standard) => {
+                  if (!saving && !waitsForUpload()) canvas.setStandard(standard);
+                },
+              }
+            }
             pinBottom={config.inventoryFooterPinned}
             onCreatePage={toSettings(setup.newDesign("form"))}
           />

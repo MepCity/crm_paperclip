@@ -1,15 +1,13 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import { Icons } from "@/components/ui/icon";
-import { Menu, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { useUiTranslations } from "@/i18n/client-provider";
-import type { RecordCanvas } from "@/modules/canvas/record/use-record-canvas";
+import { type CanvasChoice, CanvasViewChoice } from "@/modules/canvas/view-choice";
 
 export interface RecordPageFooterProps {
   onAddRelatedList?: () => void;
   /** The page design of the reader's profile, which they may use or leave. */
-  canvas?: RecordCanvas;
+  canvas?: CanvasChoice;
   /** Starts a new page design; absent without the right to customize. */
   onCreatePage?: () => void;
 }
@@ -20,7 +18,6 @@ export function RecordPageFooter({
   onCreatePage,
 }: RecordPageFooterProps = {}) {
   const t = useUiTranslations();
-  const view = canvas?.design && !canvas.standard ? "designed" : "standard";
   return (
     <footer
       role="contentinfo"
@@ -47,30 +44,15 @@ export function RecordPageFooter({
       <div className="flex flex-wrap items-center gap-(--size-record-page-action-gap)">
         <div className="flex items-center gap-2 text-md text-text">
           <span>{t("records.chrome.recordViews")}</span>
-          <MenuTrigger>
-            <Button
-              variant="recordSelector"
-              size="pageSelector"
-              className="flex items-center gap-1.5"
-            >
-              <span>
-                {t(view === "designed" ? "canvas.page.designed" : "records.chrome.standardView")}
-              </span>
-              <Icons.chevronDown aria-hidden className="size-3 text-(--color-form-caret)" />
-            </Button>
-            <Menu
-              aria-label={t("records.chrome.recordViews")}
-              selectionMode="single"
-              disallowEmptySelection
-              selectedKeys={[view]}
-              onAction={(key) => canvas?.setStandard(key === "standard")}
-            >
-              <MenuItem id="standard">{t("records.chrome.standardView")}</MenuItem>
-              {canvas?.design ? (
-                <MenuItem id="designed">{t("canvas.page.designed")}</MenuItem>
-              ) : null}
-            </Menu>
-          </MenuTrigger>
+          <CanvasViewChoice
+            canvas={canvas}
+            label={t("records.chrome.recordViews")}
+            designed={t("canvas.page.designed")}
+            variant="recordSelector"
+            size="pageSelector"
+            className="flex items-center gap-1.5"
+            caretClassName="size-3 text-(--color-form-caret)"
+          />
         </div>
         <Button
           variant="recordSecondary"

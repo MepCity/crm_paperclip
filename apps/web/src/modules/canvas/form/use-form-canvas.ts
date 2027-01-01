@@ -4,6 +4,8 @@ import type { CanvasView } from "@crm/core/canvas/model";
 import { useQuery } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
 import { apiFetch } from "@/lib/api/client/fetch";
+import { usePreference } from "@/lib/preferences";
+import type { CanvasChoice } from "../view-choice";
 
 const DESKTOP = "(min-width: 640px)";
 
@@ -14,7 +16,7 @@ function subscribe(listener: () => void) {
 }
 
 /** Without an organization the form has the standard arrangement and nothing is asked. */
-export function useFormCanvas(orgSlug: string | undefined, module: string) {
+export function useFormCanvas(orgSlug: string | undefined, module: string): CanvasChoice {
   const desktop = useSyncExternalStore<boolean | null>(
     subscribe,
     () => window.matchMedia?.(DESKTOP).matches ?? false,
@@ -32,8 +34,11 @@ export function useFormCanvas(orgSlug: string | undefined, module: string) {
     },
     retry: false,
   });
+  const [standard, setStandard] = usePreference(`canvas.standard.form.${module}`, false);
   return {
     loading: orgSlug !== undefined && (desktop === null || (desktop && query.isLoading)),
-    definition: desktop ? query.data?.definition : undefined,
+    design: (desktop && query.data) || null,
+    standard,
+    setStandard,
   };
 }

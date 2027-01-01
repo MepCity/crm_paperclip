@@ -85,7 +85,7 @@ saved with the assignment they were made from and are refused in the same way.
 
 ## 6. Always a way back
 
-A person can switch between the designed and the standard page of a module; the choice is
+A person can switch between the designed and the standard page or form of a module; the choice is
 remembered per person. If a design cannot be read, the standard page is shown.
 
 ## 7. Scope of the editor

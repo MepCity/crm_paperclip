@@ -30,7 +30,7 @@ import { type CanvasAction, CanvasButton } from "../render/action";
 import { CanvasField, CanvasPortrait } from "../render/pieces";
 import { fixedStore } from "../render/store";
 import { type CanvasParts, CanvasSheet } from "../render/view";
-import type { RecordCanvas } from "./use-record-canvas";
+import type { CanvasChoice } from "../view-choice";
 
 const ofType = <T extends CanvasPart["type"]>(definition: CanvasDefinition, type: T) =>
   Object.values(definition.nodes).filter(
@@ -56,7 +56,7 @@ type FrameProps = Omit<RecordPageFrameProps, "header"> & {
  * rail, no tab for what lies on the sheet, no second copy of a placed button. What the design does
  * not place stays in the header, so nothing gets out of reach.
  */
-export function DesignedRecordFrame({ canvas, ...props }: FrameProps & { canvas: RecordCanvas }) {
+export function DesignedRecordFrame({ canvas, ...props }: FrameProps & { canvas: CanvasChoice }) {
   const t = useUiTranslations();
   const { design, standard, setStandard } = canvas;
   if (!design) return <RecordPageFrame {...props} />;
@@ -115,7 +115,7 @@ export function DesignedRecordFrame({ canvas, ...props }: FrameProps & { canvas:
 }
 
 export interface DesignedCardsProps {
-  canvas: RecordCanvas;
+  canvas: CanvasChoice;
   record: RecordData;
   /** The fields of the module as the page shows them, without those a layout rule hides. */
   fields: readonly FieldDefinition[];

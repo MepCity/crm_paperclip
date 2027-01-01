@@ -45,6 +45,16 @@ test("publishes a form for one profile and uses the standard form below 640 pixe
   await expect(designed).toBeVisible();
   await designed.getByRole("textbox", { name: "Company" }).fill("Form company");
   await designed.getByRole("textbox", { name: "Last Name" }).fill("Form record");
+
+  // Another view of the form keeps what was typed, and is remembered.
+  await page.getByRole("button", { name: "Lead form", exact: true }).click();
+  await expect(page.getByRole("menuitemradio", { name: "Lead form" })).toBeChecked();
+  await page.getByRole("menuitemradio", { name: "Standard View" }).click();
+  await expect(designed).toHaveCount(0);
+  await expect(page.getByRole("textbox", { name: "Last Name" })).toHaveValue("Form record");
+  await page.getByRole("button", { name: "Standard View", exact: true }).click();
+  await page.getByRole("menuitemradio", { name: "Lead form" }).click();
+  await expect(designed.getByRole("textbox", { name: "Company" })).toHaveValue("Form company");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("Form record", { exact: true }).first()).toBeVisible();
 

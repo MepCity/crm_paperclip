@@ -3,6 +3,7 @@
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { useUiTranslations } from "@/i18n/client-provider";
+import { type CanvasChoice, CanvasViewChoice } from "@/modules/canvas/view-choice";
 import "@/components/parts.css";
 
 /** Writes browser code for this form; without `onPress` the reader has no right to. */
@@ -27,9 +28,12 @@ export function RecordFormClientScriptTab({ onPress }: { onPress?: () => void })
 
 export function RecordFormInventoryFooter({
   pinBottom = false,
+  canvas,
   onCreatePage,
 }: {
   pinBottom?: boolean;
+  /** The form design of the reader's profile, which they may use or leave. */
+  canvas?: CanvasChoice;
   /** Starts a new form design; absent without the right to customize. */
   onCreatePage?: () => void;
 }) {
@@ -43,16 +47,16 @@ export function RecordFormInventoryFooter({
       <span className="record-form-inventory-footer__label">
         {t("records.chrome.createFormViews")}
       </span>
-      <Button
-        type="button"
+      <CanvasViewChoice
+        canvas={canvas}
+        label={t("records.chrome.createFormViews")}
+        designed={canvas?.design?.name ?? ""}
+        placement="top start"
         variant="ghost"
         size="md"
-        laterModule="M11"
         className="record-form-standard-view"
-      >
-        {t("records.chrome.standardView")}
-        <Icons.chevronDown className="record-form-standard-view__icon" aria-hidden />
-      </Button>
+        caretClassName="record-form-standard-view__icon"
+      />
       <Button
         type="button"
         variant="ghost"

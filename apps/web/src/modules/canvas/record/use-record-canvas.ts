@@ -6,17 +6,9 @@ import { apiFetch } from "@/lib/api/client/fetch";
 import { usePageRefetchOnMount } from "@/lib/api/client/page-hydration";
 import { apiKeys } from "@/lib/api/client/query-keys";
 import { usePreference } from "@/lib/preferences";
+import type { CanvasChoice } from "../view-choice";
 
-export interface RecordCanvas {
-  loading: boolean;
-  /** The design of the person's profile; null without one, or when it could not be read. */
-  design: CanvasView | null;
-  /** The person looks at the standard page although there is a design. */
-  standard: boolean;
-  setStandard: (standard: boolean) => void;
-}
-
-export function useRecordCanvas(orgSlug: string, module: string): RecordCanvas {
+export function useRecordCanvas(orgSlug: string, module: string): CanvasChoice {
   const query = useQuery({
     queryKey: apiKeys.recordCanvas(orgSlug, module),
     refetchOnMount: usePageRefetchOnMount(),
