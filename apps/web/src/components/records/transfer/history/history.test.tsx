@@ -148,6 +148,7 @@ test("Undo names what else goes, and counts again when that has changed", async 
     related: [
       { module: "Deals", count: 2 },
       { module: "Notes", count: 1 },
+      { module: "DealHistory", count: 3, label: "Stage History" },
     ],
     hidden: true as const,
     fingerprint: "b",
@@ -164,7 +165,9 @@ test("Undo names what else goes, and counts again when that has changed", async 
   expect(within(dlg).getByText(/Recycle Bin with them: Deals \(1\)\./)).toBeTruthy();
   const confirm = () => within(dlg).getByRole("button", { name: "Undo Import" });
   await user.click(confirm());
-  expect(await within(dlg).findByText(/with them: Deals \(2\), Notes \(1\)\./)).toBeTruthy();
+  expect(
+    await within(dlg).findByText(/with them: Deals \(2\), Notes \(1\), Stage History \(3\)\./),
+  ).toBeTruthy();
   expect(within(dlg).getByText(/not allowed to see/)).toBeTruthy();
   expect(within(dlg).getByRole("alert").textContent).toBe("It changed.");
   await user.click(confirm());

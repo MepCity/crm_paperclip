@@ -294,7 +294,8 @@ A completed undo cannot run twice.
 
 Related records go with the deleted ones as in any delete, also those that were not in the file.
 `previewUndo` counts them by module, each once and without the import's own records; of those the
-reader may not see it only says that there are some. Its fingerprint stands for exactly that set.
+reader may not see it only says that there are some. History that another file brought counts as
+well; what the service wrote itself belongs to its record and does not. Its fingerprint stands for exactly that set.
 The undo counts again inside its own write and deletes nothing unless the fingerprint still fits.
 Without one it is refused as soon as another record would go too (`undo_unconfirmed`).
 

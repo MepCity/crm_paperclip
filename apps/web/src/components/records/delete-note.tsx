@@ -15,8 +15,13 @@ export function useRelatedRecords() {
     name === "Notes" || name === "Attachments"
       ? adapter.getRelatedListTitle(name.toLowerCase(), name)
       : adapter.getModulePlural(name);
-  const counted = (related: readonly { module: string; count: number }[]) =>
-    related.map((row) => `${label(row.module)} (${row.count})`).join(", ");
+  const counted = (related: readonly { module: string; count: number; label?: string }[]) =>
+    related
+      .map((row) => {
+        const name = row.label ? adapter.getNamedLabel(row.label) : label(row.module);
+        return `${name} (${row.count})`;
+      })
+      .join(", ");
   return { label, counted };
 }
 

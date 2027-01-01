@@ -7946,16 +7946,21 @@ export function createFixtureRecordService(
         root as CascadeRow,
         ...rows.filter((row) => row.module !== module || !own.has(row.record.id)),
       ]);
-      const related: { module: string; count: number }[] = [];
+      const related: { module: string; count: number; label?: string }[] = [];
       const set = roots.map(({ id }) => `${module}:${id}`);
       let hidden = false;
       for (const [name, rows] of rowsByModule(trees.map((tree) => tree.slice(1)))) {
-        // The stage and field histories are written by the service and belong to their record.
-        if (isPicklistHistoryModule(name)) continue;
-        set.push(...rows.map(({ id }) => `${name}:${id}`));
-        const count = rows.filter(({ fields }) => !acc || acc.visible(name, fields)).length;
-        if (count) related.push({ module: name, count });
-        if (count < rows.length) hidden = true;
+        // The stage and field histories are written by the service and belong to their record,
+        // but not those that another file brought.
+        const entries = isPicklistHistoryModule(name);
+        const others = entries
+          ? rows.filter(({ fields }) => fields.$historyImport && fields.$historyImport !== job)
+          : rows;
+        set.push(...others.map(({ id }) => `${name}:${id}`));
+        const count = others.filter(({ fields }) => !acc || acc.visible(name, fields)).length;
+        const label = entries ? { label: bundleFor(name).metadata.pluralLabel } : {};
+        if (count) related.push({ module: name, count, ...label });
+        if (count < others.length) hidden = true;
       }
       const refusal = history
         ? undefined

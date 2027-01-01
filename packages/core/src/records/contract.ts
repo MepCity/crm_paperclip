@@ -794,8 +794,11 @@ export interface DeletePreview {
 export interface ImportUndoEffect {
   /** Records of the import that are still there and would be deleted. */
   imported: number;
-  /** Other records that go with them, by module, each once; only those the reader may see. */
-  related: readonly { module: ModuleApiName; count: number }[];
+  /**
+   * Other records that go with them, by module, each once; only those the reader may see. Imported
+   * history comes with the name of its list, which is no module with a name of its own.
+   */
+  related: readonly { module: ModuleApiName; count: number; label?: string }[];
   /** There are more of them, which the reader may not see. */
   hidden?: true;
   refusal?: ErrorText;

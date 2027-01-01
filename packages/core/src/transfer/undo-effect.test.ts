@@ -112,6 +112,49 @@ it("counts each other record once and never the ones of the import", async () =>
     expect(await s.exists(module, id), module).toBe(false);
 });
 
+it("counts the history another file brought, but not what the service wrote itself", async () => {
+  const s = await imported();
+  const importer = createFixtureRecordService(s.ctx, { source: "import" });
+  const { id: deal } = await importer.create("Deals", {
+    ...{ Deal_Name: "Later", Closing_Date: "2027-06-01", Stage: "Qualification" },
+    Account_Name: link("Accounts", s.one),
+  });
+  const before = await s.service.previewUndo(s.ctx, s.job.id);
+  expect(before.related).toEqual([{ module: "Deals", count: 1 }]);
+  const row = (stage: string, day: string) => [deal, stage, "admin", `2026-08-${day}T10:00:00Z`];
+  const preview = await s.service.previewImport(s.ctx, "DealHistory", {
+    name: "history.csv",
+    bytes: new TextEncoder().encode(
+      serializeCsv(
+        ["Potential_Name", "Stage", "Modified_By", "Modified_Time"],
+        [row("First", "01"), row("Second", "02")],
+      ),
+    ),
+    charset: "UTF-8",
+  });
+  const job = await s.service.runImport(s.ctx, "DealHistory", preview.uploadId, {
+    mode: "add",
+    mapping: preview.suggestedMapping,
+    defaults: [],
+    ignoreEmptyOnUpdate: false,
+  });
+  expect(job.counts).toMatchObject({ created: 2, errors: 0 });
+  const after = await s.service.previewUndo(s.ctx, s.job.id);
+  expect(after.related).toHaveLength(2);
+  expect(after.related).toContainEqual({
+    module: "DealHistory",
+    count: 2,
+    label: "Stage History",
+  });
+  await expect(s.service.undoImport(s.ctx, s.job.id, before.fingerprint)).rejects.toMatchObject({
+    code: "undo_unconfirmed",
+    messageKey: "undoChanged",
+  });
+  expect(await s.exists("Deals", deal)).toBe(true);
+  await s.service.undoImport(s.ctx, s.job.id, after.fingerprint);
+  expect(await s.exists("Deals", deal)).toBe(false);
+});
+
 it("deletes nothing when more would go than was confirmed, and counts anew", async () => {
   const s = await imported();
   const shown = await s.service.previewUndo(s.ctx, s.job.id);
