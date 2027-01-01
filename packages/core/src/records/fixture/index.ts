@@ -8080,7 +8080,8 @@ export function createFixtureRecordService(
         deleted = [...rows]
           .filter(([name]) => cascadeName(name) !== null)
           .map(([name, own]) => deletedSet(name, own));
-        retainDeletions(recycleDependencies, trees, operationId);
+        // The undo of an import deletes one record after another, and it is one deletion.
+        retainDeletions(recycleDependencies, trees, writeOptions?.importJobId ?? operationId);
         for (const [name, own] of rows)
           bundleFor(name).afterDelete?.(
             own.map((record) => record.id),

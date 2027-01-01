@@ -190,6 +190,48 @@ describe("dependent files", () => {
     },
   );
 
+  it("brings documents of one source back together after the undo of their import", async () => {
+    const { ctx, records, transfer, start, product, bySubject } = setup();
+    const part = await product();
+    const lines = [
+      { Product_Name: { module: "Products", id: part.id }, Quantity: 1, List_Price: 5 },
+    ];
+    const quote = await records.create("Quotes", {
+      Subject: "Agreed",
+      Account_Name: { module: "Accounts", id: "500000000000000000" },
+      Quoted_Items: lines,
+    });
+    const run = await start(
+      "Sales_Orders",
+      ["Key", "Subject", "Quote_Name"],
+      [
+        ["X", "First", quote.id],
+        ["Y", "Second", quote.id],
+      ],
+      [
+        {
+          field: "Ordered_Items",
+          headers: ["Parent ID", "Product Name"],
+          rows: [
+            ["X", part.id],
+            ["Y", part.id],
+          ],
+        },
+      ],
+    );
+    const result = await run();
+    expect(result.counts).toMatchObject({ created: 2, errors: 0 });
+    expect((await bySubject("Sales_Orders", "First"))?.fields.Quote_Name).toMatchObject({
+      id: quote.id,
+    });
+    await transfer.undoImport(ctx, result.id);
+    const { entries } = await records.recycleBin.list({ module: "Sales_Orders" });
+    expect(entries).toHaveLength(2);
+    await records.recycleBin.restore(entries.map(({ id }) => id));
+    for (const subject of ["First", "Second"])
+      expect(await bySubject("Sales_Orders", subject)).toBeDefined();
+  });
+
   it("supports update by matched record ID and both mode without replacing unlisted lines", async () => {
     const { start, product, quoteLines, bySubject } = setup();
     const part = await product();
