@@ -45,8 +45,8 @@ marked *assumption* below was not seen.
    - The standard values follow the same rule about who could read them. Carried in any case is what
      the new document cannot do without: its name, customer, owner, product lines, link to the
      source, the discount, tax and adjustment that make its total, and every field it requires. A
-     value held back whose absence breaks a validation rule comes along too: a conversion does not
-     fail because of who may read what. The conversion of leads follows its mapping alone.
+     value held back comes along too when the new document is refused without it, also through a
+     choice that depends on it: a conversion does not fail because of who may read what. The conversion of leads follows its mapping alone.
 4. **Price books.** A book is Flat or Differential and has ranges of whole quantities that follow
    each other without gap or overlap. Flat prices the whole quantity with one range; Differential
    prices every slice with its own range and the line shows the average. Outside the ranges the list

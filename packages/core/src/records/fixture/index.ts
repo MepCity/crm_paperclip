@@ -69,7 +69,7 @@ import {
   selectActivitySummary,
   validateActivityFilter,
 } from "../activities";
-import { addressPartNames, addressPartsAmong, isAddress } from "../address-fields";
+import { addressPartNames, isAddress } from "../address-fields";
 import {
   APPOINTMENTS,
   appointmentStatus,
@@ -2138,12 +2138,20 @@ export function createFixtureRecordService(
     !["automation", "recurrence", "journey", "cadence"].includes(options?.source ?? "");
   /** The fields whose values broke the rules of a refusal. It stays here and reaches no client. */
   const readByRules = new WeakMap<ValidationError, ReadonlySet<string>>();
+  /** What those fields follow, as far as it cleared their values in the same write. */
+  const clearedBy = new WeakMap<ValidationError, ReadonlySet<string>>();
   /**
    * Refuses a write that breaks a validation rule. Called inside the write, with the values the
    * module's own rules have computed, so a refusal takes the whole write back.
    */
-  const assertRules = (module: string, after: RecordData, before?: RecordData) => {
-    const { fields, validationRules = [] } = bundleFor(module).metadata;
+  const assertRules = (
+    module: string,
+    after: RecordData,
+    before?: RecordData,
+    /** Fields whose values the write lost to the field they follow. */
+    cleared: readonly string[] = [],
+  ) => {
+    const { fields, validationRules = [], fieldDependencies = [] } = bundleFor(module).metadata;
     if (!followsRules || !validationRules.length) return;
     const now = clock();
     const read = resolveRead(module, after, now, false);
@@ -2168,6 +2176,16 @@ export function createFixtureRecordService(
     for (const { field, formula } of [...formulasOf(fields, module)].reverse())
       if (reads.has(field.apiName)) for (const name of formula.uses) reads.add(name);
     readByRules.set(error, reads);
+    const lost = new Set([...reads].filter((name) => cleared.includes(name)));
+    const parents = new Set<string>();
+    // A parent can have lost its own value too: the walk goes on with what it adds.
+    for (const name of lost)
+      for (const { parent, child } of fieldDependencies)
+        if (child === name) {
+          parents.add(parent);
+          if (cleared.includes(parent)) lost.add(parent);
+        }
+    clearedBy.set(error, parents);
     throw error;
   };
   /**
@@ -2182,9 +2200,9 @@ export function createFixtureRecordService(
     input: RecordInput,
     /** Values in `input` that nobody chose for this record. */
     unchosen: ReadonlySet<string> = new Set(),
-  ) => {
+  ): readonly string[] => {
     const { fields: definitions, fieldDependencies } = bundleFor(module).metadata;
-    if (!fieldDependencies) return;
+    if (!fieldDependencies) return [];
     const strict = followsRules && !isWebformActor && options?.source !== "webform";
     const pipelines = module === "Deals" ? pipelineDependency(fieldDependencies) : undefined;
     if (pipelines) {
@@ -2242,6 +2260,7 @@ export function createFixtureRecordService(
         undefined,
         "mandatory",
       );
+    return cleared;
   };
   const followsLayout =
     followsRules &&
@@ -5106,7 +5125,7 @@ export function createFixtureRecordService(
       options?.sourceAutoNumbers?.values,
     );
     settleCurrency(bundle, fields, undefined);
-    settleChoices(module, fields, undefined, normalized, unchosen);
+    const cleared = settleChoices(module, fields, undefined, normalized, unchosen);
     const context = copiedLines ? { ...hookContext, copiedLines } : hookContext;
     if (options !== undefined) {
       bundle.applyRules?.(fields, normalized, undefined, context, options);
@@ -5118,7 +5137,7 @@ export function createFixtureRecordService(
     fields[bundle.displayNameField] = bundle.fullName(fields);
     const record = { id, fields };
     if (options?.assignment) placeOwner(module, record, options.assignment, members);
-    assertRules(module, record);
+    assertRules(module, record, undefined, cleared);
     assertUniqueOverrides(bundle.metadata.fields, moduleState.records, new Map([[id, fields]]));
     moduleState.records.set(id, record);
     bundle.afterWrite?.(record, undefined, hookContext);
@@ -5920,17 +5939,18 @@ export function createFixtureRecordService(
    */
   const blamed = (
     target: ConversionTarget,
-    error: unknown,
+    error: ValidationError,
     names: ReadonlySet<string>,
+    /** More fields behind the refusal than the rules read. */
+    behind: Iterable<string> = [],
   ): readonly string[] => {
-    if (!(error instanceof ValidationError)) return [];
     const named = Object.keys(error.fieldErrors);
     const { fieldDependencies = [] } = bundleFor(target).metadata;
     const causes = readByRules.get(error) ?? [
       ...named,
       ...fieldDependencies.flatMap(({ parent, child }) => (named.includes(child) ? [parent] : [])),
     ];
-    return [...causes].filter((name) => names.has(name));
+    return [...causes, ...behind].filter((name) => names.has(name));
   };
   /**
    * One atomic write that returns the new id; the source is not changed (ADR 0022 §3). Whether the
@@ -5957,12 +5977,10 @@ export function createFixtureRecordService(
     const restrictions = {
       masked,
       // Who may not see an address sees none of its parts.
-      hidden: hidden.flatMap((row) => {
-        if (row.module !== source && row.module !== target) return [];
-        const known = new Map(fieldsForAccess(row.module)?.map((one) => [one.apiName, one]));
-        const parts = addressPartsAmong(known.get(row.field), known);
-        return [row, ...parts.map((field) => ({ ...row, field }))];
-      }),
+      hidden: hidden.flatMap((row) => [
+        row,
+        ...addressFields(row.module, row.field).map((field) => ({ ...row, field })),
+      ]),
     };
     const absent = reader?.absentFields(source);
     const absentThere = reader?.absentFields(target);
@@ -6025,22 +6043,25 @@ export function createFixtureRecordService(
         // The copied lines were checked on the source; like before, no approval request follows.
         { allowEmptyLines: true },
       );
-    // The values that come along must not stop the conversion: it is tried again without the ones
-    // that are refused. What is refused without them as well is told as it was the first time.
-    // A standard value that was held back and is missed comes along after all: a conversion does
-    // not fail because of who may read what.
+    // The values that come along must not stop the conversion, and neither must who may read what.
+    // A refusal first brings back the standard values it concerns, and starts over with them. One
+    // that concerns none leaves out the own values that caused it. If that is no way out, all that
+    // is held back returns. Each round brings a value back or leaves one more out, so it ends, and
+    // only a document that holds nothing back is refused: as it was the first time in that state.
     let first: unknown;
     for (;;)
       try {
         return (await make()).id;
       } catch (error) {
         first ??= error;
-        const names = blamed(target, error, copied);
+        if (!(error instanceof ValidationError)) throw first;
+        const missed = blamed(target, error, withheld, clearedBy.get(error));
+        const names = missed.length ? [] : blamed(target, error, copied);
         for (const name of names) refused.add(name);
         if (names.length) continue;
-        const missed = blamed(target, error, withheld);
-        if (!missed.length) throw first;
-        for (const name of missed) needed.add(name);
+        if (!withheld.size) throw first;
+        for (const name of missed.length ? missed : withheld) needed.add(name);
+        refused.clear();
         first = undefined;
       }
   };
