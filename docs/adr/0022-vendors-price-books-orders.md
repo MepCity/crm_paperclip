@@ -42,6 +42,11 @@ marked *assumption* below was not seen.
      a link to a deleted record, a choice that does not fit the other values of the new document
      and the values that a broken validation rule reads, also through formulas, are left out. Of
      alternatives in a rule only those that hold count.
+   - The standard values follow the same rule about who could read them. Carried in any case is what
+     the new document cannot do without: its name, customer, owner, product lines, link to the
+     source, the discount, tax and adjustment that make its total, and every field it requires. A
+     value held back whose absence breaks a validation rule comes along too: a conversion does not
+     fail because of who may read what. The conversion of leads follows its mapping alone.
 4. **Price books.** A book is Flat or Differential and has ranges of whole quantities that follow
    each other without gap or overlap. Flat prices the whole quantity with one range; Differential
    prices every slice with its own range and the line shows the average. Outside the ranges the list

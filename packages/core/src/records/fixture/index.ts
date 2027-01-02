@@ -69,7 +69,7 @@ import {
   selectActivitySummary,
   validateActivityFilter,
 } from "../activities";
-import { addressPartNames, isAddress } from "../address-fields";
+import { addressPartNames, addressPartsAmong, isAddress } from "../address-fields";
 import {
   APPOINTMENTS,
   appointmentStatus,
@@ -625,6 +625,15 @@ const COPIED_DOCUMENT_FIELDS: readonly string[] = [
     "Longitude",
   ].flatMap((part) => [`Billing_${part}`, `Shipping_${part}`]),
 ];
+/**
+ * What the new document cannot do without, whoever could not read it in the source: its customer,
+ * its owner and what its total is made of. Its name, its lines, its link to the source and every
+ * field it requires are such values too.
+ */
+const INDISPENSABLE_DOCUMENT_FIELDS: ReadonlySet<string> = new Set([
+  ...["Account_Name", "Owner"],
+  ...["Discount", "Discount_Percentage", "Header_Tax", "Adjustment"],
+]);
 
 export interface FieldCopy {
   from: string;
@@ -5877,21 +5886,16 @@ export function createFixtureRecordService(
     target: ConversionTarget,
     fields: RecordData["fields"],
     input: Record<string, FieldValue>,
-    restrictions: FieldRestrictions,
+    keeps: (from: string, to: string) => boolean,
     refused: ReadonlySet<string>,
   ): ReadonlySet<string> => {
     const { metadata } = bundleFor(target);
     const live = liveLinks(source, fields);
-    const absent = reader?.absentFields(source);
-    const absentThere = reader?.absentFields(target);
     const copied = new Set<string>();
     for (const field of sharedOwnFields(bundleFor(source).metadata.fields, metadata.fields)) {
       const name = field.apiName;
       if (refused.has(name)) continue;
-      // Nobody may read the value better in the new document, whoever converts.
-      if (!copyKeeps(restrictions, [source, name], [target, name])) continue;
-      // The way out that is used can withhold more than the settings of the profiles.
-      if (absent?.has(name) && !absentThere?.has(name)) continue;
+      if (!keeps(name, name)) continue;
       const stored = live[name];
       const value =
         Array.isArray(stored) && field.picklist
@@ -5911,13 +5915,13 @@ export function createFixtureRecordService(
     return copied;
   };
   /**
-   * The copied values that caused a refusal of the new document: those that the broken rules read,
-   * or the named ones and those that the named ones depend on.
+   * The ones among `names` that caused a refusal of the new document: those that the broken rules
+   * read, or the named ones and those that the named ones depend on.
    */
   const blamed = (
     target: ConversionTarget,
     error: unknown,
-    copied: ReadonlySet<string>,
+    names: ReadonlySet<string>,
   ): readonly string[] => {
     if (!(error instanceof ValidationError)) return [];
     const named = Object.keys(error.fieldErrors);
@@ -5926,7 +5930,7 @@ export function createFixtureRecordService(
       ...named,
       ...fieldDependencies.flatMap(({ parent, child }) => (named.includes(child) ? [parent] : [])),
     ];
-    return [...causes].filter((name) => copied.has(name));
+    return [...causes].filter((name) => names.has(name));
   };
   /**
    * One atomic write that returns the new id; the source is not changed (ADR 0022 §3). Whether the
@@ -5953,14 +5957,29 @@ export function createFixtureRecordService(
     const restrictions = {
       masked,
       // Who may not see an address sees none of its parts.
-      hidden: hidden.flatMap((row) => [
-        row,
-        ...addressFields(row.module, row.field).map((field) => ({ ...row, field })),
-      ]),
+      hidden: hidden.flatMap((row) => {
+        if (row.module !== source && row.module !== target) return [];
+        const known = new Map(fieldsForAccess(row.module)?.map((one) => [one.apiName, one]));
+        const parts = addressPartsAmong(known.get(row.field), known);
+        return [row, ...parts.map((field) => ({ ...row, field }))];
+      }),
     };
+    const absent = reader?.absentFields(source);
+    const absentThere = reader?.absentFields(target);
+    /** Whether nobody may read the value better in the new document, whoever converts. */
+    const keeps = (from: string, to: string) =>
+      copyKeeps(restrictions, [source, from], [target, to]) &&
+      // The way out that is used can withhold more than the settings of the profiles.
+      (!absent?.has(from) || absentThere?.has(to) === true);
+    const { metadata, displayNameField } = bundleFor(target);
+    const needed = new Set([
+      ...[...INDISPENSABLE_DOCUMENT_FIELDS, displayNameField],
+      ...metadata.fields.flatMap(({ apiName, required }) => (required ? [apiName] : [])),
+    ]);
     let rows: readonly unknown[] = [];
     const refused = new Set<string>();
     let copied: ReadonlySet<string> = new Set();
+    let withheld = new Set<string>();
     const make = () =>
       observedAtomic(
         { module: target, mechanism: conversion.mechanism },
@@ -5972,12 +5991,16 @@ export function createFixtureRecordService(
               errorText("alreadyConverted", "This record has already been converted."),
             );
           const input: Record<string, FieldValue> = {};
+          withheld = new Set();
           for (const [from, to] of [
             ...COPIED_DOCUMENT_FIELDS.map((name) => [name, name] as const),
             ...Object.entries(conversion.fields),
-          ])
-            if (fields[from] != null) input[to] = copy(fields[from]);
-          copied = copyOwnValues(source, target, fields, input, restrictions, refused);
+          ]) {
+            if (fields[from] == null) continue;
+            if (needed.has(to) || keeps(from, to)) input[to] = copy(fields[from]);
+            else withheld.add(to);
+          }
+          copied = copyOwnValues(source, target, fields, input, keeps, refused);
           input.Header_Tax_Rates = headerTaxRates(fields).map((tax) => ({ ...tax }));
           input.Status = "Created";
           if (conversion.link)
@@ -6004,6 +6027,8 @@ export function createFixtureRecordService(
       );
     // The values that come along must not stop the conversion: it is tried again without the ones
     // that are refused. What is refused without them as well is told as it was the first time.
+    // A standard value that was held back and is missed comes along after all: a conversion does
+    // not fail because of who may read what.
     let first: unknown;
     for (;;)
       try {
@@ -6011,8 +6036,12 @@ export function createFixtureRecordService(
       } catch (error) {
         first ??= error;
         const names = blamed(target, error, copied);
-        if (!names.length) throw first;
         for (const name of names) refused.add(name);
+        if (names.length) continue;
+        const missed = blamed(target, error, withheld);
+        if (!missed.length) throw first;
+        for (const name of missed) needed.add(name);
+        first = undefined;
       }
   };
   /**
