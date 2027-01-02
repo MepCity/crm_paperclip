@@ -4,7 +4,9 @@ import { createTenantDatabase } from "@crm/db/tenancy";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createFixtureRecordService } from "../records/fixture";
+import { fixtureAccountId } from "../records/fixture/accounts/seed";
 import { forgetRecordStoresForTests } from "../records/fixture/open-store";
+import { fixtureProductId } from "../records/fixture/products/seed";
 import { findSampleData, removeSampleData } from "../records/fixture/sample-data";
 import { createRecordPersistence, installRecordPersistence } from "../records/persistence";
 import { listMemberIds, type OrgContext, withOrg } from "../tenancy";
@@ -276,6 +278,24 @@ describe("sample data", () => {
     );
     expect((await findSampleData(ctx)).count).toBe(0);
     expect((await removeSampleData(ctx)).count).toBe(0);
+  });
+
+  it("takes the orders it removes out of the demand of products that stay", async () => {
+    await install(true);
+    const { ctx } = await createTestOrganization();
+    const records = service(ctx);
+    const product = fixtureProductId(0);
+    await records.create("Sales_Orders", {
+      ...{ Subject: "Real", Status: "Created" },
+      Account_Name: { module: "Accounts", id: fixtureAccountId(0) },
+      Ordered_Items: [
+        { Product_Name: { module: "Products", id: product }, Quantity: 5, List_Price: 1 },
+      ],
+    } as never);
+    const demand = async () => (await records.get("Products", product)).fields.Qty_in_Demand;
+    expect(await demand()).toBeGreaterThan(5);
+    await removeSampleData(ctx);
+    expect(await demand()).toBe(5);
   });
 
   it("finds none in an organization that began empty", async () => {

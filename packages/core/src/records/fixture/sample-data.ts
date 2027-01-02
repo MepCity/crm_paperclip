@@ -5,6 +5,7 @@ import { turnTaker } from "../../turns";
 import type { RecordWriteObserver } from "../write-observer";
 import { openRecordStore, readyStore } from "./open-store";
 import { fixtureModules } from "./registry";
+import { settleReplacedDemand } from "./sales-orders/stock";
 import type { FixtureStore } from "./store";
 
 /**
@@ -190,6 +191,7 @@ export async function removeSampleData(
       }
       modules.set(module, { ...current, records });
     }
+    settleReplacedDemand(store.modules, modules, (rows) => store.fork(rows));
     store.modules = modules;
     const history = new Map(store.history);
     for (const [key, { stream, subject }] of history)

@@ -9,10 +9,13 @@ import { createRecordStoreRepository } from "@crm/db/record-store";
 import { createTenantDatabase } from "@crm/db/tenancy";
 import pg from "pg";
 import { afterAll, afterEach, beforeAll, expect, it } from "vitest";
+import { CustomizationService } from "../../customization/service";
 import type { OrgContext } from "../../tenancy/types";
 import { createTestOrganization } from "../../testing";
 import type { FieldValue, RecordInput } from "../contract";
 import { createFixtureRecordService } from "../fixture";
+import { GlobalSetService } from "../fixture/global-set-service";
+import { fixtureCustomizationPort } from "../fixture/metadata-projection";
 import { forgetRecordStoresForTests } from "../fixture/open-store";
 import { createRecordPersistence, installRecordPersistence } from "./index";
 import type { NeighbourTask } from "./neighbour-probe/main";
@@ -133,6 +136,60 @@ it("adds up what two servers order of one product at once", async () => {
     other("update", "Sales_Orders", theirs?.id, { Status: "Cancelled" }),
   ]);
   expect(await stored()).toBe(24);
+}, 60_000);
+
+it("stores a replaced status and the demand together or not at all, for every server", async () => {
+  const { ctx, service, add, product, order, stored } = await setup();
+  const id = await add("Sales_Orders", order(7));
+  const other = await neighbour(ctx);
+  const customization = new CustomizationService(ctx, fixtureCustomizationPort(), true);
+  const { fields, revision } = await service.getModuleProjection("Sales_Orders");
+  const status = fields.find(({ apiName }) => apiName === "Status");
+  const names = (status?.picklist ?? []).map(({ storedValue }) => storedValue);
+  const set = await new GlobalSetService(ctx, undefined, { usesOf: async () => [] }).create({
+    name: "States",
+    values: names.filter((name) => name !== "Created").map((label) => ({ label })),
+  });
+  const command = {
+    ...{ type: "field.patch" as const, fieldId: status?.id ?? "" },
+    properties: { globalSet: set },
+    replaceValues: { Created: "Cancelled" },
+  };
+  const replace = () =>
+    customization.execute("Sales_Orders", { expectedRevision: revision, command }, ["field.patch"]);
+  const seen = async (read: (module: string, id: string) => Promise<unknown>) => {
+    const values: unknown[] = [];
+    for (const [module, key, name] of [
+      ["Sales_Orders", id, "Status"],
+      ["Products", product, "Qty_in_Demand"],
+    ] as const)
+      values.push(((await read(module, key)) as { fields: RecordInput }).fields[name]);
+    return values;
+  };
+  const here = () => seen((module, key) => service.get(module, key));
+  const there = () => seen((module, key) => other("get", module, key));
+  expect(await there()).toEqual(["Created", 7]);
+  await admin.query(`
+    create function refuse_demand() returns trigger language plpgsql as
+      $$ begin raise exception 'refused'; end $$;
+    create trigger refuse_demand before insert or update on record_store_entries
+      for each row when (new.module = 'Products') execute function refuse_demand()`);
+  try {
+    await expect(replace()).rejects.toThrow();
+  } finally {
+    await admin.query("drop function refuse_demand() cascade");
+  }
+  expect([await here(), await there(), await stored()]).toEqual([
+    ["Created", 7],
+    ["Created", 7],
+    7,
+  ]);
+  await replace();
+  expect([await here(), await there(), await stored()]).toEqual([
+    ["Cancelled", 0],
+    ["Cancelled", 0],
+    0,
+  ]);
 }, 60_000);
 
 it("corrects what was stored before, also for a server that is running", async () => {

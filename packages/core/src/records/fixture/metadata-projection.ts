@@ -48,6 +48,7 @@ import {
   stageHistoryDetails,
 } from "./picklist-history";
 import { fixtureModules } from "./registry";
+import { settleReplacedDemand } from "./sales-orders/stock";
 import { settleScores, submissionsOf } from "./scoring";
 import type { FixtureStore } from "./store";
 import { activeTerritories } from "./territories";
@@ -373,6 +374,7 @@ const recordStateStorage: CustomizationStorage = {
         return records;
       },
     });
+    settleReplacedDemand(store.modules, modules, (rows) => store.fork(rows));
     store.modules = modules;
   },
   renameField(orgId, rename) {

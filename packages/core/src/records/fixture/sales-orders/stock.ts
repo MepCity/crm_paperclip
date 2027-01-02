@@ -41,7 +41,8 @@ export function settleDemand(deps: {
   after: Modules;
   store(module: string): FixtureModuleStore;
   fork(rows: Rows): Rows;
-  stamp: { Modified_By: string; Modified_Time: string };
+  /** Left out by a change that is no edit: then the products keep the time of their last one. */
+  stamp?: { Modified_By: string; Modified_Time: string };
 }): void {
   const old = deps.before.get("Sales_Orders")?.records ?? NONE;
   const orders = deps.after.get("Sales_Orders")?.records ?? NONE;
@@ -68,4 +69,25 @@ export function settleDemand(deps: {
       store.deletedRecords.set(id, { ...product, fields });
     }
   }
+}
+
+/**
+ * The same for a change that puts whole modules in the place of the ones before it instead of
+ * going through the commit of a record write, such as another option for a removed one.
+ */
+export function settleReplacedDemand(
+  before: Modules,
+  after: Map<string, FixtureModuleStore>,
+  fork: (rows: Rows) => Rows,
+): void {
+  settleDemand({
+    ...{ before, after, fork },
+    store(module) {
+      const current = after.get(module) as FixtureModuleStore;
+      if (current !== before.get(module)) return current;
+      const own = { ...current, records: fork(current.records) };
+      after.set(module, own);
+      return own;
+    },
+  });
 }

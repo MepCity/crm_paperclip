@@ -89,6 +89,71 @@ async function shared(t = setup()) {
   return { ...t, id };
 }
 
+describe("the demand of products", () => {
+  async function ordered(t = setup()) {
+    const part = (await t.records.create("Products", { Product_Name: "Part", Unit_Price: 10 })).id;
+    const binned = (await t.records.create("Products", { Product_Name: "Bin", Unit_Price: 10 })).id;
+    const buyer = (await t.account({})).id;
+    const order = async (Status: string, ...rows: [string, number][]) =>
+      (
+        await t.records.create("Sales_Orders", {
+          ...{ Subject: "Order", Status, Account_Name: { module: "Accounts", id: buyer } },
+          Ordered_Items: rows.map(([id, Quantity]) => ({
+            ...{ Product_Name: { module: "Products", id }, Quantity, List_Price: 10 },
+          })),
+        } as never)
+      ).id;
+    const demand = async (id = part) => (await t.records.get("Products", id)).fields.Qty_in_Demand;
+    const restore = async (module: string) => {
+      const { entries } = await t.records.recycleBin.list({ module });
+      await t.records.recycleBin.restore(entries.map(({ id }) => id));
+    };
+    const statuses = ((await t.fieldOf("Sales_Orders", "Status")).picklist ?? []).map(
+      ({ storedValue }) => storedValue,
+    );
+    return { ...t, part, binned, order, demand, restore, statuses };
+  }
+
+  it("follows an option that is replaced on all orders, the recycle bin included", async () => {
+    const t = await ordered();
+    await t.order("Created", [t.part, 7], [t.binned, 2]);
+    await t.order("Approved", [t.part, 1]);
+    await t.records.delete("Sales_Orders", [await t.order("Created", [t.part, 30])]);
+    await t.records.delete("Products", [t.binned]);
+    expect(await t.demand()).toBe(8);
+    const before = await t.records.get("Products", t.part);
+    const names = t.statuses.filter((name) => name !== "Created");
+    const set = await t.sets.create({ name: "States", values: labels(...names) });
+    await t.patch("Sales_Orders", "Status", { globalSet: set }, { Created: "Cancelled" });
+    expect(await t.demand()).toBe(1);
+    // Like the replacement, it is no edit of anybody.
+    const { fields } = await t.records.get("Products", t.part);
+    expect([fields.Modified_Time, fields.Modified_By]).toEqual([
+      before.fields.Modified_Time,
+      before.fields.Modified_By,
+    ]);
+    await t.restore("Products");
+    expect(await t.demand(t.binned)).toBe(0);
+    await t.restore("Sales_Orders");
+    expect(await t.demand()).toBe(1);
+  });
+
+  it("counts again what is opened by a changed set", async () => {
+    const t = await ordered();
+    const names = t.statuses.filter((name) => name !== "Cancelled");
+    const set = await t.sets.create({ name: "States", values: labels(...t.statuses) });
+    await t.patch("Sales_Orders", "Status", { globalSet: set });
+    await t.order("Cancelled", [t.part, 7]);
+    await t.order("Created", [t.part, 1]);
+    await t.records.delete("Sales_Orders", [await t.order("Cancelled", [t.part, 30])]);
+    expect(await t.demand()).toBe(1);
+    await t.change(set, () => labels(...names), { replace: { Cancelled: "Created" } });
+    expect(await t.demand()).toBe(8);
+    await t.restore("Sales_Orders");
+    expect(await t.demand()).toBe(38);
+  });
+});
+
 describe("global sets", () => {
   it("start with the ready-made ones, which the address fields use", async () => {
     const { sets, optionsOf } = setup();

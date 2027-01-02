@@ -78,6 +78,9 @@ marked *assumption* below was not seen.
      measured. Migration 0384 corrected the stored numbers of products that an order names.
    - The product gets a new Modified Time and an entry in its timeline. Automation is not started
      by it.
+   - Another option in the place of a removed status, and the removal of the sample records, change
+     orders outside that write. They set the sum in their own commit. As they are no edit of a
+     record, the product gets neither a new Modified Time nor an entry in its timeline.
 
 7. **Failed lookups.** When the chosen record or the tax rates cannot be read, the form says so. A
    total that needs an unknown rate stays empty instead of showing an amount without tax.
